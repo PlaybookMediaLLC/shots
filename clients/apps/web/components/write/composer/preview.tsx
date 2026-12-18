@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { CHANNEL_META, ChannelIcon } from '@/components/drafts/channel-meta'
 import { assetContentUrl } from '@/lib/editor/services'
+import type { DraftWire } from '@/lib/content-drafts/client'
 import type { SerializedMedia } from '@/lib/content-drafts/serialize'
 import { CAPABILITIES } from '@/lib/write/capabilities'
 import { countingNote } from '@/lib/write/caption-counting'
@@ -26,6 +27,8 @@ import { cn } from '@/lib/utils'
 import type { ComposerAccount } from './platforms'
 import { PdfCarousel } from './pdf-carousel'
 import { XLinksPreviewNotice } from './x-links-notice'
+
+type PreviewTarget = DraftTarget & { preview?: DraftWire['targetPreview'] }
 
 const DescribeMediaContext = React.createContext<((media: SerializedMedia) => void) | undefined>(
   undefined
@@ -87,7 +90,7 @@ export function PreviewPanel({
   onSelect: (selection: PreviewSelection) => void
   items: PreviewCard[]
   selection: PreviewSelection
-  target: DraftTarget | null
+  target: PreviewTarget | null
 }) {
   const channel = selection.channel ?? initialChannel ?? items[0]?.account.channel ?? null
   const item = items.find((entry) => entry.account.channel === channel) ?? items[0]
@@ -232,7 +235,7 @@ const PlatformPost = React.memo(function PlatformPost({
   target,
 }: {
   item: PreviewCard
-  target: DraftTarget | null
+  target: PreviewTarget | null
 }) {
   if (item.publication.target.options?.articleTitle) return <ArticlePreview item={item} />
   if (item.account.channel === 'linkedin') return <LinkedInPost item={item} target={target} />
@@ -503,29 +506,68 @@ function Mentions({ channel, text }: { channel: DraftChannel; text: string }) {
 }
 
 /** Render every normalized attachment in publication order, including its real description. */
-function Media({ media }: { media: SerializedMedia[] }) {
+function Media({ media, x = false }: { media: SerializedMedia[]; x?: boolean }) {
+  const drag = React.useRef<{ start: number; left: number; scale: number } | null>(null)
+  const carousel = x && media.length > 2
   const onDescribe = React.useContext(DescribeMediaContext)
   if (media.length === 0) return null
   return (
     <div
       className={cn(
-        'mt-2 grid gap-0.5 overflow-hidden rounded-2xl border border-border',
-        media.length > 1 && 'grid-cols-2'
+        'mt-2 gap-0.5 rounded-2xl border border-border',
+        carousel
+          ? 'flex cursor-grab snap-x snap-proximity overflow-x-auto overscroll-x-contain focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing'
+          : cn('grid overflow-hidden', media.length > 1 && 'grid-cols-2')
       )}
+      role={carousel ? 'region' : undefined}
+      aria-label={carousel ? `Post media, ${media.length} attachments` : undefined}
+      aria-roledescription={carousel ? 'carousel' : undefined}
+      tabIndex={carousel ? 0 : undefined}
+      onPointerDown={(event) => {
+        if (!carousel || event.pointerType !== 'mouse' || event.button !== 0) return
+        if ((event.target as Element).closest('button, video, a, summary')) return
+        const row = event.currentTarget
+        drag.current = {
+          start: event.clientX,
+          left: row.scrollLeft,
+          scale: row.getBoundingClientRect().width / row.offsetWidth || 1,
+        }
+        row.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        const origin = drag.current
+        if (!origin || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+        event.currentTarget.scrollLeft = origin.left - (event.clientX - origin.start) / origin.scale
+      }}
+      onLostPointerCapture={() => { drag.current = null }}
+      onKeyDown={(event) => {
+        if (!carousel || event.target !== event.currentTarget) return
+        const row = event.currentTarget
+        const step = (row.firstElementChild as HTMLElement).offsetWidth + 2
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault()
+          row.scrollBy({ left: event.key === 'ArrowRight' ? step : -step })
+        }
+      }}
     >
       {media.map((item, index) => (
-        <figure className="relative m-0 min-w-0" key={`${item.id}-${index}`}>
+        <figure
+          className={cn('relative m-0 min-w-0', carousel && 'w-[82%] shrink-0 snap-start select-none')}
+          key={`${item.id}-${index}`}
+        >
           {item.kind === 'video' ? (
             <video
               aria-label={item.alt || 'Attached video'}
               className="aspect-video w-full bg-foreground/5 object-contain"
               controls
-              preload="metadata"
+              preload={carousel ? "none" : "metadata"}
               src={assetContentUrl(item.assetId)}
             />
           ) : (
             <img
               alt={item.alt}
+              draggable={false}
+              loading={carousel ? "lazy" : "eager"}
               className="aspect-video w-full bg-foreground/5 object-cover"
               src={assetContentUrl(item.assetId)}
             />
@@ -598,33 +640,50 @@ function Poll({
 }
 
 /** The post a reply answers or a quote embeds, as a card. */
-function TargetCard({ target }: { target: DraftTarget }) {
+function TargetCard({ target }: { target: PreviewTarget }) {
+  const preview = target.platform === 'x' && target.preview?.remoteId === target.remoteId
+    ? target.preview : undefined
+  const text = preview?.text ?? target.text
+  const media: SerializedMedia[] = (preview?.media ?? []).map(({ assetId, alt, mediaType }) => ({
+    assetId,
+    alt,
+    id: assetId,
+    kind: mediaType.startsWith('video/') ? 'video' : mediaType === 'image/gif' ? 'gif' : 'image',
+    mimeType: mediaType,
+    photoTags: [],
+    processingStatus: 'ready',
+  }))
   return (
     <div
       className="mt-2 rounded-xl border border-border p-3 text-sm text-foreground"
       data-testid="preview-target"
     >
-      <p className="text-[11px] text-muted-foreground">{target.author ?? target.url}</p>
-      {target.text ? (
-        <p className="mt-1 line-clamp-3">{target.text}</p>
-      ) : (
+      <p className="truncate text-[11px] text-muted-foreground">
+        {target.kind === 'reply' ? 'Replying to ' : null}
+        {target.author || target.url || target.remoteId}
+      </p>
+      {text ? <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words">{text}</p> : null}
+      {!text && media.length === 0 && target.kind === 'quote' ? (
         <p className="mt-1 text-muted-foreground">Quoted post</p>
-      )}
+      ) : null}
+      <DescribeMediaContext.Provider value={undefined}>
+        <Media media={media} x />
+      </DescribeMediaContext.Provider>
     </div>
   )
 }
 
 /** An X (or other thread platform) thread: one post under the other, joined by a line. */
-function ThreadPreview({ item, target }: { item: PreviewCard; target: DraftTarget | null }) {
+function ThreadPreview({ item, target }: { item: PreviewCard; target: PreviewTarget | null }) {
   const { account, publication } = item
   const channel = account.channel
   const posts = publication.serialized.posts
   return (
     <div className={cn('p-3', channel === 'threads' && 'bg-muted/40')} data-platform={channel}>
       {target?.kind === 'reply' ? (
-        <p className="mb-2 text-xs text-muted-foreground">
-          Replying to {target.author ?? target.url}
-        </p>
+        <div className="mb-2">
+          <TargetCard target={target} />
+        </div>
       ) : null}
       {(posts.length > 0
         ? posts
@@ -655,7 +714,7 @@ function ThreadPreview({ item, target }: { item: PreviewCard; target: DraftTarge
               channel !== 'bluesky' ? (
                 <PreviewLinkCard text={post.caption} />
               ) : null}
-              <Media media={post.media} />
+              <Media media={post.media} x={channel === 'x'} />
               {settings.poll ? <Poll channel={channel} poll={settings.poll} /> : null}
               {(
                 index === 0
@@ -674,6 +733,14 @@ function ThreadPreview({ item, target }: { item: PreviewCard; target: DraftTarge
               {settings.quoteFirstPost ? (
                 <div className="mt-2 rounded-xl border border-dashed border-input p-2 text-xs text-muted-foreground">
                   Quotes the first post once it is live
+                  {posts[0] ? (
+                    <>
+                      <p className="mt-1 line-clamp-3 text-foreground">{posts[0].caption}</p>
+                      <DescribeMediaContext.Provider value={undefined}>
+                        <Media media={posts[0].media} x={channel === 'x'} />
+                      </DescribeMediaContext.Provider>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
               {settings.disclosures?.madeWithAi || settings.disclosures?.paidPartnership ? (
@@ -734,7 +801,7 @@ function TikTokPost({ item }: { item: PreviewCard }) {
 }
 
 /** A LinkedIn post: identity, text cut at "more", media, a poll or a PDF document. */
-function LinkedInPost({ item, target }: { item: PreviewCard; target: DraftTarget | null }) {
+function LinkedInPost({ item, target }: { item: PreviewCard; target: PreviewTarget | null }) {
   const { account, publication } = item
   const post = publication.serialized.posts[0]
   const options = publication.target.options

@@ -14,6 +14,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
 	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/dbtest"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/hooks"
 	plugsdto "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/dtos/plugs"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
@@ -246,6 +247,27 @@ func TestSaveRefreshLinkedAccountsBatchedSQL(t *testing.T) {
 	}
 	if got := f.client.Integration.GetX(tenantctx.WithIncludeSoftDeleted(f.ctx), removed.ID); got.Token != "child-old" {
 		t.Fatalf("removed sibling was overwritten: token=%q", got.Token)
+	}
+}
+
+func TestChannelUpdateRetainsAuditIdentityAndRejectsWrongOrganization(t *testing.T) {
+	f, _ := setupRecorded(t, "x")
+	a := f.connect(t, CreateOrUpdateIntegrationParams{Name: "A", InternalID: "a", Provider: "x", Token: "t"})
+	var events []hooks.SecurityAuditEvent
+	f.client.Integration.Use(hooks.SecurityAuditHook(hooks.WithSecurityAuditSink(func(_ context.Context, event hooks.SecurityAuditEvent) {
+		events = append(events, event)
+	})))
+	if err := f.service.repo.DisableChannel(f.ctx, f.org.ID, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.service.repo.EnableChannel(f.ctx, "other-org", a.ID); !ent.IsNotFound(err) {
+		t.Fatalf("wrong organization: %v", err)
+	}
+	if !f.client.Integration.GetX(f.ctx, a.ID).Disabled {
+		t.Fatal("wrong organization enabled the channel")
+	}
+	if len(events) != 1 || events[0].EntityID != a.ID || events[0].Action != "integration.disable" {
+		t.Fatalf("unexpected channel audit: %+v", events)
 	}
 }
 

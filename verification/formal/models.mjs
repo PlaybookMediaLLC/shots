@@ -399,4 +399,96 @@ export const FORMAL_MODELS = [
           : [],
     },
   },
+  {
+    id: 'LinkedQuoteLifecycle',
+    tlaFile: 'verification/specs/LinkedQuoteLifecycle.tla',
+    bounds: { Confirmations: 1, Delays: 2, PublicationTimes: 3, ReviewTimes: 6 },
+    assumptions: [
+      'One immutable confirmation identifies a quote on one source account.',
+      'A provider receipt can release a child atomically. A recovered or legacy source requires a separate confirmation.',
+      'Only a new confirmation may release an overdue quote immediately.',
+      'The child claim and cancellation serialize through a conditional write.',
+    ],
+    init: () => ({ root: 'DRAFT', quote: 'NEW', delay: 0, published: 0, due: 0, children: 0, reviewed: 0, removed: false }),
+    actions: (s) => {
+      const out = []
+      if (s.quote === 'NEW') {
+        for (const delay of [1, 2]) {
+          out.push({ name: 'Confirm', next: { ...s, quote: 'PENDING', delay } })
+          out.push({ name: 'Legacy', next: { ...s, root: 'SCHEDULED', quote: 'LEGACY', delay } })
+        }
+      }
+      if (s.quote === 'PENDING' && ['DRAFT', 'SCHEDULED'].includes(s.root)) {
+        for (const root of ['DRAFT', 'SCHEDULED']) out.push({ name: 'Plan', next: { ...s, root } })
+        if (s.root === 'DRAFT') out.push({ name: 'Detach', next: { ...s, root: 'DELETED', quote: 'DETACHED' } })
+        else out.push({ name: 'Ambiguous', next: { ...s, root: 'UNKNOWN' } })
+      }
+      if (['SCHEDULED', 'UNKNOWN'].includes(s.root) && ['PENDING', 'LEGACY', 'CANCELLED'].includes(s.quote)) {
+        for (const published of [1, 2, 3]) {
+          const live = { ...s, root: 'PUBLISHED', published }
+          if (s.quote === 'CANCELLED') {
+            out.push({ name: 'Receipt', next: live })
+            continue
+          }
+          out.push({ name: 'Receipt', next: { ...live, quote: 'REVIEW' } })
+          if (s.root === 'UNKNOWN' || s.quote === 'LEGACY') continue
+          out.push({ name: 'Receipt', next: { ...live, quote: 'FAILED' } })
+          out.push({
+            name: 'Receipt',
+            next: { ...live, quote: 'SCHEDULED', due: published + s.delay, children: s.children + 1 },
+          })
+        }
+      }
+      if (s.root === 'PUBLISHED' && !s.removed) {
+        const quote = ['REVIEW', 'SCHEDULED'].includes(s.quote) ? 'CANCELLED' : s.quote
+        out.push({ name: 'DeleteSource', next: { ...s, removed: true, quote } })
+        if (s.quote === 'REVIEW') {
+          for (let reviewed = s.published; reviewed <= 6; reviewed++) {
+            const due = Math.max(s.published + s.delay, reviewed)
+            out.push({ name: 'Reconfirm', next: { ...s, reviewed, due, quote: 'SCHEDULED', children: s.children + 1 } })
+          }
+        }
+      }
+      if (['PENDING', 'LEGACY', 'SCHEDULED', 'REVIEW', 'FAILED'].includes(s.quote)) {
+        out.push({ name: 'Remove', next: { ...s, quote: 'CANCELLED' } })
+      }
+      if (s.quote === 'SCHEDULED') out.push({ name: 'Claim', next: { ...s, quote: 'PROCESSING' } })
+      if (s.quote === 'PROCESSING') {
+        out.push({ name: 'RecoverUnsent', next: { ...s, quote: s.removed ? 'CANCELLED' : 'SCHEDULED' } })
+        for (const quote of ['PUBLISHED', 'FAILED', 'UNKNOWN']) out.push({ name: 'Finish', next: { ...s, quote } })
+      }
+      if (s.quote === 'UNKNOWN') {
+        for (const quote of ['PUBLISHED', 'FAILED']) out.push({ name: 'CheckChild', next: { ...s, quote } })
+      }
+      if (!s.removed && s.children === 1 && s.quote === 'FAILED') {
+        out.push({ name: 'RetryChild', next: { ...s, quote: 'SCHEDULED' } })
+      }
+      return out
+    },
+    stateInvariants: {
+      ReceiptBeforeChild: (s) =>
+        s.children === 0 || (s.root === 'PUBLISHED' && s.published > 0 && s.due === Math.max(s.published + s.delay, s.reviewed)),
+      RemovedSourceStopsQueue: (s) => !s.removed || !['PENDING', 'LEGACY', 'REVIEW', 'SCHEDULED'].includes(s.quote),
+      AtMostOneChild: (s) => s.children <= 1,
+      NoDetachedSend: (s) => s.root !== 'DELETED' || (s.quote === 'DETACHED' && s.children === 0),
+    },
+    transitionInvariants: {
+      ReviewIsExplicit: (prev, next) =>
+        prev.reviewed === next.reviewed || (prev.quote === 'REVIEW' && !prev.removed && next.reviewed >= prev.published),
+      RecoveryNeedsReview: (prev, next) => prev.root !== 'UNKNOWN' || next.root !== 'PUBLISHED' || next.children === prev.children,
+      LegacyNeedsReview: (prev, next) =>
+        prev.quote !== 'LEGACY' || (next.children === 0 && ['LEGACY', 'REVIEW', 'CANCELLED'].includes(next.quote)),
+      NoBlindRetry: (prev, next) => prev.quote !== 'UNKNOWN' || next.quote !== 'SCHEDULED',
+      RemovalIsFinal: (prev, next) => prev.quote !== 'CANCELLED' || next.quote === 'CANCELLED',
+    },
+    defective: {
+      id: 'LinkedQuoteLifecycleDefective',
+      tlaFile: 'verification/specs/LinkedQuoteLifecycleDefective.tla',
+      expectedViolatedInvariant: 'ReceiptBeforeChild',
+      extraActions: (s) =>
+        s.root === 'UNKNOWN' && s.quote === 'PENDING'
+          ? [{ name: 'AssumeLive', next: { ...s, quote: 'SCHEDULED', due: 2, children: s.children + 1 } }]
+          : [],
+    },
+  },
 ]

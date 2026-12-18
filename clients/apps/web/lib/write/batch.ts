@@ -33,6 +33,7 @@ export type BatchAccount = {
   /** An X account's own limit, which the preview counts against. */
   xCaptionLimit?: AccountStanding['maxWeightedCharacters']
   /** An X account's verified video length in seconds. */
+  xMixedMedia?: AccountStanding['xMixedMedia']
   xVideoMaxSeconds?: AccountStanding['xVideoMaxSeconds']
 }
 
@@ -68,7 +69,7 @@ function documentProblems(channel: DraftChannel, facts: MediaFacts[]) {
 function xVideoLength(account: BatchAccount, facts: MediaFacts[]) {
   const max = account.xVideoMaxSeconds
   if (account.channel !== 'x' || !max) return []
-  const ms = facts.find((fact) => fact.mimeType.startsWith('video/'))?.durationMs
+  const ms = facts.find((fact) => fact.mimeType.startsWith('video/') && (fact.durationMs ?? 0) > max * 1000)?.durationMs
   if (!ms || ms <= max * 1000) return []
   const seconds = Math.ceil(ms / 1000)
   return [
@@ -96,7 +97,7 @@ export function stagedChecks(item: BatchItem, accounts: readonly BatchAccount[])
               ? ['Finish uploading this item’s files first.']
               : pdf
                 ? documentProblems(account.channel, facts)
-                : [...mediaProblems(account.channel, facts), ...xVideoLength(account, facts)],
+                : [...mediaProblems(account.channel, facts, undefined, account.xMixedMedia), ...xVideoLength(account, facts)],
         },
       ])
   )
@@ -111,7 +112,8 @@ export function stagedChecks(item: BatchItem, accounts: readonly BatchAccount[])
  */
 export function intakeChecks(
   channels: readonly DraftChannel[],
-  files: readonly ({ size: number; type: string } | undefined)[]
+  files: readonly ({ size: number; type: string } | undefined)[],
+  xMixedMedia = false
 ): { notes: string[]; problems: string[] } {
   const facts: MediaFacts[] = []
   for (const file of files) {
@@ -122,7 +124,7 @@ export function intakeChecks(
   const platforms = [...new Set(channels)]
   const refusals = facts.length
     ? platforms.flatMap((channel) =>
-        (pdf ? documentProblems(channel, facts) : mediaProblems(channel, facts)).slice(0, 1)
+        (pdf ? documentProblems(channel, facts) : mediaProblems(channel, facts, undefined, xMixedMedia)).slice(0, 1)
       )
     : []
   // A PDF's refusal reads the same for every platform but LinkedIn: say it once.
@@ -256,6 +258,7 @@ export function previewPublications(
         standing: {
           maxWeightedCharacters: account.xCaptionLimit,
           tiktokCreator: account.tiktokCreator,
+          xMixedMedia: account.xMixedMedia,
           xVideoMaxSeconds: account.xVideoMaxSeconds,
         },
       }),

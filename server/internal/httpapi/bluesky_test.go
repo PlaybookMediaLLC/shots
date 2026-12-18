@@ -13,6 +13,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const blueState = "disposable_bluesky_attempt_state_0123456789"
@@ -45,6 +46,15 @@ type blueStore struct {
 	*fakeStore
 	finishedActor publishing.Actor
 	expectedID    string
+}
+
+func (s *blueStore) OAuthStart(ctx context.Context, actor publishing.Actor, session, state, provider string, integrationID *string) (*ent.SocialOAuthStart, error) {
+	viewer, _ := tenantctx.FromContext(ctx)
+	tenant, ok := viewer.Tenant()
+	if !ok || tenant.OrganizationID != actor.Organization || tenant.UserID != actor.UserID || tenant.SessionID != session {
+		return nil, publishing.ErrForbidden
+	}
+	return s.fakeStore.OAuthStart(ctx, actor, session, state, provider, integrationID)
 }
 
 func (s *blueStore) PrepareOAuth(ctx context.Context, actor publishing.Actor, session, provider string, opts publishing.OAuthStartOptions) (string, error) {
@@ -117,5 +127,61 @@ func TestBlueskyUnknownOutcomeDoesNotRepeatCredentials(t *testing.T) {
 		if w.Code != 409 || strings.Contains(w.Body.String(), "private value") || verifier.exchangeCalls != 1 {
 			t.Fatal("unknown exchange retried or leaked provider error")
 		}
+	}
+}
+
+func (v *blueVerifier) BeginBlueskyOAuth(ctx context.Context, in socialapi.BeginBlueskyInput, handle string) (string, string, error) {
+	if handle != "me.bsky.social" {
+		return "", "", errors.New("invalid handle")
+	}
+	state, err := v.BeginBluesky(ctx, in)
+	return state, "https://login.example.social/authorize?request_uri=one", err
+}
+
+func (v *blueVerifier) ExchangeBlueskyOAuth(_ context.Context, state, issuer, code string) (socialapi.OAuthExchange, error) {
+	v.exchangeCalls++
+	if state != blueState || issuer != "https://login.example.social" || code != "one-code" {
+		return socialapi.OAuthExchange{}, errors.New("unexpected callback")
+	}
+	return socialapi.OAuthExchange{ID: "blue-destination"}, v.exchangeError
+}
+
+func TestBlueskyOAuthBoundSessionAndReplay(t *testing.T) {
+	t.Setenv("PLATFORM_SOCIAL_BLUESKY_ENABLED", "true")
+	store := &blueStore{fakeStore: &fakeStore{}}
+	verifier := &blueVerifier{fakeVerifier: &fakeVerifier{}, facts: blueFacts()}
+	verifier.facts.Verification.GrantedScopes = []string{"atproto", "transition:generic"}
+	server := New(store, &fakeScheduler{}, verifier, "secret")
+	call := func(path, session, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "/v1/social-connections/bluesky/"+path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer secret")
+		if path == "begin" {
+			r.Header.Set("X-Organization-ID", "org-1")
+		} else if verifier.exchangeCalls > 0 {
+			r.Header.Set("X-Organization-ID", "switched-workspace")
+		}
+		r.Header.Set("X-User-ID", "user-1")
+		r.Header.Set("X-Session-ID", session)
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, r)
+		return w
+	}
+	if w := call("begin", "session-1", `{"operation":"CREATE_SET","creationVisibility":"PRIVATE","handle":"@ME.BSKY.SOCIAL"}`); w.Code != 201 || !strings.Contains(w.Body.String(), "authorizationUrl") || !strings.Contains(w.Body.String(), blueState) {
+		t.Fatalf("start: %d", w.Code)
+	}
+	body := `{"state":"` + blueState + `","callback":{"issuer":"https://login.example.social","code":"one-code"}}`
+	if w := call("connect", "another-session", body); w.Code != 403 || verifier.exchangeCalls != 0 {
+		t.Fatal("callback crossed sessions")
+	}
+	if w := call("connect", "session-1", body[:len(body)-1]+`,"credentials":{"handle":"me.bsky.social","appPassword":"abcd-efgh-ijkl-mnop"}}`); w.Code != 400 || verifier.exchangeCalls != 0 {
+		t.Fatal("accepted credentials and callback together")
+	}
+	for range 2 {
+		if w := call("connect", "session-1", body); w.Code != 200 || strings.Contains(w.Body.String(), "one-code") {
+			t.Fatalf("OAuth completion: %d", w.Code)
+		}
+	}
+	if verifier.exchangeCalls != 1 || store.finishedActor.Organization != "org-1" || store.oauthReceipt.Account == nil || verifier.input.ExpectedGoOrganizationID != "go-org-1" {
+		t.Fatal("callback retargeted or exchanged twice")
 	}
 }

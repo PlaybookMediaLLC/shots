@@ -334,6 +334,790 @@
         "server/internal/notifications/email_preferences_test.go",
         "clients/apps/web/test/auth-email.test.ts"
       ]
+    },
+    {
+      "id": "REG-24",
+      "title": "Replaying a delayed confirmation could recreate a removed quote",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Hard deletion discarded the confirmation identifier while a client could still replay the request.",
+      "systemicFix": "Retain cancelled confirmations, filter them from active lists and cancel a scheduled child only before a worker claims it.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-05", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/audience_growth_integration_test.go",
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-25",
+      "title": "Filling the first post's gallery blocked attachments in replies",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The draft-wide index and each individual post used the same attachment limit.",
+      "systemicFix": "Validate each post and its platform variants separately. Bound the aggregate index and check workspace ownership before saving.",
+      "goldenPaths": ["GP-07", "GP-09", "GP-12"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_post_integration_test.go",
+        "server/internal/product/content_draft_schedule_integration_test.go",
+        "server/internal/mcp/mcp_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-26",
+      "title": "Choosing multiple files failed in the draft toolbar",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The single-file picker took only the first file although the editor accepted multiple drops.",
+      "systemicFix": "Pass the complete selection through the shared media insertion routine and check the saved order after reload.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/e2e/write-media.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-27",
+      "title": "Undo reopened a comment only in the editor",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The discussion watcher treated the initial thread array as unchanged forever, even when undo restored it after saving a resolution.",
+      "systemicFix": "Compare against the last reported discussion state. Read both revisions back from the API and reject stale changes.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-06", "INV-20"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-feedback.test.ts"
+      ]
+    },
+    {
+      "id": "REG-28",
+      "title": "Quotes could create scheduled posts after a role downgrade",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The worker waited until the child became due to recheck its scheduler. A root receipt could create a commitment for a former publisher.",
+      "systemicFix": "At receipt time, verify current profile ownership and active publishing permissions for the confirmer. Keep the final preflight check.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-02", "INV-07"],
+      "regressionTests": ["server/internal/product/audience_growth_integration_test.go"]
+    },
+    {
+      "id": "REG-29",
+      "title": "Batch uploads reversed the chosen attachment order",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Without an explicit start path Plate inserted every file next to the same caret.",
+      "systemicFix": "Start each gallery at the end of its own post. Verify every saved attachment against distinct source bytes.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/e2e/write-media.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-30",
+      "title": "Saved Notes did not reach the calendar and pasted draft links failed to open",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The browser validated serialized timestamps as server-side Date objects.",
+      "systemicFix": "Use the calendar wire decoder on both responses. Verify the saved placement and the link confirmation against the real API.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-31",
+      "title": "Review and handoff dialogs shared one React key",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Both sibling dialogs used only the draft ID as their component identity.",
+      "systemicFix": "Keep separate identities for each dialog and verify opening the handoff raises no duplicate key warning.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-32",
+      "title": "Invalid Bluesky return URLs escaped validation on the OAuth callback",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Zod refinements tried to construct a URL after URL validation failed. The locale rewrite also overrode the callback referrer policy.",
+      "systemicFix": "Check URL structure before inspecting the issuer or authorization parameters. Keep no-referrer on both social callback paths.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/bluesky-connection-contract.test.ts",
+        "clients/apps/web/test/e2e/bluesky-connection.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-33",
+      "title": "The social gate opened video drafts against a missing or foreign editor session",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The gate enabled live editing on its web server without starting a collaboration service for its own database.",
+      "systemicFix": "Start and check the gate's collaboration service on a separate loopback port before editing and verifying provider payloads.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/social-gate.spec.ts"]
+    },
+    {
+      "id": "REG-34",
+      "title": "A quote confirmation could exhaust a single-connection pool",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The quota check opened a second database connection while the draft transaction held the first.",
+      "systemicFix": "Read entitlements through the transaction and verify a replay consumes one quota unit.",
+      "goldenPaths": ["GP-04", "GP-07"],
+      "invariants": ["INV-05"],
+      "regressionTests": ["server/internal/product/audience_growth_integration_test.go"]
+    },
+    {
+      "id": "REG-35",
+      "title": "Sparse edits and mixed media could exceed per-post limits",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A body-only save skipped validation of the existing index. Mixed-media access bypassed the per-format caps.",
+      "systemicFix": "Validate each resulting post on body, version and asset edits. Apply the same GIF and video limits in the editor, schedule and worker.",
+      "goldenPaths": ["GP-07", "GP-09", "GP-11"],
+      "invariants": ["INV-11"],
+      "regressionTests": [
+        "server/internal/product/content_draft_post_integration_test.go",
+        "server/internal/product/content_draft_media_test.go",
+        "server/internal/socialidentity/x_content_test.go",
+        "clients/apps/web/test/write-media-rules.test.ts"
+      ]
+    },
+    {
+      "id": "REG-36",
+      "title": "An entered post URL could release a quote on another profile",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Recovery parsed untrusted fragments and a manual receipt was treated as provider authorization for linked accounts.",
+      "systemicFix": "Check provider URLs and the bound Bluesky identity. Hold recovery and legacy links until an authorized publisher confirms the exact source, destination, text and delay.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-02", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/platformmigrations/typefully_upgrade_test.go",
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-37",
+      "title": "Quote links lost their source or child after a schedule change",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Removing one target left its link on a cancelled post. Child retries and manual outcomes were missing from link updates.",
+      "systemicFix": "Bind replacements before clearing retired targets. Reconcile and cancel the matching child link in the same transaction.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-38",
+      "title": "Changing the visible platform dropped the editing reservation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Showing an independent version unmounted the primary collaboration room and its awareness subscription.",
+      "systemicFix": "Keep the primary room connected while another version is visible. Verify both tabs retain their permissions until release.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-39",
+      "title": "A plain-text proposal could discard rich formatting and reviewer mentions",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The review path checked nested elements but overlooked marks and block attributes. Feedback also read mentions as empty leaves.",
+      "systemicFix": "Share the plain-paragraph check with batch editing and the mention reader with discussions. Refuse unsafe changes without resolving their comments.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-feedback.test.ts"
+      ]
+    },
+    {
+      "id": "REG-40",
+      "title": "Link attachment and GIF preview coverage required an unused public key",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The fixture intercepted browser previews but the attachment service also downloads the image from the server.",
+      "systemicFix": "Use the existing test download host for both server reads. Supply a real uploaded GIF fixture and verify the stored media and cover.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-09"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-link-image.server.ts"
+      ]
+    },
+    {
+      "id": "REG-41",
+      "title": "Provider visibility test omitted the workspace for each connection",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Inserting a binding before its organization violated the database foreign key and left the visibility check untested.",
+      "systemicFix": "Create each workspace first, then verify a permitted binding, a real excluded binding and an absent binding under the same one-query limit.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["server/internal/socialconnect/socialconnect_test.go"]
+    },
+    {
+      "id": "REG-42",
+      "title": "Frame handoff test stopped before verifying the export",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Selecting a browser frame applies it immediately. The old flow waited for a second button and never checked the exported media.",
+      "systemicFix": "Check the actual frame on the canvas, then verify the original workspace asset, explicit attachment and dimensions of the saved export.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-media-handoff.spec.ts",
+        "clients/apps/web/test/e2e/frames.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-43",
+      "title": "Publishing preview snapshots omitted the selected destinations",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The old reference images predated the destination list and the way back to the editor. The taller Threads panel could also place its header and counters outside the screenshot.",
+      "systemicFix": "Check the three accounts and navigation, scroll to the counters at the initial height and capture the full preview on both desktop platforms without changing the comparison tolerance.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-06"],
+      "regressionTests": ["clients/apps/web/test/e2e/write-media.spec.ts"]
+    },
+    {
+      "id": "REG-44",
+      "title": "Creating a campaign fetched details omitted from the GraphQL selection",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The product command always loaded the full campaign on create and replay, even when the resolver only needed the ID and creation flag.",
+      "systemicFix": "Return the scoped write result before loading details. Exercise creation, idempotent replay and an explicitly selected release under the existing query limits.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "server/internal/graphql/selection_query_count_test.go",
+        "server/internal/graphql/integration_test.go",
+        "server/internal/product/approvals_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-45",
+      "title": "The campaign projection could not select its release",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The internal schema hid the existing release edge even though the projected campaign test requests the release title and ID.",
+      "systemicFix": "Generate only the forward read field. Keep reverse traversal and relation filters unavailable and check that a foreign workspace link resolves to null.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "server/internal/graphql/schema_test.go",
+        "server/internal/graphql/selection_query_count_test.go"
+      ]
+    },
+    {
+      "id": "REG-46",
+      "title": "A capture lookup treated a constant as a column",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The asset existence check passed a numeric string as the column name. PostgreSQL rejected both release rendering and canvas creation before they could handle absent captures.",
+      "systemicFix": "Select the joined asset ID in the existence query and exercise both the missing and uploaded capture paths on PostgreSQL.",
+      "goldenPaths": ["GP-10"],
+      "invariants": ["INV-01"],
+      "regressionTests": [
+        "server/internal/product/release_automation_workflows_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-47",
+      "title": "Bluesky callbacks retained the browser workspace",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "After a session-bound lookup the callback changed the actor but kept the previous workspace in the Ent viewer. A blank or changed workspace rejected valid callbacks.",
+      "systemicFix": "Rebuild the tenant viewer from the original organization after checking the signed-in session and its membership. Exercise both entry points and a replay after a workspace switch.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["server/internal/httpapi/bluesky_test.go"]
+    },
+    {
+      "id": "REG-48",
+      "title": "An aliased release selection could return an empty title",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Ent replaced the earlier loader for a singular release when the same campaign selected it again under a different alias.",
+      "systemicFix": "Coalesce release aliases only in the SQL projection. Keep the GraphQL response aliases intact. Check the stored title and ID plus exactly one projected release lookup for node, nodes, campaign pages and creation in both orders.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["server/internal/graphql/selection_query_count_test.go"]
+    },
+    {
+      "id": "REG-49",
+      "title": "Campaign quotes retain their source account through upgrades",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The source backfill required a draft even for a scheduled campaign variant.",
+      "systemicFix": "Match the organization and source connection, and check the owning draft only if present. Keep historical quotes on hold until a publisher confirms them.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-01", "INV-15"],
+      "regressionTests": ["server/platformmigrations/typefully_upgrade_test.go"]
+    },
+    {
+      "id": "REG-50",
+      "title": "All confirmed quotes survive large batches and draft removal",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Unbounded Ent reads returned only the first 500 links. A single bulk insert could exceed the PostgreSQL parameter limit and saving detached captions issued one insert per quote.",
+      "systemicFix": "Lock links using an ordered cursor and bounded bulk writes in the source transaction. Reject a referenced draft before duplicating any captions.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-51",
+      "title": "Quote cancellation and confirmation acquire rows in a consistent order",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Cancelling either a source or a quote child could lock the post first, then block on a draft owned by a confirmation waiting for the post.",
+      "systemicFix": "Lock owning drafts before their posts. Check both cancellation paths with concurrent PostgreSQL transactions.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-52",
+      "title": "Deleting a live source stops held and unclaimed quote deliveries",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The deletion workflow stopped inline automation alone. A deferred quote could still be claimed, reconfirmed or retried.",
+      "systemicFix": "Lock the source with its deletion plan, cancel held links and unclaimed children in the same transaction, and check deletion on retry. Preserve active attempts and provider receipts.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/publishing/deletion_integration_test.go",
+        "verification/test/formal.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-53",
+      "title": "A new confirmation can release a delayed quote after the original due time",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A recovered quote used the elapsed publication window even after a publisher explicitly approved immediate delivery.",
+      "systemicFix": "Use the later of the original due time and the new confirmation. Keep automatic receipts and worker retries on the original clock.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-05", "INV-06", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "verification/test/formal.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-54",
+      "title": "Only the original quote follows a reschedule",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Matching on account alone let a source cancel an edited post. Removing a destination did not retire its link.",
+      "systemicFix": "Match both saved caption and native target before moving the link. Cancel related links with queued posts when removing an account.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-05", "INV-06", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-55",
+      "title": "A resync confirmation expires when edit access changes",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The replacement dialog stayed mounted in a second tab after the writer lost the editing reservation.",
+      "systemicFix": "Scope the confirmation and trigger to the editable platform version. Dismount both on reservation loss and verify that a reload preserves the manual text.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-02", "INV-06"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-56",
+      "title": "Manual platform versions retain review feedback and undo",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The manual editor started with an empty discussion list and discarded changes to comments.",
+      "systemicFix": "Use the shared discussions and mirror updates to the primary editor without copying text. Send only feedback applicable to the active version and preserve other comments on apply and undo.",
+      "goldenPaths": ["GP-07", "GP-15"],
+      "invariants": ["INV-02", "INV-20"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-57",
+      "title": "Recovery cannot requeue a quote after source removal",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An unsent worker and a retryable rejection restored a processing quote after both deletion passes. An older failed child could also lose its link when a retry was cancelled.",
+      "systemicFix": "Serialize recovery against the published source, cancel the unsent child and link together, and require the current failed child for a manual retry. An open attempt still requires reconciliation.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "verification/test/formal.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-58",
+      "title": "Quote views and account removal cover all matching posts",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The implicit row limit hid all links after the first 500 and could leave a queued child active when an account was removed.",
+      "systemicFix": "Read scoped quotes in stable ID pages and preserve their display order. Cancel and audit all pages before removing an account.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-59",
+      "title": "Calendar moves acquire draft locks before post locks",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Moving or swapping a scheduled post took the post lock before the draft foreign key check, reversing the order used for cancellation and quote confirmation.",
+      "systemicFix": "Lock the owning drafts in sorted order before taking any post lock. Exercise both operations against a concurrent draft owner in PostgreSQL.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-60",
+      "title": "Real worker recovery tests exercise tenant-protected receipts",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The Temporal scheduling test used anonymous Ent reads across fixture workspaces and an anonymous setup write. The privacy policy refused the first mutation before any provider checks ran.",
+      "systemicFix": "Use the owning tenant for fixture preparation and a named fixture viewer only for direct worker receipt assertions. Keep all product and worker operations on their own contexts.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/temporalpublishing/scheduling_integration_test.go"]
+    },
+    {
+      "id": "REG-61",
+      "title": "Large batches retain every gallery attachment in order",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The implicit asset limit cut off valid uploads after 500 rows. A batch of 26 galleries with 20 photos each could fail on intake or lose assets during readback and validation.",
+      "systemicFix": "Page each tenant-scoped upload and derivative query by asset ID. Reassemble photos in the submitted order and validate every gallery using a client with the production row limit.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": ["server/internal/product/content_batch_integration_test.go"]
+    },
+    {
+      "id": "REG-62",
+      "title": "Open editing tools respect a changed draft reservation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A poll, paste, review or media tool could outlive permission to edit the current draft. The app could then create a recovery draft or attach an asset to the wrong platform.",
+      "systemicFix": "Close editing dialogs when access changes. Ignore callbacks from closed dialogs and apply incoming media to the active primary version only.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-63",
+      "title": "Review actions preserve replies added while suggestions are open",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Applying or undoing a suggestion could replace a thread that received a new reply while the review dialog was open. Autosave could also submit the stale thread again after a version conflict.",
+      "systemicFix": "Refresh before review decisions and stop when a reviewed thread has changed. Refuse an automatic conflict merge for overlapping thread edits. Verify the new reply in the editor and in the stored draft.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-autosave.test.ts"
+      ]
+    },
+    {
+      "id": "REG-64",
+      "title": "Native editor comments stay on the intended platform",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A comment created in the editor could omit the platform and post ID. The same text on another platform then matched the comment.",
+      "systemicFix": "Save the active platform and post on new native threads and verify anchors across two versions with identical text.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-65",
+      "title": "Analytics schedule tests use a workspace viewer",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The real Temporal schedule fixture queried a protected profile without a viewer and failed before running the schedule.",
+      "systemicFix": "Use the workspace fixture context for profile lookup. Keep the real worker and tenant checks in place.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["server/internal/product/social_analytics_temporal_integration_test.go"]
+    },
+    {
+      "id": "REG-66",
+      "title": "Reserved drafts invalidate open and pending AI rewrites",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Accept, undo and delayed responses in a manual platform editor could outlive a change to edit access.",
+      "systemicFix": "Gate the review actions on current edit access and discard stale editor responses when that access or platform changes.",
+      "goldenPaths": ["GP-07", "GP-15"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-67",
+      "title": "Live saves preserve independent comments and platform edits",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A save conflict treated an unchanged thread as a conflicting edit and could replace unsaved replies or manual text.",
+      "systemicFix": "Merge changes against the stored thread version. Preserve independent replies by ID and make conflicting local text available to copy.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/write-autosave.test.ts",
+        "clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-68",
+      "title": "Mounted editors adopt feedback from other writers",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The editor kept a previous discussion snapshot after a conflict and replaced newly saved comments on its next change.",
+      "systemicFix": "Apply the merged snapshot in both editors before accepting later discussion changes.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-69",
+      "title": "A pending framed export stays with its selected post",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An attachment resolved a mutable post index after the download check, so a concurrent reorder could attach it to another post.",
+      "systemicFix": "Resolve the selected post by stable ID immediately before insertion and require a new choice after removal.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-media-handoff.spec.ts"]
+    },
+    {
+      "id": "REG-70",
+      "title": "Large calendars keep all scheduled and planned items",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The bounded Ent client returned at most 500 items even though the calendar expected a complete time range.",
+      "systemicFix": "Read scheduled and planned rows by time and ID. Batch related failures, commitments, draft details and quote links.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-71",
+      "title": "Removing an account detects worker claims between pages",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A worker could claim a later scheduled post while account removal cancelled earlier pages. The next page omitted the active claim.",
+      "systemicFix": "Check for in-flight or ambiguous publication again before disabling the account. Roll back all cancellations on conflict.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-72",
+      "title": "Quote creation and account removal lock the profile first",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An incoming quote took the scheduled post before its destination profile, reversing the order used by profile removal.",
+      "systemicFix": "Take a shared profile lock before locking the draft and post. Check current account availability under that lock.",
+      "goldenPaths": ["GP-07", "GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-73",
+      "title": "Moving or retrying a legacy quote preserves cancellation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An earlier scheduled quote stored a link in its caption. The absence of a native target broke the association on a move or retry.",
+      "systemicFix": "Follow the stored quote record. Compare the immutable caption, target and account before transferring a link and reject recovery after source removal.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-74",
+      "title": "Account removal batches audits and keeps each enabled delivery",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Cancelling a long queue fetched the same drain configuration and wrote a separate audit statement for each post.",
+      "systemicFix": "Batch writes in the cancellation transaction and preserve a separate audit and outbox entry for every post with a delivery for each enabled drain.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-75",
+      "title": "Delayed editor saves keep manual network text after a conflict",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A title conflict adopted a teammate's version in memory while the mounted editor kept the previous LinkedIn text.",
+      "systemicFix": "Refresh the manual editor when a successful rebase adopts the server version. Exercise the next edit after a real two-tab conflict.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-76",
+      "title": "Accepting a rewrite preserves the editor reservation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Replacing the network editor remounted the collaboration room, released its reservation and removed the owner's undo action.",
+      "systemicFix": "Keep the active room mounted for its draft and collaboration generation while resetting independent network editors.",
+      "goldenPaths": ["GP-07", "GP-15"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-77",
+      "title": "A late image description cannot edit a reserved draft",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An open description dialog could complete a pending upload and write to a draft after a teammate reserved it.",
+      "systemicFix": "Close tools that lost permission and discard responses once the original control has detached. Verify the stored draft after the late response.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/write-media.spec.ts"]
+    },
+    {
+      "id": "REG-78",
+      "title": "The combined worker uses the same publishing capabilities as the API",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The worker environment omitted the frontend origin used for Bluesky OAuth and the two X capability flags when starting the embedded worker.",
+      "systemicFix": "Forward those three values through the existing allowlist and keep tenant overrides authoritative. Exercise the combined environment and a challenged Bluesky refresh.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/cmd/combined/main_test.go",
+        "server/internal/social/integrations/social/bluesky/oauth_test.go"
+      ]
+    },
+    {
+      "id": "REG-79",
+      "title": "A rolling upgrade cannot release an unconfirmed quote",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Workers from the prior release selected PENDING links without an author check, including inserts from older API instances.",
+      "systemicFix": "Reserve the stored WAITING state for the new worker. Migrate existing links and recover the source on legacy inserts. Preserve the public pending status and require explicit confirmation.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/platformmigrations/typefully_upgrade_test.go",
+        "verification/test/formal.test.mjs",
+        "server/internal/product/content_draft_publish_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-80",
+      "title": "Disconnecting either account cancels consent for linked quotes",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Account removal only found queued posts on one account. An unscheduled quote survived reconnection and a published source could leave a queued child on another account.",
+      "systemicFix": "Cancel waiting links for either account and include any matching queued children in the same guarded cancellation and audit transaction. Preserve completed posts and their receipts.",
+      "goldenPaths": ["GP-07", "GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/product/social_sets_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-81",
+      "title": "Receipt processing checks the destination after profile changes settle",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A worker could read an active account before concurrent removal finished, then insert a child using the outdated account state.",
+      "systemicFix": "Acquire shared locks on the linked profiles in order before locking the post. Read active accounts again and retain the source receipt if a destination disconnected.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-82",
+      "title": "Profile withdrawal retires quotes without moving history across workspaces",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "A profile could leave an active child on another account. Removal locked links before posts and transfer kept references to the moved draft.",
+      "systemicFix": "Lock drafts and queued posts before links. Lock published sources before withdrawal, verify retry binding and check revocation at dispatch. Reopen fully cancelled drafts and bind retained references to the source workspace snapshots.",
+      "goldenPaths": ["GP-07", "GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/product/social_set_transfer_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-83",
+      "title": "A filtered calendar can open profiles beyond the first 500",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "A second access check looked for a specific profile in a limited list.",
+      "systemicFix": "Authorize a requested profile directly and select visible IDs for the full calendar. Verify saved posts and plans in both views.",
+      "goldenPaths": ["GP-07", "GP-08"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["server/internal/product/audience_growth_integration_test.go"]
+    },
+    {
+      "id": "REG-84",
+      "title": "An editing reservation stops outstanding composer changes",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "A split, attachment, dialog or rewrite could finish after edit access or the destination version changed.",
+      "systemicFix": "Recheck edit access and the current destination when applying delayed results and retire open controls when access changes.",
+      "goldenPaths": ["GP-07", "GP-08"],
+      "invariants": ["INV-01"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/content-draft-collaboration.spec.ts",
+        "clients/apps/web/test/e2e/publish-series.spec.ts",
+        "clients/apps/web/test/e2e/write-media.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-85",
+      "title": "Threads quote rollout preserves the reviewed native target",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Older workers can leave a confirmed link waiting or send text alone. Unsupported quote edits could replace a valid schedule.",
+      "systemicFix": "Hold Threads quotes until workers support them, verify the exact receipt before recovery, and reject unsupported media and polls before replacing a schedule.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/social/tenantpublishing/options_test.go",
+        "clients/apps/web/test/write-publication.test.ts"
+      ]
+    },
+    {
+      "id": "REG-86",
+      "title": "Integration writes respect SQL budgets and retain audit identity",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Ent UpdateOne reads the updated row even when the caller discards it. Channel changes and credential refresh exceeded their query budgets.",
+      "systemicFix": "Scope each write by organization and ID. Record the matching audit identity only for an affected row and retain the linked-account batch.",
+      "goldenPaths": [
+        "GP-08"
+      ],
+      "invariants": [
+        "INV-01",
+        "INV-02"
+      ],
+      "regressionTests": [
+        "server/internal/social/database/integration/query_count_test.go"
+      ]
+    },
+    {
+      "id": "REG-87",
+      "title": "Account deletion checks use the active workspace for attachment blockers",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "The maintenance fixture omitted the organization from the actor used to load the blocking workspace name.",
+      "systemicFix": "Supply the workspace where the user is still a member and verify both the ID and the displayed name under tenant policy.",
+      "goldenPaths": [
+        "GP-03"
+      ],
+      "invariants": [
+        "INV-01",
+        "INV-14"
+      ],
+      "regressionTests": [
+        "server/internal/maintenance/maintenance_test.go"
+      ]
+    },
+    {
+      "id": "REG-88",
+      "title": "Editor readiness and the export handoff follow the active design",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Empty designs hide Export. On populated designs, restoring focus to Export could dismiss Publish as it opened.",
+      "systemicFix": "Wait for the persistent editor More control and transfer focus to Publish after the export popover closes. Verify real exported media in a saved post.",
+      "goldenPaths": [
+        "GP-07",
+        "GP-14"
+      ],
+      "invariants": [
+        "INV-16"
+      ],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/editor-publish.spec.ts",
+        "clients/apps/web/test/e2e/editor-export.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-89",
+      "title": "The initial slash menu stays within the command budget",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Every platform-specific tool was listed separately alongside the editor tools launcher.",
+      "systemicFix": "Keep the launcher in the short initial list and allow the full command registry in search and recent selections.",
+      "goldenPaths": [
+        "GP-07"
+      ],
+      "invariants": [
+        "INV-16"
+      ],
+      "regressionTests": [
+        "clients/apps/web/test/write-commands.test.ts",
+        "clients/apps/web/test/e2e/write-post-editor.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-90",
+      "title": "Release screenshots retain the release brief when preparing a post",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "The generic publish handoff bypassed release-specific caption preparation for screenshots.",
+      "systemicFix": "Route single-slide raster exports from releases through the existing release preparation dialog. Keep draft returns and video exports on their existing paths.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-16"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/release-screenshot-post.spec.ts"
+      ]
     }
   ]
 }

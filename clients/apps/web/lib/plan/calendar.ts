@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { calendarQuoteSchema } from '@/lib/write/wire'
 import { addDays, dayOfWeek, zonedDayKey } from '@/lib/settings/zoned-time'
 import { resolveLocalTime } from '@/lib/write/zoned-time'
 import { availableDaySlots } from '@/lib/write/calendar'
@@ -31,6 +32,7 @@ export type PlanItem = {
   version: number
   calendarVersion: number
   postId?: string
+  linkedQuotes?: z.infer<typeof calendarQuoteSchema>[]
   setId: string
   accountId?: string
   platform: string

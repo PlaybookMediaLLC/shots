@@ -313,7 +313,9 @@ test(
   async ({ app, page }) => {
     await app.open('/home')
     const recent = page.getByRole('region', { name: 'Continue working' })
-    await expect(recent.getByText('Your work will appear here')).toBeVisible()
+    await expect(
+      recent.getByText('Your saved screenshots, drafts, releases, and campaigns will appear here.')
+    ).toBeVisible()
     const created = await trpcMutation(page, 'project.create', {
       name: 'Harbor launch hero',
       document: { version: 2, image: { src: null } },
@@ -508,12 +510,15 @@ test(
     const previews = catalog.getByRole('img', { name: /^Preview of / })
     await expect(previews.first()).toBeVisible()
     await expect(catalog.locator('img').first()).toBeVisible()
-    expect(
-      await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth)
-    ).toBe('none')
+    await expect(page.locator('[data-platform-scroll]')).toHaveCSS('scrollbar-width', 'thin')
+    // Editors retain hidden scrollbars, while the console exposes scrollable panels.
+    await app.openEditor()
+    await expect(page.locator('html')).toHaveCSS('scrollbar-width', 'none')
     expect(
       await page.evaluate(() => getComputedStyle(document.body, '::-webkit-scrollbar').display)
     ).toBe('none')
+    await app.open('/create?view=templates')
+    await expect(catalog).toBeVisible()
     await page.mouse.move(1000, 650)
     await page.mouse.wheel(0, 800)
     await expect
@@ -657,7 +662,8 @@ test(
     await expect(page.getByRole('heading', { name: 'Automate', exact: true }).first()).toBeVisible()
     await expect(sidebar).toHaveAttribute('data-navigation', 'expanded')
     await sidebar.getByRole('button', { name: 'Studio', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
+    // Mode switches restore the last page visited in that mode.
+    await expect(page.getByRole('heading', { name: 'Create', exact: true })).toBeVisible()
     expect(documents).toEqual([])
     await expect(sidebar).toHaveCSS('border-right-width', '0px')
     // The shell's icons are Phosphor, on a 256-unit viewBox.
@@ -711,7 +717,7 @@ test(
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect
       .poll(async () => (await page.getByRole('dialog').boundingBox())!.width)
-      .toBeCloseTo(1440 * 0.8, 0)
+      .toBeCloseTo(36 * rem, 0)
     await page.keyboard.press('Escape')
     await page.setViewportSize({ width: 390, height: 844 })
     await app.open('/home')
@@ -720,7 +726,9 @@ test(
       path: '.context/ux-redesign/home-mobile-polished.png',
       style: 'nextjs-portal {display:none}',
     })
-    await page.mouse.move(200, 600)
+    // An empty Home fits a tall phone. Exercise the scroll container on a short screen.
+    await page.setViewportSize({ width: 390, height: 480 })
+    await page.locator('[data-platform-scroll]').hover()
     await page.mouse.wheel(0, 900)
     await expect
       .poll(() => page.locator('[data-platform-scroll]').evaluate((el) => el.scrollTop))
@@ -793,7 +801,12 @@ test(
     expect((await darkSaved).status()).toBe(200)
     await expect(page.locator('html')).toHaveClass(/dark/)
     await app.open('/home')
-    await expect(page.getByText('No notifications', { exact: true })).toBeVisible()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click()
+    await expect(
+      page.getByRole('tabpanel', { name: 'Inbox' }).getByText('No notifications', { exact: true })
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
     await page.screenshot({ path: '.context/ux-redesign/home-dark-mobile.png', fullPage: true })
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.screenshot({ path: '.context/ux-redesign/home-dark.png', fullPage: true })

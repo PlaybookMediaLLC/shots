@@ -239,6 +239,7 @@ type AccountStanding struct {
 	Premium        bool                       `json:"premium"`
 	XCaptionLimit  *int                       `json:"xCaptionLimit"`
 	XArticles      *bool                      `json:"xArticles"`
+	XMixedMedia    bool                       `json:"xMixedMedia"`
 	XQuotes        bool                       `json:"xQuotes"`
 	// XVideoMaxSeconds is the verified account's X video length; nil is unverified.
 	XVideoMaxSeconds *int `json:"xVideoMaxSeconds"`
@@ -668,6 +669,18 @@ func (c *Configuration) draftTargetConnectionsWithCache(ctx context.Context, tx 
 		if err := checkPostOptions(channel, target.Options, true); err != nil {
 			return nil, nil, err
 		}
+		if channel == "threads" && target.Options != nil && target.Options.QuoteRemoteID != "" {
+			if !socialidentity.ThreadsQuotesEnabled() {
+				return nil, nil, conflict("Threads quotes are unavailable during the publishing update.")
+			}
+			if len(ids) != 0 || target.Poll != nil {
+				return nil, nil, invalid("A Threads quote cannot include media or a poll.")
+			}
+		}
+		if draft.Kind == contentdraft.KindQuote && draft.Target != nil && draft.Target.Platform == "threads" &&
+			(channel != "threads" || target.Options == nil || target.Options.QuoteRemoteID != draft.Target.RemoteID) {
+			return nil, nil, invalid("Keep the original Threads quote and account.")
+		}
 		if channel == "bluesky" {
 			if err := checkBlueskyTarget(ctx, tx, connection, target, ids, uploadedAssets, cache); err != nil {
 				return nil, nil, err
@@ -901,6 +914,9 @@ func checkRetweetRules(actions postoptions.AutoActions) error {
 // account and nowhere else; a reply answers an X post; a quote names the
 // post it quotes. Each says what it needs.
 func checkDraftKindTargets(kind string, targets []ContentDraftScheduleTarget) error {
+	if kind == "substack" {
+		return conflict("Publish Substack Notes manually on Substack.")
+	}
 	for _, target := range targets {
 		options := target.Options
 		if options == nil {
@@ -1078,6 +1094,11 @@ func cancelLiveDraftPosts(ctx context.Context, tx *ent.Tx, actor Actor, draftID,
 		}
 		cancelled = append(cancelled, post.ID)
 	}
+	if reason != "rescheduled" {
+		if err := unbindDraftQuotes(ctx, tx, actor.OrganizationID, draftID, cancelled); err != nil {
+			return nil, err
+		}
+	}
 	groupIDs := make([]string, 0, len(groupSamplePost))
 	for groupID := range groupSamplePost {
 		groupIDs = append(groupIDs, groupID)
@@ -1159,6 +1180,9 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 	loadedDraft, err := c.loadDraft(ctx, actor, draftID)
 	if err != nil {
 		return nil, err
+	}
+	if loadedDraft.Kind == contentdraft.KindSubstack {
+		return nil, conflict("Publish Substack Notes manually on Substack.")
 	}
 	if loadedDraft.Version == input.Version {
 		if err := c.prepareDraftMedia(ctx, actor, &input, loadedDraft.AssetIds); err != nil {
@@ -1365,6 +1389,9 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 			}
 			return nil, err
 		}
+		if err := bindDraftQuotes(ctx, tx, post, cancelled); err != nil {
+			return nil, err
+		}
 		if err := recordProductActivity(ctx, tx, actor, "post.scheduled", "post.scheduled", "scheduled_post", post.ID,
 			map[string]any{"contentDraftId": draft.ID}); err != nil {
 			return nil, err
@@ -1372,6 +1399,11 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 		result.Posts = append(result.Posts, contentDraftPost(post, connections[target.ChannelConnectionID].Platform))
 		result.Scheduled = append(result.Scheduled, post.Unwrap())
 		channelIDs = append(channelIDs, target.ChannelConnectionID)
+	}
+	// A reschedule may omit an account. Its pending quotes stay on the
+	// draft, ready for that same account to be selected again.
+	if err := unbindDraftQuotes(ctx, tx, actor.OrganizationID, draft.ID, cancelled); err != nil {
+		return nil, err
 	}
 	// A scheduled draft is no longer only planned. Scheduling changes no
 	// content, so an approval of this version carries to the next.

@@ -21,6 +21,12 @@ type CrossAccountQuote struct {
 	OrganizationID string `json:"organization_id,omitempty"`
 	// RootScheduledPostID holds the value of the "root_scheduled_post_id" field.
 	RootScheduledPostID string `json:"root_scheduled_post_id,omitempty"`
+	// RootDraftID holds the value of the "root_draft_id" field.
+	RootDraftID *string `json:"root_draft_id,omitempty"`
+	// RootChannelConnectionID holds the value of the "root_channel_connection_id" field.
+	RootChannelConnectionID *string `json:"root_channel_connection_id,omitempty"`
+	// ConfirmedByUserID holds the value of the "confirmed_by_user_id" field.
+	ConfirmedByUserID *string `json:"confirmed_by_user_id,omitempty"`
 	// QuoteSocialSetID holds the value of the "quote_social_set_id" field.
 	QuoteSocialSetID string `json:"quote_social_set_id,omitempty"`
 	// QuoteChannelConnectionID holds the value of the "quote_channel_connection_id" field.
@@ -51,7 +57,7 @@ func (*CrossAccountQuote) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case crossaccountquote.FieldDelayMinutes:
 			values[i] = new(sql.NullInt64)
-		case crossaccountquote.FieldID, crossaccountquote.FieldOrganizationID, crossaccountquote.FieldRootScheduledPostID, crossaccountquote.FieldQuoteSocialSetID, crossaccountquote.FieldQuoteChannelConnectionID, crossaccountquote.FieldPlatform, crossaccountquote.FieldCaption, crossaccountquote.FieldStatus, crossaccountquote.FieldChildScheduledPostID, crossaccountquote.FieldFailureMessage:
+		case crossaccountquote.FieldID, crossaccountquote.FieldOrganizationID, crossaccountquote.FieldRootScheduledPostID, crossaccountquote.FieldRootDraftID, crossaccountquote.FieldRootChannelConnectionID, crossaccountquote.FieldConfirmedByUserID, crossaccountquote.FieldQuoteSocialSetID, crossaccountquote.FieldQuoteChannelConnectionID, crossaccountquote.FieldPlatform, crossaccountquote.FieldCaption, crossaccountquote.FieldStatus, crossaccountquote.FieldChildScheduledPostID, crossaccountquote.FieldFailureMessage:
 			values[i] = new(sql.NullString)
 		case crossaccountquote.FieldCreatedAt, crossaccountquote.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -87,6 +93,27 @@ func (_m *CrossAccountQuote) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field root_scheduled_post_id", values[i])
 			} else if value.Valid {
 				_m.RootScheduledPostID = value.String
+			}
+		case crossaccountquote.FieldRootDraftID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field root_draft_id", values[i])
+			} else if value.Valid {
+				_m.RootDraftID = new(string)
+				*_m.RootDraftID = value.String
+			}
+		case crossaccountquote.FieldRootChannelConnectionID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field root_channel_connection_id", values[i])
+			} else if value.Valid {
+				_m.RootChannelConnectionID = new(string)
+				*_m.RootChannelConnectionID = value.String
+			}
+		case crossaccountquote.FieldConfirmedByUserID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field confirmed_by_user_id", values[i])
+			} else if value.Valid {
+				_m.ConfirmedByUserID = new(string)
+				*_m.ConfirmedByUserID = value.String
 			}
 		case crossaccountquote.FieldQuoteSocialSetID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -191,6 +218,21 @@ func (_m *CrossAccountQuote) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("root_scheduled_post_id=")
 	builder.WriteString(_m.RootScheduledPostID)
+	builder.WriteString(", ")
+	if v := _m.RootDraftID; v != nil {
+		builder.WriteString("root_draft_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.RootChannelConnectionID; v != nil {
+		builder.WriteString("root_channel_connection_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.ConfirmedByUserID; v != nil {
+		builder.WriteString("confirmed_by_user_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("quote_social_set_id=")
 	builder.WriteString(_m.QuoteSocialSetID)

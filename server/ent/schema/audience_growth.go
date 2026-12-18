@@ -216,13 +216,18 @@ func (CrossAccountQuote) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId").Immutable(),
-		field.String("root_scheduled_post_id").StorageKey("rootScheduledPostId"),
+		// A draft can collect quotes before its first scheduled post exists.
+		field.String("root_scheduled_post_id").StorageKey("rootScheduledPostId").Optional(),
+		field.String("root_draft_id").StorageKey("rootDraftId").Optional().Nillable(),
+		field.String("root_channel_connection_id").StorageKey("rootChannelConnectionId").Optional().Nillable(),
+		field.String("confirmed_by_user_id").StorageKey("confirmedByUserId").Optional().Nillable(),
 		field.String("quote_social_set_id").StorageKey("quoteSocialSetId"),
 		field.String("quote_channel_connection_id").StorageKey("quoteChannelConnectionId"),
 		field.String("platform").StorageKey("platform"),
 		field.String("caption").StorageKey("caption"),
 		field.Int("delay_minutes").StorageKey("delayMinutes").Default(20).Min(1).Max(10_080),
-		field.Enum("status").StorageKey("status").Values("PENDING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED").Default("PENDING"),
+		// Older workers publish PENDING without checking the confirming user.
+		field.Enum("status").StorageKey("status").Values("WAITING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED").Default("WAITING"),
 		field.String("child_scheduled_post_id").StorageKey("childScheduledPostId").Optional().Nillable(),
 		field.String("failure_message").StorageKey("failureMessage").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
@@ -233,6 +238,7 @@ func (CrossAccountQuote) Fields() []ent.Field {
 func (CrossAccountQuote) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "root_scheduled_post_id"),
+		index.Fields("organization_id", "root_draft_id", "root_channel_connection_id").StorageKey("crossaccountquote_draft_destination"),
 		index.Fields("status", "created_at"),
 	}
 }

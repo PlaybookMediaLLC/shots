@@ -43,3 +43,68 @@ func TestTypefullyUpgradePreservesContentAndNotificationOptOut(t *testing.T) {
 		},
 	})
 }
+
+func TestLinkedQuoteUpgradeKeepsPendingConfirmation(t *testing.T) {
+	RunDataMigrationTest(t, DataMigrationTestSpec{
+		SpecificEnvVar: "PLATFORM_LINKED_QUOTE_UPGRADE_TEST_DATABASE_URL",
+		StopBeforeFile: "20261217162000",
+		Seed: func(t *testing.T, ctx context.Context, db *sql.DB) {
+			_, err := db.ExecContext(ctx, `INSERT INTO organization(id,name,slug,"createdAt") VALUES('link-org','Upgrade','link-org',now());
+   INSERT INTO "user"(id,name,email,"updatedAt") VALUES('link-user','Upgrade','link@example.test',now());
+   INSERT INTO social_set (id,"organizationId",name,"publicSlug") VALUES ('link-set','link-org','Team','link-set');
+   INSERT INTO channel_connection(id,"organizationId",provider,"externalAccountId",platform,"secretReference","createdByUserId","socialSetId","updatedAt")
+     VALUES ('link-channel','link-org','social','link-account','linkedin','SOCIAL_API_KEY','link-user','link-set',now());
+   INSERT INTO content_draft(id,"organizationId","socialSetId",title,body,"plainText","assetIds","channelConnectionIds")
+     VALUES('link-draft','link-org','link-set','Plan','[]','Release','[]','["link-channel"]');
+   INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","contentDraftId","socialSetId",status,caption,"scheduledFor","idempotencyKey","updatedAt")
+     VALUES('link-post','link-org','link-channel','link-draft','link-set','SCHEDULED','Release',now(),'link-post',now());
+   INSERT INTO cross_account_quote(id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes")
+     VALUES('link-quote','link-org','link-post','link-set','link-channel','linkedin','Release note',30);
+   INSERT INTO release(id,"organizationId",title,"benefitStatement","updatedAt") VALUES ('link-release','link-org','Launch','Available',now());
+   INSERT INTO asset(id,"organizationId","objectKey","mediaType",bytes,"updatedAt") VALUES ('link-asset','link-org','link-org/art.png','image/png',1,now());
+   INSERT INTO design(id,"organizationId",name,document,"updatedAt") VALUES ('link-design','link-org','Campaign','{}',now());
+   INSERT INTO creative_variant(id,"designId","organizationId","createdByUserId","releaseId","sourceAssetId","aspectRatio",revision,"updatedAt")
+     VALUES ('link-variant','link-design','link-org','link-user','link-release','link-asset','1:1',1,now());
+   INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","variantId","socialSetId",status,caption,"scheduledFor","idempotencyKey","updatedAt")
+     VALUES('variant-post','link-org','link-channel','link-variant','link-set','SCHEDULED','Launch',now(),'variant-post',now());
+   INSERT INTO cross_account_quote(id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes")
+     VALUES('variant-quote','link-org','variant-post','link-set','link-channel','linkedin','Launch note',45)`)
+			if err != nil {
+				t.Fatal(err)
+			}
+		},
+		Verify: func(t *testing.T, ctx context.Context, db *sql.DB) {
+			var rows int
+			err := db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='link-quote' AND "organizationId"='link-org'
+    AND "rootDraftId"='link-draft' AND "rootChannelConnectionId"='link-channel' AND "rootScheduledPostId"='link-post'
+    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='WAITING' AND caption='Release note' AND "delayMinutes"=30`).Scan(&rows)
+			if err != nil || rows != 1 {
+				t.Fatalf("pending quote lost or authorized without its author: count=%d err=%v", rows, err)
+			}
+			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='variant-quote' AND "organizationId"='link-org'
+    AND "rootDraftId" IS NULL AND "rootChannelConnectionId"='link-channel' AND "rootScheduledPostId"='variant-post'
+    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='WAITING' AND caption='Launch note' AND "delayMinutes"=45`).Scan(&rows)
+			if err != nil || rows != 1 {
+				t.Fatalf("variant quote lost its source or became authorized: count=%d err=%v", rows, err)
+			}
+			if _, err = db.ExecContext(ctx, `INSERT INTO cross_account_quote (id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes",status)
+ VALUES ('old-writer','link-org','link-post','link-set','link-channel','linkedin','Late confirmation',45,'PENDING')`); err != nil {
+				t.Fatal(err)
+			}
+			// Replay the previous worker's lookup after upgrade, including during a rolling deployment.
+			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE "organizationId"='link-org'
+   AND "rootScheduledPostId" IN ('link-post','variant-post') AND status='PENDING'`).Scan(&rows)
+			if err != nil || rows != 0 {
+				t.Errorf("old worker can release %d links without confirmation: %v", rows, err)
+			}
+			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='old-writer' AND status='WAITING' AND "rootDraftId"='link-draft'
+ AND "rootChannelConnectionId"='link-channel' AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL`).Scan(&rows)
+			if err != nil || rows != 1 {
+				t.Errorf("old writer left an unrecoverable link: %d, %v", rows, err)
+			}
+			if _, err = db.ExecContext(ctx, `UPDATE cross_account_quote SET "rootScheduledPostId"=NULL WHERE id='link-quote'`); err != nil {
+				t.Fatalf("cannot unschedule an unconfirmed source: %v", err)
+			}
+		},
+	})
+}

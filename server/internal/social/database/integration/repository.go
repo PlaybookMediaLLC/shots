@@ -17,6 +17,7 @@ import (
 
 	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/hooks"
 	integrationsdto "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/dtos/integrations"
 	plugsdto "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/dtos/plugs"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
@@ -930,11 +931,11 @@ func (r *Repository) GetChannelHealth(ctx context.Context, org string, includeDe
 }
 
 func (r *Repository) DisableChannel(ctx context.Context, org, id string) error {
-	return r.updateOne(org, id).SetDisabled(true).Exec(ctx)
+	return hooks.ExecIntegrationUpdate(ctx, r.client.Integration.Update().SetDisabled(true), org, id)
 }
 
 func (r *Repository) EnableChannel(ctx context.Context, org, id string) error {
-	return r.updateOne(org, id).SetDisabled(false).Exec(ctx)
+	return hooks.ExecIntegrationUpdate(ctx, r.client.Integration.Update().SetDisabled(false), org, id)
 }
 
 func (r *Repository) GetPostsForChannel(ctx context.Context, org, id string) ([]PostGroup, error) {

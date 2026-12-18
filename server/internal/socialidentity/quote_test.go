@@ -14,3 +14,21 @@ func TestBlueskyQuoteReference(t *testing.T) {
 		}
 	}
 }
+
+func TestValidQuoteTarget(t *testing.T) {
+	for _, tc := range []struct {
+		platform, remote string
+		valid            bool
+	}{
+		{"x", "19000000000123", true}, {"x", "not-received", false},
+		{"threads", "120", true}, {"threads", "https://threads.net/@hello/post/code", false},
+		{"linkedin-page", "urn:li:share:1234", true}, {"linkedin", "urn:li:organization:1", false},
+		{"mastodon-custom", "https://example.social/@ada/123", true}, {"mastodon", "123", false},
+		{"bluesky", "at://ada.bsky.social/app.bsky.feed.post/abc", true}, {"bluesky", "did:plc:xyz", false},
+		{"unknown", "123", false},
+	} {
+		if ValidQuoteTarget(tc.platform, tc.remote) != tc.valid {
+			t.Errorf("%s: %s", tc.platform, tc.remote)
+		}
+	}
+}

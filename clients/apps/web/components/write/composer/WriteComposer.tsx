@@ -121,7 +121,11 @@ import { PLACEHOLDERS, PostAuthor, PostCount } from './post-identity'
 import { hasPendingAudience, createWritingDraft } from '../pending-draft'
 import { draftHref, useWrite, type WriteSet } from '../write-context'
 import { CommentsPanel } from './comments'
+import { LinkedQuotes } from './linked-quotes'
+import { linkedDraftId } from '@/lib/write/linked-quotes'
+import { useExclusiveEditing } from './useExclusiveEditing'
 import { CoachAndGrowthBar } from './coach-panel'
+import { ReviewDialog } from './review-dialog'
 import { ThreadTools, replacePostBody } from './thread-tools'
 import { PasteSplit, type PasteChoice } from '../paste-split'
 import { pastePieces } from '@/lib/write/paste-split'
@@ -134,7 +138,6 @@ import {
   ActivePlatform,
   allChannels,
   InlineConnectBanner,
-  ResyncDialog,
   ManualVersionNotice,
   OptionsChip,
   PlatformTabs,
@@ -193,6 +196,10 @@ import { VersionOptionsBar } from './version-options'
 import { VideoOptions } from './video-options'
 
 // The editor kit is heavy; only the composer loads it, after the page renders.
+const SubstackNoteDialog = dynamic(() =>
+  import('./substack-note').then((module) => module.SubstackNoteDialog)
+)
+
 const DraftEditor = dynamic(() => import('@/components/drafts/DraftEditor'), {
   loading: () => (
     <div className="min-h-[420px] p-6 text-sm text-muted-foreground">Loading editor…</div>
@@ -210,6 +217,7 @@ type Panel = 'tools' | 'properties' | 'preview' | 'comments' | 'options'
 
 /** The dialogs the composer opens. */
 type Dialog =
+  | 'substack-note'
   | 'schedule'
   | 'queue'
   | 'publish'
@@ -260,6 +268,22 @@ function fitToScroller(panel: HTMLElement | null) {
   const observer = new ResizeObserver(fit)
   observer.observe(scroller)
   return () => observer.disconnect()
+}
+
+// Keep focused controls clear of the sticky header and publishing actions.
+// Both bars wrap as destinations, validation messages and pane widths change.
+function reserveScrollSpace(bar: HTMLElement | null) {
+  const scroller = bar?.closest('main')
+  if (!bar || !scroller) return
+  const side = bar.tagName === 'HEADER' ? 'scroll-padding-top' : 'scroll-padding-bottom'
+  const measure = () => scroller.style.setProperty(side, `${bar.offsetHeight}px`)
+  measure()
+  const observer = new ResizeObserver(measure)
+  observer.observe(bar)
+  return () => {
+    observer.disconnect()
+    scroller.style.removeProperty(side)
+  }
 }
 
 /**
@@ -319,14 +343,23 @@ export function WriteComposer({
     openPreviewRef,
     archiveRef,
     syncActiveRef,
-    canEdit,
-    canPublish,
+    canEdit: canEditDraft,
+    canPublish: mayPublish,
     canReview,
     canManageSets,
     data: library,
     nextDraftRef,
     showSaved,
   } = useWrite()
+  // Only the primary editor has a live room. Keep its session connected
+  // while another tab has reserved the editor, so edits still arrive.
+  const [primaryEditor, setPrimaryEditor] = React.useState<PlateEditor | null>(null)
+  const editing = useExclusiveEditing(collabUrl && canEditDraft ? primaryEditor : null)
+  const waitingForRoom = Boolean(collabUrl) && canEditDraft && !primaryEditor
+  const canEdit = canEditDraft && !editing.blocked && !waitingForRoom
+  const manualNote = initial.kind === 'substack'
+  const canHandoff = mayPublish && !editing.blocked && !waitingForRoom
+  const canPublish = canHandoff && !manualNote
   const {
     bumpEditorKey,
     conflict,
@@ -342,9 +375,10 @@ export function WriteComposer({
     server,
     setServer,
     update,
+    verifyReview,
     versionRef: version,
   } = useDraftDocument({
-    canEdit,
+    canEdit: canEditDraft,
     collaborating: Boolean(collabUrl),
     draft: initial,
     onSaved: (saved) =>
@@ -434,7 +468,7 @@ export function WriteComposer({
       ? 'media'
       : params.get('panel') === 'backups'
         ? 'backups'
-        : params.get('panel') === 'schedule'
+        : !manualNote && params.get('panel') === 'schedule'
           ? 'schedule'
           : null
   )
@@ -488,13 +522,15 @@ export function WriteComposer({
     channel: DraftChannel
     poll: PostPoll
   } | null>(null)
-  const [editorInstance, setEditorInstance] = React.useState<PlateEditor | null>(null)
-  // The main version's editor while it is mounted and live, and only then:
-  // arrivals from the screenshot editor are inserted into it.
-  const [primaryEditor, setPrimaryEditor] = React.useState<PlateEditor | null>(null)
-  const [resync, setResync] = React.useState<DraftChannel | null>(null)
+  const [manualEditor, setManualEditor] = React.useState<{
+    channel: DraftChannel
+    instance: PlateEditor
+  } | null>(null)
   const primary = document.primaryPlatform
-  const accounts = React.useMemo(() => set?.accounts ?? [], [set?.accounts])
+  const accounts = React.useMemo(
+    () => (manualNote ? [] : (set?.accounts ?? [])),
+    [manualNote, set?.accounts]
+  )
   const enabled = document.channelConnectionIds
   const channels = tabChannels(accounts, enabled, primary)
   // A switched-off platform keeps its tab, so it can be read and switched back on.
@@ -509,6 +545,22 @@ export function WriteComposer({
       : hasPendingAudience(initial.id)
         ? primary
         : opening
+  // The primary room stays connected on manual and synced versions. Point
+  // tools only at the visible editor, including when returning to the primary.
+  const editorInstance =
+    active === primary
+      ? primaryEditor
+      : manualEditor?.channel === active
+        ? manualEditor.instance
+        : null
+  React.useLayoutEffect(() => {
+    editor.current = editorInstance
+    editorChannel.current = editorInstance ? active : null
+    return () => {
+      editor.current = null
+      editorChannel.current = null
+    }
+  }, [active, editorInstance])
   // The editor's AI menu lists Refine's reviewed rewrites beside its own streamed ones.
   const refineApi = React.useRef<RefineApi | null>(null)
   const [inlineSuggestions, setInlineSuggestions] = useInlineSuggestionsEnabled()
@@ -617,6 +669,11 @@ export function WriteComposer({
     } else if (main.scrollTop !== draftScroll.current) main.scrollTop = draftScroll.current
   }, [panel, split])
   const [pasteNotice, setPasteNotice] = React.useState(false)
+  const [pastedDraft, setPastedDraft] = React.useState<{
+    id: string
+    account: string
+    text: string
+  } | null>(null)
   const [pastedBlock, setPastedBlock] = React.useState('')
   const latestDocument = React.useRef(document)
   React.useLayoutEffect(() => {
@@ -665,6 +722,7 @@ export function WriteComposer({
                 tiktokCreator: account.tiktokCreator,
                 maxWeightedCharacters: account.xCaptionLimit,
                 articles: account.xArticles,
+                xMixedMedia: account.xMixedMedia,
                 xQuotes: account.xQuotes,
                 xVideoMaxSeconds: account.xVideoMaxSeconds,
                 pollLimits: account.pollLimits,
@@ -723,8 +781,11 @@ export function WriteComposer({
       cancelled = true
     }
   }, [canEdit, snippetSet, snippetsRead])
+  const undoRewrite = React.useRef<PlateBody | null>(null)
   /** Another platform's own text, written from an accepted Refine review. */
   const writeVersion = (target: DraftChannel, body: PlateBody) => {
+    if (!canEditText || conflict) return
+    undoRewrite.current = body
     const previous = versionFor(document.versions, target)
     update((current) => {
       const versions =
@@ -745,7 +806,13 @@ export function WriteComposer({
       action: {
         label: 'Undo',
         onClick: () => {
-          update((current) => ({ versions: withVersion(current.versions, previous) }))
+          if (undoRewrite.current !== body) return
+          undoRewrite.current = null
+          update((current) =>
+            versionFor(current.versions, target).body === body
+              ? { versions: withVersion(current.versions, previous) }
+              : {}
+          )
           bumpEditorKey()
         },
       },
@@ -1402,8 +1469,32 @@ export function WriteComposer({
   }
   // A post that is live everywhere does not change with this text, so it is not editable.
   const canEditText = canEdit && !locked
+  const ownEditor = active === primary || versionOfTab.mode === 'manual'
+  const canRewrite = canEditText && !conflict && server.status !== 'archived'
+  const editGeneration = React.useRef(0)
+  React.useLayoutEffect(
+    () => () => {
+      editGeneration.current += 1
+      undoRewrite.current = null
+    },
+    [canRewrite, initial.id]
+  )
+  const [reviewOpen, setReviewOpen] = React.useState(false)
+  const openReview = React.useCallback(() => setReviewOpen(true), [])
+  const canAddressComments =
+    aiEnabled && canEditText && ownEditor && !!editorInstance && server.kind !== 'article'
+  // A reservation revokes open editors too. Never revive a stale action
+  // when the other writer later returns the draft.
+  if (editing.blocked) {
+    if (dialog && dialog !== 'backups' && dialog !== 'compare' && dialog !== 'share')
+      setDialog(null)
+    if (reviewOpen) setReviewOpen(false)
+    if (description) setDescription(null)
+    if (tool) setTool(null)
+  }
   useWriteAbility({
     canManageSets,
+    onReview: canAddressComments ? openReview : undefined,
     hasImage: document.value.some((node) =>
       attachmentsIn(node).some((media) => media.type === 'img')
     ),
@@ -1423,7 +1514,6 @@ export function WriteComposer({
   const showSchedule =
     canPublish && server.status !== 'archived' && !locked && (!focus || blockers.length > 0)
   // A tab that follows the main platform has no editor of its own: its media lives on that tab.
-  const ownEditor = active === primary || versionOfTab.mode === 'manual'
   // A post deleted from its platform through Shots stays PUBLISHED, but is not live.
   const doneOn = (status: string, deleted = false) =>
     [
@@ -1502,7 +1592,8 @@ export function WriteComposer({
           )
         : undefined,
     },
-    readOnly: !canEditText,
+    readOnly: !canEditDraft || locked,
+    paused: editing.blocked,
     services,
     // Text runs in the direction the person chose in Appearance (RFC 024).
     textDirection,
@@ -1535,12 +1626,14 @@ export function WriteComposer({
       : []
   const splitPaste = async (choice: Exclude<PasteChoice, 'one'>, name: string) => {
     const current = editor.current
-    if (!current || splitting || pieces.length < 2) return
+    if (!canRewrite || !current || splitting || pieces.length < 2) return
+    const started = editGeneration.current
     const source = current.children
     if (draftPlainText(source) !== pastedBlock) return
     const assertUnchanged = () => {
       const latest = latestDocument.current
       if (
+        started !== editGeneration.current ||
         editor.current !== current ||
         current.children !== source ||
         latest.title !== document.title ||
@@ -1648,10 +1741,6 @@ export function WriteComposer({
       'Moved the first post’s link to an automated reply. Review the trigger in X options.'
     )
   }, [active, activePublication, document.versions, editor, items, primary, setOptions, setTab])
-  const coachOpenComments = React.useMemo(
-    () => openReviewComments(server.discussions),
-    [server.discussions]
-  )
   const coachPosts = React.useMemo(
     () => activePublication.serialized.posts.map((post) => post.caption),
     [activePublication]
@@ -1693,7 +1782,14 @@ export function WriteComposer({
               },
             ]
       }
-      target={document.target}
+      target={
+        document.target
+          ? {
+              ...document.target,
+              preview: server.targetPreview ?? initial.targetPreview,
+            }
+          : null
+      }
     />
   )
   const connectAccount = canManageSets
@@ -1755,10 +1851,11 @@ export function WriteComposer({
     ) : sidePanel === 'options' ? (
       <div data-testid="post-options">
         <VersionOptionsBar
+          key={`${active}-${canRewrite}`}
           channel={active}
           captionLimit={activePublication.serialized.limit}
           onApplyFinisher={
-            canEditText && (active === primary || versionOfTab.mode === 'manual')
+            canRewrite && ownEditor
               ? (text, quoteFirstPost) => {
                   if (editor.current)
                     appendPost(editor.current, text, quoteFirstPost ? { quoteFirstPost: true } : {})
@@ -1768,7 +1865,7 @@ export function WriteComposer({
           onChange={(options) => setOptions(active, options)}
           options={versionOfTab.options ?? {}}
           postCount={activePublication.serialized.posts.length}
-          readOnly={!canEditText}
+          readOnly={!canRewrite}
           setId={server.socialSetId ?? set?.id ?? null}
           uploadFile={
             services.uploadFile
@@ -1799,6 +1896,7 @@ export function WriteComposer({
     ) : sidePanel === 'comments' ? (
       <CommentsPanel
         draft={server}
+        onReview={canAddressComments ? openReview : undefined}
         editor={editorInstance}
         primary={document.value as PlateBody}
         users={{ [user.id]: user.name }}
@@ -1835,7 +1933,10 @@ export function WriteComposer({
     >
       {/* The panel gives way before the editor drops below a readable column. */}
       <div className="flex min-w-[min(26rem,100%)] flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card/90 px-3 py-2 backdrop-blur">
+        <header
+          ref={reserveScrollSpace}
+          className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card/90 px-3 py-2 backdrop-blur"
+        >
           {layout === 'page' ? <DraftsDrawerButton /> : null}
           {set ? (
             // The brand's dot shows only beside its name: alone, it read as a save indicator.
@@ -2079,6 +2180,11 @@ export function WriteComposer({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
+                {editing.available && canEditText && server.status !== 'archived' ? (
+                  <DropdownMenuItem onSelect={editing.mine ? editing.release : editing.reserve}>
+                    {editing.mine ? 'Allow shared editing' : 'Edit exclusively'}
+                  </DropdownMenuItem>
+                ) : null}
                 {canPublish && server.status !== 'archived' && !locked ? (
                   <>
                     <DropdownMenuItem onSelect={() => startPublishing('queue')}>
@@ -2128,6 +2234,11 @@ export function WriteComposer({
                     ) : null}
                   </>
                 )}
+                {canHandoff && server.status !== 'archived' ? (
+                  <DropdownMenuItem onSelect={() => setDialog('substack-note')}>
+                    Prepare a Substack Note…
+                  </DropdownMenuItem>
+                ) : null}
                 {canEdit && activePublication.settings[0]?.poll ? (
                   <DropdownMenuItem
                     onSelect={() => {
@@ -2208,7 +2319,7 @@ export function WriteComposer({
             role="alert"
           >
             <span className="min-w-0 flex-1 basis-64">
-              This draft changed elsewhere. You are seeing the latest version; your unsaved edit is
+              This draft changed elsewhere. You are seeing the latest version. Your unsaved edit is
               kept here until you choose.
             </span>
             {canEdit && !collabUrl ? (
@@ -2225,7 +2336,22 @@ export function WriteComposer({
               onClick={() =>
                 void navigator.clipboard
                   .writeText(
-                    [conflict.title, draftPlainText(conflict.value)].filter(Boolean).join('\n\n')
+                    [
+                      conflict.title,
+                      draftPlainText(conflict.value),
+                      ...conflict.versions.versions.flatMap((version) =>
+                        version.mode === 'manual' && version.body
+                          ? [
+                              CHANNEL_META[version.channel].label +
+                                '\n' +
+                                draftPlainText(version.body),
+                            ]
+                          : []
+                      ),
+                      ...conflict.feedback,
+                    ]
+                      .filter(Boolean)
+                      .join('\n\n')
                   )
                   .then(() => toast.success('Your edit is copied.'))
                   .catch(() => toast.error('Copying was blocked by the browser.'))
@@ -2240,7 +2366,7 @@ export function WriteComposer({
             </Button>
           </div>
         ) : null}
-        {accounts.length === 0 && !focus ? (
+        {!manualNote && accounts.length === 0 && !focus ? (
           <InlineConnectBanner
             accounts={accounts}
             canEdit={canEdit}
@@ -2259,56 +2385,82 @@ export function WriteComposer({
                 {CHANNEL_META[opening].label}.
               </p>
             ) : null}
-            <PlatformTabs
-              accounts={accounts}
-              active={active}
-              canEdit={canEdit && !trying}
-              enabled={enabled}
-              kind={server.kind}
-              onSelect={
-                trying
-                  ? () => toast.info('Finish this suggestion before switching platforms.')
-                  : setTab
-              }
-              onToggle={toggle}
-              over={over}
-              blocked={blockers.flatMap((blocker) => (blocker.channel ? [blocker.channel] : []))}
-              options={
-                // TikTok's options all sit in its section below; an off platform has none to set.
-                publishing && active !== 'tiktok' ? (
-                  <OptionsChip
-                    blocked={activePublication.optionProblems.length > 0}
-                    channel={active}
-                    onClick={() => togglePanel('options')}
-                    open={panel === 'options'}
-                    options={versionOfTab.options ?? {}}
-                  />
-                ) : null
-              }
-              primary={primary}
-              value={document.value as PlateBody}
-              versions={document.versions}
-            />
-            <ActivePlatform
-              accounts={accounts}
-              active={active}
-              canEdit={canEdit}
-              defaultsHref={set ? socialSetHref(set.id, 'new-draft') : undefined}
-              draftVersion={version.current}
-              enabled={enabled}
-              kind={server.kind}
-              onChange={(change) =>
-                update({
-                  ...(change.primaryPlatform ? { primaryPlatform: change.primaryPlatform } : {}),
-                  ...(change.versions ? { versions: change.versions } : {}),
-                })
-              }
-              onConnect={connectAccount}
-              onToggle={toggle}
-              primary={primary}
-              value={document.value as PlateBody}
-              versions={document.versions}
-            />
+            {manualNote ? (
+              <div
+                className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3"
+                data-testid="native-note"
+              >
+                <div className="grid gap-1">
+                  <span className="text-sm font-medium">Substack Note</span>
+                  <span className="text-xs text-muted-foreground">
+                    {server.plannedFor ? 'Planned on the calendar. ' : ''}Publish manually on
+                    Substack.
+                  </span>
+                </div>
+                {canHandoff && server.status !== 'archived' ? (
+                  <Button type="button" size="sm" onClick={() => setDialog('substack-note')}>
+                    Prepare handoff
+                  </Button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <PlatformTabs
+                  accounts={accounts}
+                  active={active}
+                  canEdit={canEdit && !trying}
+                  enabled={enabled}
+                  kind={server.kind}
+                  onSelect={
+                    trying
+                      ? () => toast.info('Finish this suggestion before switching platforms.')
+                      : setTab
+                  }
+                  onToggle={toggle}
+                  over={over}
+                  blocked={blockers.flatMap((blocker) =>
+                    blocker.channel ? [blocker.channel] : []
+                  )}
+                  options={
+                    // TikTok's options all sit in its section below; an off platform has none to set.
+                    publishing && active !== 'tiktok' ? (
+                      <OptionsChip
+                        blocked={activePublication.optionProblems.length > 0}
+                        channel={active}
+                        onClick={() => togglePanel('options')}
+                        open={panel === 'options'}
+                        options={versionOfTab.options ?? {}}
+                      />
+                    ) : null
+                  }
+                  primary={primary}
+                  value={document.value as PlateBody}
+                  versions={document.versions}
+                />
+                <ActivePlatform
+                  accounts={accounts}
+                  active={active}
+                  canEdit={canEdit}
+                  defaultsHref={set ? socialSetHref(set.id, 'new-draft') : undefined}
+                  draftVersion={version.current}
+                  enabled={enabled}
+                  kind={server.kind}
+                  onChange={(change) =>
+                    update({
+                      ...(change.primaryPlatform
+                        ? { primaryPlatform: change.primaryPlatform }
+                        : {}),
+                      ...(change.versions ? { versions: change.versions } : {}),
+                    })
+                  }
+                  onConnect={connectAccount}
+                  onToggle={toggle}
+                  primary={primary}
+                  value={document.value as PlateBody}
+                  versions={document.versions}
+                />
+              </>
+            )}
             {/* What this platform must have is on the page, not behind the options chip. */}
             {(active === 'tiktok' || active === 'youtube') &&
             publishing &&
@@ -2371,6 +2523,24 @@ export function WriteComposer({
                   : `Already ${done}. Changes here only reach the platforms not sent yet.`}
               </p>
             ) : null}
+            {editing.blocked || editing.mine ? (
+              <div
+                className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"
+                role="status"
+                data-testid="editing-reservation"
+              >
+                {editing.blocked ? (
+                  'Another editor has the draft open exclusively. You can follow their changes here.'
+                ) : (
+                  <>
+                    You’re editing on your own. Other tabs can follow your changes.
+                    <Button size="sm" variant="outline" onClick={editing.release}>
+                      Allow shared editing
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : null}
             <TargetBanner draft={server} />
             {canEditText && server.kind === 'article' ? (
               <ArticleTools
@@ -2431,11 +2601,38 @@ export function WriteComposer({
           data-testid="composer-body"
           ref={bodyArea}
           onPasteCapture={(event) => {
-            notePaste(
-              active === primary && server.kind === 'standard' && !draftPlainText(document.value)
-                ? event.clipboardData.getData('text/plain')
-                : ''
-            )
+            const text = event.clipboardData.getData('text/plain')
+            const id = linkedDraftId(text, window.location.origin)
+            if (!id) {
+              notePaste(
+                active === primary && server.kind === 'standard' && !draftPlainText(document.value)
+                  ? text
+                  : ''
+              )
+              return
+            }
+            if (!(event.target instanceof HTMLElement) || !event.target.isContentEditable) return
+            event.preventDefault()
+            event.stopPropagation()
+            if (id === initial.id) return toast.error('Choose a different draft to quote.')
+            if (
+              !canPublish ||
+              !canEditText ||
+              server.status === 'archived' ||
+              !account ||
+              !enabled.includes(account.id) ||
+              !CAPABILITIES[active].kinds.includes('quote')
+            ) {
+              toast.error(
+                'Choose a connected profile that supports quotes before pasting a draft link.'
+              )
+              return
+            }
+            setPastedDraft({
+              id,
+              account: account.id,
+              text: coachPosts.length === 1 ? (coachPosts[0] ?? '') : '',
+            })
           }}
         >
           {canEdit && legacyCount(active === primary ? document.value : versionOfTab.body) > 0 ? (
@@ -2468,26 +2665,25 @@ export function WriteComposer({
             />
           ) : null}
           <div className={trying ? 'hidden' : 'contents'} inert={trying}>
-            {active === primary ? (
+            {active === primary || (collaboration && canEditDraft) ? (
               <DraftEditor
                 {...editorProps}
+                channel={primary}
+                background={active !== primary}
                 collaboration={collaboration}
                 initialDiscussions={discussions.current}
                 onBufferedPaste={notePaste}
                 initialValue={document.value}
-                // A new generation is a new live room. Without one, every body save
-                // bumps it, and keying on it remounted the editor (and lost focus) per save.
-                key={`primary-${editorKey}${collaboration ? `-${server.collabGeneration}` : ''}`}
+                // A manual rewrite or undo must keep the live room and its reservation.
+                // Only a different draft or generation starts a new collaborative editor.
+                key={
+                  collaboration
+                    ? `room-${initial.id}-${server.collabGeneration}`
+                    : `primary-${editorKey}`
+                }
                 onChange={(next) => update({ value: next })}
                 onDiscussionsChange={onDiscussionsChange}
-                onEditor={(next) => {
-                  // A tab without its own editor must not reach the one that has left the page.
-                  editor.current = next
-                  setPrimaryEditor(next)
-                  if (!next) return
-                  editorChannel.current = active
-                  setEditorInstance(next)
-                }}
+                onEditor={setPrimaryEditor}
                 toolbarExtras={(documentActions) => (
                   <ComposerToolbar
                     aiEnabled={aiEnabled}
@@ -2502,20 +2698,28 @@ export function WriteComposer({
                   />
                 )}
               />
-            ) : versionOfTab.mode === 'manual' ? (
+            ) : null}
+            {active === primary ? null : versionOfTab.mode === 'manual' ? (
               <>
                 <ManualVersionNotice
                   channel={active}
                   onCompare={() => setDialog('compare')}
-                  onResync={canEdit ? () => setResync(active) : undefined}
+                  onResync={
+                    canEditText && !conflict && server.status !== 'archived'
+                      ? (versions) => update({ versions })
+                      : undefined
+                  }
                   primary={primary}
                   value={document.value as PlateBody}
                   versions={document.versions}
                 />
                 <DraftEditor
                   {...editorProps}
+                  channel={active}
                   collaboration={null}
-                  initialDiscussions={{ threads: [], users: {} }}
+                  paused={waitingForRoom || editing.blocked}
+                  initialDiscussions={discussions.current}
+                  discussionOwner={primaryEditor}
                   initialValue={(versionOfTab.body ?? []) as Value}
                   key={`version-${active}-${editorKey}`}
                   onChange={(next) =>
@@ -2526,14 +2730,10 @@ export function WriteComposer({
                       }),
                     }))
                   }
-                  onDiscussionsChange={() => undefined}
-                  onEditor={(next) => {
-                    // A tab without its own editor must not reach the one that has left the page.
-                    editor.current = next
-                    if (!next) return
-                    editorChannel.current = active
-                    setEditorInstance(next)
-                  }}
+                  onDiscussionsChange={onDiscussionsChange}
+                  onEditor={(next) =>
+                    setManualEditor(next ? { channel: active, instance: next } : null)
+                  }
                   toolbarExtras={(documentActions) => (
                     <ComposerToolbar
                       aiEnabled={aiEnabled}
@@ -2606,7 +2806,7 @@ export function WriteComposer({
                   <IncomingMedia
                     draftId={initial.id}
                     // Only the main version's live editor takes arrivals; another version waits.
-                    editor={canEditText ? primaryEditor : null}
+                    editor={canEditText && active === primary ? primaryEditor : null}
                   />
                 )}
                 {server.kind === 'article' ? null : (
@@ -2624,7 +2824,7 @@ export function WriteComposer({
                     }
                   />
                 )}
-                {canEditText && server.kind !== 'article' && !focus ? (
+                {canEditText && !manualNote && server.kind !== 'article' && !focus ? (
                   <div
                     className={cn('mb-3 flex flex-wrap items-center gap-1 text-xs', POST_COLUMN)}
                   >
@@ -2698,7 +2898,7 @@ export function WriteComposer({
                     ) : null}
                   </div>
                 ) : null}
-                {canEditText && server.kind !== 'article' ? (
+                {canEditText && !manualNote && server.kind !== 'article' ? (
                   <LinkCards
                     attachedLinks={activePublication.serialized.posts
                       .filter((post) => post.media.length)
@@ -2779,14 +2979,15 @@ export function WriteComposer({
                       )
                     })}
                 </div>
-                {server.kind !== 'article' &&
+                {!manualNote &&
+                server.kind !== 'article' &&
                 publishing &&
                 account?.health === 'connected' &&
                 coachPosts.some(Boolean) ? (
                   <CoachAndGrowthBar
-                    aiEnabled={aiEnabled}
+                    aiEnabled={canAddressComments}
                     canEditText={canEditText && ownEditor}
-                    canManageSets={canManageSets}
+                    onReview={openReview}
                     channel={active}
                     channels={channels}
                     draftId={initial.id}
@@ -2798,9 +2999,24 @@ export function WriteComposer({
                     hasPoll={activePublication.settings.some((entry) => Boolean(entry.poll))}
                     onAddMedia={canEditText ? addMedia : undefined}
                     onMoveLinkToReply={canEditText ? moveXLinkToReply : undefined}
-                    openComments={coachOpenComments}
                     posts={coachPosts}
                     set={set ?? undefined}
+                  />
+                ) : null}
+                {account &&
+                enabled.includes(account.id) &&
+                CAPABILITIES[active].kinds.includes('quote') ? (
+                  <LinkedQuotes
+                    key={`${initial.id}:${account.id}:${live.has(account.id)}`}
+                    draftId={initial.id}
+                    source={account}
+                    pasted={pastedDraft?.account === account.id ? pastedDraft : null}
+                    onClearPaste={() => setPastedDraft(null)}
+                    sets={library.sets}
+                    canPublish={canPublish && server.status !== 'archived'}
+                    canCreate={!locked && !live.has(account.id)}
+                    flush={flush}
+                    requireApproval={requireApproval}
                   />
                 ) : null}
                 <DraftPosts
@@ -2898,6 +3114,7 @@ export function WriteComposer({
           ) : showSchedule || (canEdit && !focus) ? (
             <div
               className="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background px-1 pt-1 lg:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
+              ref={reserveScrollSpace}
               data-testid="publish-bar"
             >
               {focus ? null : (
@@ -3158,13 +3375,6 @@ export function WriteComposer({
           }}
         />
       ) : null}
-      <ResyncDialog
-        channel={resync}
-        onClose={() => setResync(null)}
-        onResynced={(versions) => update({ versions })}
-        primary={primary}
-        versions={document.versions}
-      />
       {dialog === 'share' ? (
         <ShareDialog
           onInsertLink={
@@ -3183,7 +3393,7 @@ export function WriteComposer({
           onDraft={setServer}
         />
       ) : null}
-      {dialog === 'copy-poll' && copiedPoll ? (
+      {dialog === 'copy-poll' && canEditText && copiedPoll ? (
         <CopyPollDialog
           source={copiedPoll.channel}
           poll={copiedPoll.poll}
@@ -3218,7 +3428,39 @@ export function WriteComposer({
           }}
         />
       ) : null}
-      {dialog === 'media' && editorInstance ? (
+      {canAddressComments ? (
+        <ReviewDialog
+          open={reviewOpen}
+          key={initial.id}
+          onClose={() => setReviewOpen(false)}
+          editor={editor}
+          canEditText={canEditText && ownEditor}
+          verifyReview={verifyReview}
+          canManageSets={canManageSets}
+          channel={active}
+          draftId={initial.id}
+          set={set ?? undefined}
+        />
+      ) : null}
+      {dialog === 'substack-note' && canHandoff ? (
+        <SubstackNoteDialog
+          key={`note:${initial.id}`}
+          draft={server}
+          onPlanned={setServer}
+          zone={server.planTimeZone ?? set?.timeZone ?? 'UTC'}
+          canEdit={canEdit && !requireApproval}
+          canExport={
+            server.status !== 'archived' &&
+            !conflict &&
+            saveState === 'saved' &&
+            (!requireApproval || approved)
+          }
+          excerpts={library.library.map((draft) => draft.excerpt ?? '')}
+          onClose={() => setDialog(null)}
+          posts={activePublication.serialized.posts}
+        />
+      ) : null}
+      {dialog === 'media' && canEditText && ownEditor && editorInstance ? (
         <MediaImportDialog
           editor={editorInstance}
           returnedAsset={params.get('attach') ?? ''}
@@ -3232,7 +3474,7 @@ export function WriteComposer({
           }}
         />
       ) : null}
-      {dialog === 'paste' ? (
+      {dialog === 'paste' && canEditText && ownEditor ? (
         <PasteThreadDialog
           channel={active}
           editor={editor}
@@ -3291,12 +3533,14 @@ export function WriteComposer({
               {aiEnabled ? (
                 <RefineProvider
                   apiRef={refineApi}
+                  editable={canRewrite && ownEditor}
                   channel={active}
                   draftId={initial.id}
                   editor={editor}
                   limit={activePublication.serialized.limit}
                   limitFor={limitFor}
                   onVersion={writeVersion}
+                  versions={document.versions}
                   versionBase={(target) =>
                     adaptBody(
                       (editor.current?.children ?? document.value) as PlateBody,
@@ -3433,42 +3677,6 @@ const PANEL_TITLES: Record<Panel, string> = {
   properties: 'Draft details',
 }
 
-/** Extract unresolved review comments as concise strings for Voice Coach. */
-function openReviewComments(discussions: unknown): string[] {
-  if (!discussions || typeof discussions !== 'object') return []
-  const threads = (discussions as { threads?: unknown }).threads
-  if (!Array.isArray(threads)) return []
-  const out: string[] = []
-  for (const thread of threads) {
-    if (!thread || typeof thread !== 'object') continue
-    const rec = thread as {
-      comments?: Array<{ contentRich?: unknown; text?: string }>
-      isResolved?: boolean
-    }
-    if (rec.isResolved) continue
-    for (const comment of rec.comments ?? []) {
-      const text =
-        typeof comment.text === 'string' && comment.text.trim()
-          ? comment.text.trim()
-          : extractCommentPlainText(comment.contentRich)
-      if (text) out.push(text.slice(0, 1_000))
-      if (out.length >= 20) return out
-    }
-  }
-  return out
-}
-
-function extractCommentPlainText(node: unknown): string {
-  if (typeof node === 'string') return node
-  if (Array.isArray(node)) return node.map(extractCommentPlainText).filter(Boolean).join(' ').trim()
-  if (node && typeof node === 'object') {
-    const rec = node as { children?: unknown; text?: unknown }
-    if (typeof rec.text === 'string') return rec.text
-    if (rec.children) return extractCommentPlainText(rec.children)
-  }
-  return ''
-}
-
 function PanelButton({
   active,
   className,
@@ -3530,6 +3738,7 @@ function TargetBanner({ draft }: { draft: DraftWire }) {
     quote: 'Quoting',
     reply: 'Replying to',
     repurpose: 'Repurposed from',
+    substack: 'Restacking',
     standard: '',
   }[draft.kind]
   return (

@@ -299,7 +299,7 @@ func (c *Configuration) copyDraft(ctx context.Context, tx *ent.Tx, actor Actor, 
 			dropped = append(dropped, "platform:"+version.Channel)
 		}
 	}
-	assets, err := contentDraftAssets(ctx, tx, actor.OrganizationID, content.assetIDs)
+	assets, err := indexedDraftAssets(ctx, tx, actor.OrganizationID, content.assetIDs, content.body, content.versions)
 	if err != nil {
 		return nil, nil, conflict("An image in this draft was deleted, so it cannot be copied.")
 	}
@@ -552,6 +552,7 @@ func (c *Configuration) RecoverContentDraftRevision(ctx context.Context, actor A
 // assetsInBody lists the uploaded images and videos a Plate body holds, in order.
 func assetsInBody(body []any) []string {
 	ids := []string{}
+	seen := map[string]bool{}
 	var walk func(any)
 	walk = func(node any) {
 		switch value := node.(type) {
@@ -560,7 +561,8 @@ func assetsInBody(body []any) []string {
 				walk(child)
 			}
 		case map[string]any:
-			if id, ok := value["assetId"].(string); ok && id != "" && !slices.Contains(ids, id) {
+			if id, ok := value["assetId"].(string); ok && id != "" && !seen[id] {
+				seen[id] = true
 				ids = append(ids, id)
 			}
 			walk(value["children"])

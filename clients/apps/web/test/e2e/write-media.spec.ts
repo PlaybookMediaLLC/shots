@@ -1,10 +1,12 @@
 import sharp from 'sharp'
+import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   apiRequest,
   caretAtDocumentEnd,
   chooseOption,
+  createUploadedAsset,
   db,
   draftEditor,
   expect,
@@ -561,6 +563,15 @@ test(
     await panel.getByRole('combobox', { name: 'Preview device' }).click()
     await page.getByRole('option', { name: 'Desktop', exact: true }).click()
     await expect(panel.getByRole('button', { name: 'Show more', exact: true })).toBeVisible()
+    const destinations = panel.getByTestId('destination-summary')
+    await expect(destinations).toContainText('3 selected')
+    for (const handle of ['@shots_x', '@shots_linkedin', '@shots_threads']) {
+      await expect(destinations.getByText(handle, { exact: true })).toBeVisible()
+    }
+    await expect(panel.getByRole('button', { name: 'Back to editor' })).toBeVisible()
+    // Always capture the resolved link state, even when metadata is unavailable.
+    const loadingCard = panel.getByText('Loading link preview…', { exact: true })
+    await expect(loadingCard).toHaveCount(0)
     await expect(panel).toHaveScreenshot('x-desktop-collapsed.png', {
       animations: 'disabled',
       maxDiffPixelRatio: 0.01,
@@ -588,10 +599,18 @@ test(
       maxDiffPixelRatio: 0.01,
     })
     await panel.getByRole('button', { name: /more/ }).click()
+    // The full mobile card and wrapped toolbar need more than 720px. Check
+    // scroll access at the smaller height before capturing the whole card.
+    const less = panel.getByRole('button', { name: /less/i })
+    await less.scrollIntoViewIfNeeded()
+    await expect(less).toBeInViewport()
+    await page.setViewportSize({ width: 1536, height: 900 })
+    await expect(panel).toBeInViewport({ ratio: 1 })
     await expect(panel).toHaveScreenshot('linkedin-mobile-expanded.png', {
       animations: 'disabled',
       maxDiffPixelRatio: 0.01,
     })
+    await page.setViewportSize({ width: 1536, height: 720 })
     // Preview takes the draft's place, so write in the draft and come back to see it.
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
     // The tab followed the preview to LinkedIn, whose text comes from the main platform.
@@ -606,10 +625,22 @@ test(
     await expect(panel).toContainText('A short second post 🚀')
     await panel.getByRole('button', { name: 'Threads', exact: true }).click()
     await expect(panel.locator('article')).toHaveCount(2)
+    await expect(panel.getByTestId('preview-length-1')).toContainText('over the limit')
+    const second = panel.getByTestId('preview-length-2')
+    await expect(second).toContainText('22 / 500')
+    await second.scrollIntoViewIfNeeded()
+    await expect(second).toBeInViewport()
+    // Fit the destination summary and both counts inside the capture without the sticky toolbar.
+    await page.setViewportSize({ width: 1536, height: 1080 })
+    await expect(panel).toBeInViewport({ ratio: 1 })
+    await expect(panel.getByTestId('destination-summary')).toBeInViewport()
+    await expect(second).toBeInViewport()
+    await expect(loadingCard).toHaveCount(0)
     await expect(panel).toHaveScreenshot('threads-mobile-thread.png', {
       animations: 'disabled',
       maxDiffPixelRatio: 0.01,
     })
+    await page.setViewportSize({ width: 1536, height: 720 })
     // The picked platform and device survive the panel moving between layouts.
     await expect(panel.getByRole('button', { name: 'Threads', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -1037,3 +1068,136 @@ test(
     await expect(strip.getByTestId('media-strip-item')).toHaveCount(1)
   }
 )
+
+test('TF-086: a pending preview description cannot rewrite a reserved draft', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+  })
+  await draftEditor(page).click()
+  await page.keyboard.insertText('A simple graphic.')
+  const buffer = await sharp({
+    create: { width: 360, height: 180, channels: 3, background: '#64748b' },
+  })
+    .png()
+    .toBuffer()
+  await page
+    .locator('input[type=file][aria-label="Insert media"]')
+    .setInputFiles({ name: 'reserved.png', mimeType: 'image/png', buffer })
+  await expect(draftEditor(page).locator('figure img')).toHaveCount(1)
+  await expectSaved(page)
+  const endpoint = `/api/v1/content-drafts/${id}`
+  const snapshot = async () => {
+    const res = await apiRequest(page, endpoint)
+    expect(res.status).toBe(200)
+    const { body, platformVersions } = z
+      .object({ body: z.array(z.unknown()), platformVersions: z.unknown() })
+      .parse(res.body)
+    return { body, platformVersions }
+  }
+  const other = await page.context().newPage()
+  const pending = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(draftEditor(other).locator('figure img')).toHaveCount(1)
+    await other.getByRole('button', { name: 'Preview', exact: true }).click()
+    await other.getByRole('button', { name: 'Add image description' }).first().click()
+    const field = other.getByRole('textbox', { name: 'Image description', exact: true })
+    await field.fill('A delayed description.')
+    const before = await snapshot()
+    await other.route('**/api/v1/assets/*/alt-text', async (route) => {
+      const response = await route.fetch()
+      pending.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    })
+    const done = other.waitForResponse(
+      (r) => r.request().method() === 'PUT' && r.url().endsWith('/alt-text')
+    )
+    await other.getByRole('button', { name: 'Save description', exact: true }).click()
+    await pending.promise
+    await page.getByRole('button', { name: 'More draft actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(field).toHaveCount(0)
+    release.resolve()
+    expect((await done).ok()).toBe(true)
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeEnabled()
+    await other.getByLabel('Draft title', { exact: true }).fill('Ready for review')
+    await expect
+      .poll(
+        async () =>
+          z.object({ title: z.string() }).parse((await apiRequest(page, endpoint)).body).title
+      )
+      .toBe('Ready for review')
+    await expectSaved(other)
+    expect(await snapshot()).toEqual(before)
+  } finally {
+    release.resolve()
+    await other.close()
+  }
+})
+
+test('TF-086: a delayed Recent attachment cannot change a reserved draft', async ({
+  page,
+  startWorkspace,
+}) => {
+  await startWorkspace({ channels: ['x'] })
+  const id = await openNewDraft(page)
+  const image = await createUploadedAsset(page)
+  await draftEditor(page).click()
+  await page.keyboard.insertText('Keep this post text only.')
+  await expectSaved(page)
+  const stored = async () =>
+    z
+      .object({
+        body: z.array(z.unknown()),
+        platformVersions: z.unknown(),
+        assetIds: z.array(z.string()),
+        plainText: z.string(),
+        title: z.string(),
+      })
+      .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+  const before = await stored()
+  const other = await page.context().newPage()
+  const pending = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(draftEditor(other)).toContainText('Keep this post text only.')
+    const attach = other.getByRole('button', { name: `Attach launch.png · ${image.slice(-8)}` })
+    await expect(attach.locator('img')).toBeVisible()
+    await other.route('**/api/trpc/**asset.signDownload**', async (route) => {
+      const response = await route.fetch()
+      pending.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    })
+    const signed = other.waitForResponse((r) => r.url().includes('asset.signDownload'))
+    await attach.click()
+    await pending.promise
+    await page.getByRole('button', { name: 'More draft actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(attach).toHaveCount(0)
+    release.resolve()
+    expect((await signed).ok()).toBe(true)
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    const title = other.getByLabel('Draft title', { exact: true })
+    await expect(title).toBeEnabled()
+    await title.fill('Review text only')
+    await expect.poll(async () => (await stored()).title).toBe('Review text only')
+    await expectSaved(other)
+    expect(await stored()).toEqual({ ...before, title: 'Review text only' })
+    await expect(page.getByTestId('media-strip-item')).toHaveCount(0)
+  } finally {
+    release.resolve()
+    await other.close()
+  }
+})

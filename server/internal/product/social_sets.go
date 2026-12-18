@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"log/slog"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -22,10 +23,12 @@ import (
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
@@ -93,6 +96,7 @@ type SocialAccount struct {
 	Premium       bool  `json:"premium"`
 	XCaptionLimit *int  `json:"xCaptionLimit"`
 	XArticles     *bool `json:"xArticles"`
+	XMixedMedia   bool  `json:"xMixedMedia"`
 	XQuotes       bool  `json:"xQuotes"`
 	// XVideoMaxSeconds is the verified account's X video length; nil is unverified.
 	XVideoMaxSeconds *int `json:"xVideoMaxSeconds"`
@@ -234,15 +238,11 @@ func (c *Configuration) visibleSocialSets(ctx context.Context, client *ent.Clien
 
 // visibleSocialSetIDs lists the IDs of the sets actor may see.
 func (c *Configuration) visibleSocialSetIDs(ctx context.Context, actor Actor) ([]string, error) {
-	sets, err := c.visibleSocialSets(ctx, c.client, actor)
-	if err != nil {
-		return nil, err
+	query := c.client.SocialSet.Query()
+	for _, visible := range visibleSocialSetPredicate(actor) {
+		query.Where(visible)
 	}
-	ids := make([]string, 0, len(sets))
-	for _, set := range sets {
-		ids = append(ids, set.ID)
-	}
-	return ids, nil
+	return query.Order(ent.Asc(socialset.FieldCreatedAt), ent.Asc(socialset.FieldID)).IDs(ctx)
 }
 
 // hiddenPrivateSocialSetIDs returns private social set IDs in actor's
@@ -613,6 +613,7 @@ func (c *Configuration) socialSetRecords(ctx context.Context, actor Actor, sets 
 				standing, account := c.accountStanding(ctx, connection), &built[i]
 				account.Premium, account.XCaptionLimit, account.XArticles, account.PollLimits = standing.Premium, standing.XCaptionLimit, standing.XArticles, standing.PollLimits
 				account.MastodonQuotes = standing.MastodonQuotes
+				account.XMixedMedia = standing.XMixedMedia
 				account.XQuotes, account.XVideoMaxSeconds = standing.XQuotes, standing.XVideoMaxSeconds
 				account.TikTokCreator = standing.TikTokCreator
 				account.MastodonVideoMaxBytes, account.MastodonVideoMaxFPS, account.MastodonMediaMIMEs = standing.MastodonVideoMaxBytes, standing.MastodonVideoMaxFPS, standing.MastodonMediaMIMEs
@@ -1263,45 +1264,154 @@ func cancelQueuedPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionI
 	if len(connectionIDs) == 0 {
 		return []string{}, nil
 	}
-	busy, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
-		scheduledpost.ChannelConnectionIDIn(connectionIDs...),
-		scheduledpost.StatusIn(scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).Exist(ctx)
+	checkBusy := func() error {
+		busy, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
+			accountPosts(actor.OrganizationID, connectionIDs),
+			scheduledpost.StatusIn(scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return conflict("A post is publishing, or may already be live, on this account. Wait for it to finish, then try again.")
+		}
+		return nil
+	}
+	if err := checkBusy(); err != nil {
+		return nil, err
+	}
+	cancelled, err := cancelPosts(ctx, tx, actor, connectionIDs, reason)
 	if err != nil {
 		return nil, err
 	}
-	if busy {
-		return nil, conflict("A post is publishing, or may already be live, on this account. Wait for it to finish, then try again.")
+	// Claims on later pages disappear from the queued query. Recheck before
+	// disabling the account so a racing worker rolls back the entire removal.
+	if err := checkBusy(); err != nil {
+		return nil, err
 	}
-	return cancelPosts(ctx, tx, actor, connectionIDs, reason)
+	return cancelled, nil
 }
 
-// cancelPosts cancels the posts still waiting to publish on these accounts.
+// linkedChildren resolves the matching child IDs once per query. Check the
+// tenant, destination account and profile before including another account's post.
+func linkedChildren(org string, connectionIDs []string) predicate.ScheduledPost {
+	return func(post *entsql.Selector) {
+		q := entsql.Table(crossaccountquote.Table)
+		child := entsql.Table(scheduledpost.Table).As("child")
+		ids := entsql.Select(q.C(crossaccountquote.FieldChildScheduledPostID)).From(q).
+			Join(child).On(q.C(crossaccountquote.FieldChildScheduledPostID), child.C(scheduledpost.FieldID))
+		crossaccountquote.OrganizationID(org)(ids)
+		crossaccountquote.RootChannelConnectionIDIn(connectionIDs...)(ids)
+		crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED)(ids)
+		ids.Where(entsql.And(
+			entsql.EQ(child.C(scheduledpost.FieldOrganizationID), org),
+			entsql.ColumnsEQ(q.C(crossaccountquote.FieldQuoteChannelConnectionID), child.C(scheduledpost.FieldChannelConnectionID)),
+			entsql.ColumnsEQ(q.C(crossaccountquote.FieldQuoteSocialSetID), child.C(scheduledpost.FieldSocialSetID)),
+		))
+		post.Where(entsql.In(post.C(scheduledpost.FieldID), ids))
+	}
+}
+
+func accountPosts(org string, connectionIDs []string) predicate.ScheduledPost {
+	return scheduledpost.Or(scheduledpost.ChannelConnectionIDIn(connectionIDs...), linkedChildren(org, connectionIDs))
+}
+
+// Revoke consent only after locking queued posts, in the same order as direct
+// cancellation. An OAuth reconnect can reuse both connection IDs.
+func revokeAccountQuotes(ctx context.Context, tx *ent.Tx, org string, connectionIDs []string, forced bool) error {
+	statuses := []crossaccountquote.Status{crossaccountquote.StatusWAITING, crossaccountquote.StatusFAILED}
+	if forced {
+		// Provider revocation cannot wait for a claimed job. Keep the post
+		// and its attempt intact, but prevent a future retry or recovery.
+		statuses = append(statuses, crossaccountquote.StatusSCHEDULED)
+	}
+	return tx.CrossAccountQuote.Update().Where(
+		crossaccountquote.OrganizationID(org), crossaccountquote.StatusIn(statuses...),
+		crossaccountquote.Or(crossaccountquote.RootChannelConnectionIDIn(connectionIDs...), crossaccountquote.QuoteChannelConnectionIDIn(connectionIDs...)),
+	).SetStatus(crossaccountquote.StatusCANCELLED).SetFailureMessage("A linked account was disconnected.").Exec(ctx)
+}
+
+// Retry and stalled recovery lock the published source before changing
+// its child. Take that same lock before reading the removal queue.
+func lockQuoteSources(ctx context.Context, tx *ent.Tx, org string, connectionIDs []string) error {
+	_, err := tx.PlatformExec(ctx, `SELECT p.id FROM scheduled_post p
+        JOIN cross_account_quote q ON q."rootScheduledPostId"=p.id AND q."organizationId"=p."organizationId"
+        WHERE p."organizationId"=$1 AND p.status='PUBLISHED' AND q.status IN ('SCHEDULED','FAILED')
+        AND (q."rootChannelConnectionId"=ANY($2) OR q."quoteChannelConnectionId"=ANY($2))
+        ORDER BY p.id FOR UPDATE OF p`, org, connectionIDs)
+	return err
+}
+
 func cancelPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionIDs []string, reason string) ([]string, error) {
-	return cancelQueued(ctx, tx, actor, scheduledpost.ChannelConnectionIDIn(connectionIDs...), reason, "")
+	if err := lockQuoteSources(ctx, tx, actor.OrganizationID, connectionIDs); err != nil {
+		return nil, err
+	}
+	forced := reason == "account_revoked"
+	cancelled, err := cancelQueued(ctx, tx, actor, accountPosts(actor.OrganizationID, connectionIDs), reason, "")
+	if err != nil {
+		return nil, err
+	}
+	if forced {
+		// Revocation cannot refuse a claim. Record the unavailable account
+		// on the post, which both Begin and Submit lock. Leave attempts and
+		// status untouched so an already dispatched call can still settle.
+		if err := tx.ScheduledPost.Update().Where(scheduledpost.OrganizationID(actor.OrganizationID),
+			accountPosts(actor.OrganizationID, connectionIDs), scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING)).
+			SetFailureCode(publishing.FailureAccountUnavailable).Exec(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return cancelled, revokeAccountQuotes(ctx, tx, actor.OrganizationID, connectionIDs, forced)
 }
 
 // cancelQueued cancels the workspace's queued posts that match, with failureCode
 // when it is set. A cancelled post's workflow ends at its claim, which needs SCHEDULED.
 func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.ScheduledPost, reason, failureCode string) ([]string, error) {
-	queued, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), match,
-		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).
-		Select(scheduledpost.FieldID, scheduledpost.FieldPublishGroupID).
-		All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(queued) == 0 {
-		return []string{}, nil
-	}
-	cancelled := make([]string, 0, len(queued))
+	const size = 400
+	cancelled := []string{}
 	groupSamplePost := map[string]string{}
+	query := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), match,
+		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).
+		Order(ent.Asc(scheduledpost.FieldID)).Limit(size)
+	// Each successful update removes its page from the next read. A racing
+	// worker invalidates the whole removal, including earlier pages.
+	for {
+		queued, err := query.Clone().Select(scheduledpost.FieldID, scheduledpost.FieldPublishGroupID, scheduledpost.FieldContentDraftID).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(queued) == 0 {
+			break
+		}
+		batch, err := cancelQueuedBatch(ctx, tx, actor, queued, groupSamplePost, reason, failureCode)
+		if err != nil {
+			return nil, err
+		}
+		cancelled = append(cancelled, batch...)
+		if len(queued) < size {
+			break
+		}
+	}
+	for _, groupID := range slices.Sorted(maps.Keys(groupSamplePost)) {
+		if err := publishing.EmitPublishGroupSummary(ctx, tx, actor.OrganizationID, groupSamplePost[groupID]); err != nil {
+			return nil, err
+		}
+	}
+	return cancelled, nil
+}
+
+func cancelQueuedBatch(ctx context.Context, tx *ent.Tx, actor Actor, queued []*ent.ScheduledPost, groupSamplePost map[string]string, reason, failureCode string) ([]string, error) {
+	cancelled := make([]string, 0, len(queued))
 	human := ""
 	if actor.IsSession() {
 		human = actor.UserID
 	}
 	activityCreates := make([]*ent.OutboxEventCreate, 0, len(queued))
+	var drafts []string
 	for _, post := range queued {
 		cancelled = append(cancelled, post.ID)
+		if post.ContentDraftID != nil {
+			drafts = append(drafts, *post.ContentDraftID)
+		}
 		if post.PublishGroupID != nil && *post.PublishGroupID != "" {
 			if _, ok := groupSamplePost[*post.PublishGroupID]; !ok {
 				groupSamplePost[*post.PublishGroupID] = post.ID
@@ -1316,6 +1426,11 @@ func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.
 			SetAggregateID(post.ID).
 			SetPayload(map[string]any{"reason": reason, "actorUserId": human}).
 			SetIdempotencyKey("activity:post.cancelled:"+eventID))
+	}
+	if len(drafts) > 0 {
+		if err := publishing.LockPostDrafts(ctx, tx, actor.OrganizationID, cancelled); err != nil {
+			return nil, err
+		}
 	}
 	update := tx.ScheduledPost.Update().
 		Where(
@@ -1334,24 +1449,20 @@ func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.
 	if count != len(cancelled) {
 		return nil, publishing.ErrConflict
 	}
+	if err := publishing.CancelQuoteLinks(ctx, tx, actor.OrganizationID, cancelled); err != nil {
+		return nil, err
+	}
+	if err := publishing.ReopenCancelledDrafts(ctx, tx, actor.OrganizationID, drafts); err != nil {
+		return nil, err
+	}
 	if err := tx.OutboxEvent.CreateBulk(activityCreates...).Exec(ctx); err != nil {
 		return nil, err
 	}
-	for _, postID := range cancelled {
-		if err := appendConfigurationAudit(ctx, tx, actor, "post.cancelled", "scheduled_post", postID,
-			map[string]any{"reason": reason}); err != nil {
-			return nil, err
-		}
-	}
-	groupIDs := make([]string, 0, len(groupSamplePost))
-	for groupID := range groupSamplePost {
-		groupIDs = append(groupIDs, groupID)
-	}
-	slices.Sort(groupIDs)
-	for _, groupID := range groupIDs {
-		if err := publishing.EmitPublishGroupSummary(ctx, tx, actor.OrganizationID, groupSamplePost[groupID]); err != nil {
-			return nil, err
-		}
+	if err := publishing.AppendEntityAudits(ctx, tx, publishing.AuditInput{
+		Actor: actor.auditActor(), Organization: actor.OrganizationID, Action: "post.cancelled",
+		EntityType: "scheduled_post", Outcome: auditlog.OutcomeSUCCEEDED, Metadata: map[string]any{"reason": reason},
+	}, cancelled); err != nil {
+		return nil, err
 	}
 	return cancelled, nil
 }
@@ -1609,6 +1720,10 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 	if live > 0 {
 		return nil, conflict(fmt.Sprintf("This social set has %d queued or publishing posts. Cancel them first.", live))
 	}
+	cancelled, err := cancelQueuedPosts(ctx, tx, actor, connections, "set_deleted")
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.ChannelConnection.Update().Where(
 		channelconnection.OrganizationID(actor.OrganizationID),
 		channelconnection.SocialSetID(set.ID),
@@ -1740,7 +1855,7 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return &SocialSetRemoval{CancelledPostIDs: []string{}, DraftsArchived: archived}, nil
+	return &SocialSetRemoval{CancelledPostIDs: cancelled, DraftsArchived: archived}, nil
 }
 
 // AuthorizeSocialSetConnection checks that actor may connect an account to

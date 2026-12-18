@@ -18,7 +18,9 @@ import { CHANNEL_META } from '@/components/drafts/channel-meta'
 import { caretPost, leaveHeader, postRanges } from '@/components/drafts/thread'
 import { call } from '@/lib/content-drafts/client'
 import { serializeDraft } from '@/lib/content-drafts/serialize'
-import type { DraftChannel, PlateBody } from '@/lib/write/document'
+import type { DraftChannel, PlateBody, PlatformVersions } from '@/lib/write/document'
+import { versionFor } from '@/lib/write/versions'
+import { plainTextDraft } from '@/lib/write/batch'
 import { REFINE_LABELS, type RefineAction, type RefineScope } from '@/lib/write/refine-actions'
 import { cn } from '@/lib/utils'
 import { useKeys, useShortcuts } from '../shortcuts'
@@ -44,6 +46,7 @@ type Request =
   | { kind: 'posts'; numbers: number[]; originals: string[] }
   | {
       kind: 'version'
+      destination: string
       base: PlateBody
       numbers: number[]
       originals: string[]
@@ -51,11 +54,22 @@ type Request =
     }
 
 /** A post's words as the platform reads them. */
-function postText(children: Value, number: number, channel: DraftChannel): string {
+export function postText(children: Value, number: number, channel: DraftChannel): string {
   const [start, end] = postRanges(children)[number - 1] ?? [0, 0]
   const blocks = children.slice(start, end).filter((node) => TEXT_BLOCKS.has(String(node.type)))
   return serializeDraft(blocks as Value, channel).caption
 }
+
+// Only these blocks are discarded by replacePost. Keep marks, mentions,
+// headings and list attributes intact by requiring a direct edit for rich text.
+export function canReplacePost(children: Value, start: number, end: number): boolean {
+  return plainTextDraft(
+    children.slice(start, end).filter((node) => TEXT_BLOCKS.has(String(node.type)))
+  )
+}
+
+export const RICH_POST_WARNING =
+  'This post has formatting or inline content. Edit it directly to keep the original formatting, links and media.'
 
 /** Replace a post's words with text, keeping its break (and id) and its media. */
 export function replacePost(editor: PlateEditor, number: number, text: string) {
@@ -130,10 +144,12 @@ export function RefineProvider({
   channel,
   children,
   draftId,
+  editable,
   editor,
   limit,
   limitFor,
   onVersion,
+  versions,
   versionBase,
 }: {
   /** Receives this provider’s API, for the editor’s AI menu actions. */
@@ -142,26 +158,39 @@ export function RefineProvider({
   children: React.ReactNode
   /** The draft, whose set's writing context guides Refine. */
   draftId: string
+  editable: boolean
   editor: React.MutableRefObject<PlateEditor | null>
   limit: number
   limitFor: (channel: DraftChannel) => number
   onVersion: (target: DraftChannel, body: PlateBody) => void
+  versions: PlatformVersions
   /** The body another platform's own text starts from. */
   versionBase: (target: DraftChannel) => PlateBody
 }) {
   const { mod } = useKeys()
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
+  // Returning to the same channel or releasing a reservation must not revive
+  // a response from a period in which the editor was no longer writable.
+  const generation = React.useRef(0)
+  React.useLayoutEffect(
+    () => () => {
+      generation.current += 1
+    },
+    [channel, draftId, editable]
+  )
   const [review, setReview] = React.useState<{
     action: RefineAction
+    channel: DraftChannel
     prompt?: string
     request: Request
     texts: string[]
   } | null>(null)
+  if (review && (!editable || review.channel !== channel)) setReview(null)
   const open = (where?: string) => {
     const current = editor.current
     // A read-only editor loads no AI plugin.
-    if (!current?.plugins.aiChat) return
+    if (!editable || !current?.plugins.aiChat) return
     if (where?.startsWith('post-')) {
       const [, end] = postRanges(current.children)[Number(where.slice(5)) - 1] ?? [0, 0]
       if (end) {
@@ -186,7 +215,8 @@ export function RefineProvider({
   ])
   const run = async ({ action, prompt: instruction, scope: asked, target }: RefineRun) => {
     const current = editor.current
-    if (!current) return
+    if (!editable || !current) return
+    const started = generation.current
     // A second run would charge again and replace the first answer's review.
     if (running.current) {
       toast.info('The AI is still rewriting. Wait for it to finish.')
@@ -203,6 +233,7 @@ export function RefineProvider({
       const kept = numbers.filter((_, index) => originals[index].trim())
       request = {
         base,
+        destination: JSON.stringify(versionFor(versions, target)),
         kind: 'version',
         numbers: kept,
         originals: originals.filter((text) => text.trim()),
@@ -251,7 +282,8 @@ export function RefineProvider({
         },
         method: 'POST',
       })
-      setReview({ action, prompt: instruction, request, texts: answer.texts })
+      if (started !== generation.current || current !== editor.current) return
+      setReview({ action, channel, prompt: instruction, request, texts: answer.texts })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The AI could not answer.')
     } finally {
@@ -262,9 +294,15 @@ export function RefineProvider({
   }
   const accept = () => {
     const current = editor.current
-    if (!current || !review) return
+    if (!editable || !current || !review || review.channel !== channel) return
     const { request, texts } = review
     if (request.kind === 'version') {
+      // A save can merge a teammate's manual version without replacing this editor.
+      if (request.destination !== JSON.stringify(versionFor(versions, request.target))) {
+        setReview(null)
+        toast.error('The destination changed. Review it before rewriting again.')
+        return
+      }
       onVersion(
         request.target,
         request.numbers.reduce(
@@ -295,10 +333,20 @@ export function RefineProvider({
         )
         return
       }
+      const ranges = postRanges(current.children)
+      for (const [index, number] of request.numbers.entries()) {
+        if (texts[index] === request.originals[index]) continue
+        const range = ranges[number - 1]
+        if (!range || !canReplacePost(current.children, range[0], range[1])) {
+          toast.error(RICH_POST_WARNING)
+          return
+        }
+      }
       // One synchronous batch: a single Undo restores every post.
       current.tf.withoutNormalizing(() => {
         for (let index = request.numbers.length - 1; index >= 0; index -= 1) {
-          replacePost(current, request.numbers[index], texts[index])
+          if (texts[index] !== request.originals[index])
+            replacePost(current, request.numbers[index], texts[index])
         }
       })
     }

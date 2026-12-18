@@ -504,6 +504,9 @@ func (c *Configuration) MoveContentDraftPost(ctx context.Context, actor Actor, p
 		return nil, err
 	}
 	defer tx.Rollback()
+	if err := publishing.LockPostDrafts(ctx, tx, actor.OrganizationID, []string{postID}); err != nil {
+		return nil, err
+	}
 	moved, err := c.moveDraftPostTx(ctx, tx, actor, postID, at)
 	if err != nil {
 		return nil, err
@@ -551,14 +554,39 @@ func requireVisibleDraftPost(ctx context.Context, client *ent.Client, actor Acto
 // CalendarPost is a draft post on the calendar, with its draft's title.
 type CalendarPost struct {
 	ContentDraftPost
-	CampaignID      *string  `json:"campaignId,omitempty"`
-	CampaignTitle   string   `json:"campaignTitle,omitempty"`
-	DraftID         string   `json:"draftId"`
-	DraftTitle      string   `json:"draftTitle"`
-	SocialSetID     *string  `json:"socialSetId"`
-	TagIDs          []string `json:"tagIds"`
-	Version         int      `json:"version"`
-	CalendarVersion int      `json:"calendarVersion"`
+	LinkedQuotes    []CalendarQuote `json:"linkedQuotes,omitempty"`
+	CampaignID      *string         `json:"campaignId,omitempty"`
+	CampaignTitle   string          `json:"campaignTitle,omitempty"`
+	DraftID         string          `json:"draftId"`
+	DraftTitle      string          `json:"draftTitle"`
+	SocialSetID     *string         `json:"socialSetId"`
+	TagIDs          []string        `json:"tagIds"`
+	Version         int             `json:"version"`
+	CalendarVersion int             `json:"calendarVersion"`
+}
+
+// Keep the schedule, projections and linked records below the default read
+// limit. Equal timestamps are common when a single source has many quotes.
+const calendarPageSize = 400
+
+func calendarPosts(ctx context.Context, query *ent.ScheduledPostQuery) ([]*ent.ScheduledPost, error) {
+	var posts []*ent.ScheduledPost
+	for {
+		q := query.Clone().Order(ent.Asc(scheduledpost.FieldScheduledFor), ent.Asc(scheduledpost.FieldID)).Limit(calendarPageSize)
+		if len(posts) > 0 {
+			last := posts[len(posts)-1]
+			q.Where(scheduledpost.Or(scheduledpost.ScheduledForGT(last.ScheduledFor),
+				scheduledpost.And(scheduledpost.ScheduledForEQ(last.ScheduledFor), scheduledpost.IDGT(last.ID))))
+		}
+		page, err := q.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		posts = append(posts, page...)
+		if len(page) < calendarPageSize {
+			return posts, nil
+		}
+	}
 }
 
 // ListContentDraftPostsBetween lists the workspace's draft posts due in
@@ -573,28 +601,45 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 	if !to.After(from) || to.Sub(from) > 100*24*time.Hour {
 		return nil, invalid("Ask for at most 100 days at a time.")
 	}
-	visible, err := c.visibleSocialSetIDs(ctx, actor)
+	visible := []string{socialSetID}
+	var sets predicate.ContentDraft
+	var err error
+	if socialSetID != "" {
+		sets, err = c.draftSetFilter(ctx, actor, socialSetID)
+	} else {
+		visible, err = c.visibleSocialSetIDs(ctx, actor)
+		sets = draftsVisibleIn(visible)
+	}
 	if err != nil {
 		return nil, err
-	}
-	if socialSetID != "" {
-		if !oneOf(socialSetID, visible...) {
-			return nil, notFound("Social set not found.")
-		}
-		visible = []string{socialSetID}
 	}
 	inSets := scheduledpost.SocialSetIDIn(visible...)
 	if socialSetID == "" {
 		inSets = scheduledpost.Or(scheduledpost.SocialSetIDIsNil(), inSets)
 	}
-	posts, err := c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
+	posts, err := calendarPosts(ctx, c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
 		scheduledpost.Or(scheduledpost.And(inSets, scheduledpost.ContentDraftIDNotNil()), scheduledpost.And(scheduledpost.ContentDraftIDIsNil(), scheduledpost.HasChannelConnectionWith(channelconnection.OrganizationID(actor.OrganizationID), channelconnection.SocialSetIDIn(visible...)))), scheduledpost.ScheduledForGTE(from), scheduledpost.ScheduledForLT(to),
 		scheduledpost.StatusIn(scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING,
 			scheduledpost.StatusPUBLISHED, scheduledpost.StatusSENT_TO_APP, scheduledpost.StatusFAILED, scheduledpost.StatusUNKNOWN_DELIVERY)).
-		WithChannelConnection().Order(ent.Asc(scheduledpost.FieldScheduledFor)).All(ctx)
+		WithChannelConnection())
 	if err != nil {
 		return nil, err
 	}
+	items := make([]CalendarPost, 0, len(posts))
+	for page := range slices.Chunk(posts, calendarPageSize) {
+		batch, err := c.calendarPostPage(ctx, actor, page, sets)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, batch...)
+	}
+	if err := c.attachCalendarQuotes(ctx, actor, items, visible); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func (c *Configuration) calendarPostPage(ctx context.Context, actor Actor, posts []*ent.ScheduledPost, sets predicate.ContentDraft) ([]CalendarPost, error) {
 	// A failure that a newer post replaced is history, as in the editor and
 	// the drafts list, even when the newer post is outside this range.
 	failedDrafts := []string{}
@@ -604,35 +649,24 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 		}
 	}
 	if len(failedDrafts) > 0 {
-		related, err := c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
-			scheduledpost.ContentDraftIDIn(failedDrafts...), scheduledpost.StatusIn(liveOrFailedStatuses...)).All(ctx)
+		related, err := calendarPosts(ctx, c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
+			scheduledpost.ContentDraftIDIn(failedDrafts...), scheduledpost.StatusIn(liveOrFailedStatuses...)).
+			Select(scheduledpost.FieldID, scheduledpost.FieldCreatedAt, scheduledpost.FieldContentDraftID,
+				scheduledpost.FieldStatus, scheduledpost.FieldChannelConnectionID, scheduledpost.FieldScheduledFor).ScheduledPostQuery)
 		if err != nil {
 			return nil, err
 		}
 		replaced := replacedFailures(related)
 		posts = slices.DeleteFunc(posts, func(post *ent.ScheduledPost) bool { return replaced[post.ID] })
 	}
-	ids := map[string]bool{}
+	keys := make([]string, 0, len(posts))
 	for _, post := range posts {
 		if post.ContentDraftID != nil {
-			ids[*post.ContentDraftID] = true
+			keys = append(keys, *post.ContentDraftID)
 		}
-	}
-	keys := make([]string, 0, len(ids))
-	for id := range ids {
-		keys = append(keys, id)
 	}
 	visibleDrafts := map[string]*ent.ContentDraft{}
 	if len(keys) > 0 {
-		var sets predicate.ContentDraft
-		if socialSetID != "" {
-			sets, err = c.draftSetFilter(ctx, actor, socialSetID)
-		} else {
-			sets, err = c.draftVisibilityPredicate(ctx, actor)
-		}
-		if err != nil {
-			return nil, err
-		}
 		drafts, err := c.client.ContentDraft.Query().
 			Where(contentdraft.IDIn(keys...), contentdraft.OrganizationID(actor.OrganizationID), sets).
 			Select(
@@ -684,24 +718,40 @@ func (c *Configuration) ListPlannedContentDrafts(ctx context.Context, actor Acto
 	}
 	var sets predicate.ContentDraft
 	var err error
+	visible := []string{setID}
 	if setID != "" {
 		sets, err = c.draftSetFilter(ctx, actor, setID)
 	} else {
-		sets, err = c.draftVisibilityPredicate(ctx, actor)
+		visible, err = c.visibleSocialSetIDs(ctx, actor)
+		sets = draftsVisibleIn(visible)
 	}
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.client.ContentDraft.Query().Where(contentdraft.OrganizationID(actor.OrganizationID), sets,
+	query := c.client.ContentDraft.Query().Where(contentdraft.OrganizationID(actor.OrganizationID), sets,
 		contentdraft.StatusNEQ(contentdraft.StatusArchived), contentdraft.PlannedForGTE(from), contentdraft.PlannedForLT(to)).
-		Select(contentDraftRecordFields...).
-		Order(ent.Asc(contentdraft.FieldPlannedFor), ent.Asc(contentdraft.FieldID)).All(ctx)
-	if err != nil {
-		return nil, err
+		Order(ent.Asc(contentdraft.FieldPlannedFor), ent.Asc(contentdraft.FieldID)).Limit(calendarPageSize)
+	items := []ContentDraftRecord{}
+	for {
+		q := query.Clone()
+		if len(items) > 0 {
+			last := items[len(items)-1]
+			q.Where(contentdraft.Or(contentdraft.PlannedForGT(*last.PlannedFor),
+				contentdraft.And(contentdraft.PlannedForEQ(*last.PlannedFor), contentdraft.IDGT(last.ID))))
+		}
+		rows, err := q.Select(contentDraftRecordFields...).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			items = append(items, contentDraftRecord(row))
+		}
+		if len(rows) < calendarPageSize {
+			break
+		}
 	}
-	items := make([]ContentDraftRecord, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, contentDraftRecord(row))
+	if err := c.attachPlannedQuotes(ctx, actor, items, visible); err != nil {
+		return nil, err
 	}
 	return items, nil
 }

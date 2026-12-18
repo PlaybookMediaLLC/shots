@@ -157,11 +157,11 @@ test('empty and loaded /editor stay calm, bounded in control density, and readab
   await app.openEditor()
   await expect(page.getByText(UPLOAD_PROMPT, { exact: true })).toBeVisible()
 
-  // Native 16px root scale (no 80% desktop shrinkage) and zero horizontal overflow.
+  // Desktop editors use 85% of the browser's default 16px root and zero horizontal overflow.
   const rootFontSize = await page.evaluate(() =>
     parseFloat(window.getComputedStyle(document.documentElement).fontSize)
   )
-  expect(rootFontSize).toBeGreaterThanOrEqual(16)
+  expect(rootFontSize).toBeCloseTo(16 * 0.85, 2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280)
 
   // Calm empty canvas: Inspector hidden, <= 20 editor controls, <= 10 header controls, zero disabled header controls.
@@ -287,9 +287,9 @@ test('UX-5 consolidated presets, single-home controls, single Layers toolbar, im
   await compose.getByRole('button', { name: 'Frame', exact: true }).click()
   await compose.getByRole('button', { name: 'Browser frame' }).click()
   await expect(compose.getByRole('button', { name: /Apply .* frame/ })).toHaveCount(0)
-  await expect(page.locator('[data-frame-box="browser"]')).toHaveCount(1)
+  await expect(page.getByRole('main').locator('[data-frame-box="browser"]')).toHaveCount(1)
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(page.locator('[data-frame-box="browser"]')).toHaveCount(0)
+  await expect(page.getByRole('main').locator('[data-frame-box="browser"]')).toHaveCount(0)
 
   // Right > Edit: Size & Position owns Scale + 9-point Position; Right > 3D has no Zoom/Scale toggle.
   await page
@@ -301,7 +301,10 @@ test('UX-5 consolidated presets, single-home controls, single Layers toolbar, im
   ).toBeVisible()
   await expect(inspector.getByRole('slider', { name: 'Scale' })).toHaveCount(1)
   await inspector.getByRole('button', { name: '3D', exact: true }).click()
-  await expect(inspector.getByRole('button', { name: 'Zoom', exact: true })).toHaveCount(0)
+  // Zoom is a gallery of named presets, not a second scale control.
+  await expect(inspector.getByRole('slider', { name: /Zoom|Scale/ })).toHaveCount(0)
+  await inspector.getByRole('button', { name: 'Zoom', exact: true }).click()
+  await expect(inspector.getByRole('button', { name: 'Apply Zoom Center' })).toBeVisible()
   await expect(inspector.getByText('3D Tilt', { exact: true })).toBeVisible()
 
   // Right > Motion + Timeline: one unified timeline with Motion presets populating standard tracks.

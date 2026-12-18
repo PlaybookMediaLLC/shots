@@ -99,8 +99,8 @@ func checkPublishingContent(caps socialidentity.XCapabilities, message string, s
 	if message == "" && mediaCount == 0 {
 		return publishRejected("Add text or media to the X post.")
 	}
-	if mediaCount > caps.MaxImages {
-		return publishRejected("Choose up to four images, one GIF, or one video for each X post.")
+	if mediaCount > socialidentity.XPostMediaLimit() {
+		return publishRejected("Choose up to 20 attachments for each X post.")
 	}
 	return nil
 }

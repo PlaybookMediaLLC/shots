@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { defineContract } from '@/lib/api/contract'
+import type { CrossAccountQuote } from 'screenshot-studio-backend-sdk'
+import { defineContract, mirrors } from '@/lib/api/contract'
 import { contentDraftIdSchema } from '@/lib/api/contracts/content-drafts'
 import { isoInstantSchema } from '@/lib/api/contracts/settings-platform'
 import { workspaceDocs } from '@/lib/api/contracts/workspace-docs'
@@ -73,23 +74,36 @@ export const socialInboxReplySchema = z.object({
 })
 
 /** One linked pre-launch cross-account quote post. */
-export const crossAccountQuoteSchema = z.object({
-  caption: z.string(),
-  childScheduledPostId: z.string().nullish(),
-  createdAt: isoInstantSchema,
-  delayMinutes: z.number().int(),
-  failureMessage: z.string().nullish(),
-  id: z.string(),
-  platform: z.string(),
-  quoteChannelConnectionId: z.string(),
-  quoteSocialSetId: z.string(),
-  rootScheduledPostId: z.string(),
-  status: z.enum(['PENDING', 'SCHEDULED', 'PUBLISHED', 'CANCELLED', 'FAILED']),
-})
+export const crossAccountQuoteSchema = mirrors<CrossAccountQuote>()(
+  z.object({
+    reconfirmation: z
+      .object({
+        published: z.boolean(),
+        target: z.string(),
+        url: z.url({ protocol: /^https$/ }).optional(),
+      })
+      .optional(),
+    rootDraftId: z.string().nullish(),
+    rootChannelConnectionId: z.string().nullish(),
+    caption: z.string(),
+    childScheduledPostId: z.string().nullish(),
+    createdAt: isoInstantSchema,
+    delayMinutes: z.number().int(),
+    failureMessage: z.string().nullish(),
+    id: z.string(),
+    platform: z.string(),
+    quoteChannelConnectionId: z.string(),
+    quoteSocialSetId: z.string(),
+    rootScheduledPostId: z.string(),
+    status: z.enum(['PENDING', 'SCHEDULED', 'PUBLISHED', 'CANCELLED', 'FAILED']),
+  })
+)
 
 /** Input for creating a cross-account delayed quote chain entry. */
 export const crossAccountQuoteInputSchema = z
   .object({
+    reconfirmQuoteId: contentDraftIdSchema.optional(),
+    confirmedTarget: z.string().min(1).max(2048).optional(),
     caption: z.string().trim().min(1).max(3_000),
     delayMinutes: z.number().int().min(1).max(10_080),
     quoteChannelConnectionId: contentDraftIdSchema,

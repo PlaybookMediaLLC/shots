@@ -74,6 +74,21 @@ func RootScheduledPostID(v string) predicate.CrossAccountQuote {
 	return predicate.CrossAccountQuote(sql.FieldEQ(FieldRootScheduledPostID, v))
 }
 
+// RootDraftID applies equality check predicate on the "root_draft_id" field. It's identical to RootDraftIDEQ.
+func RootDraftID(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEQ(FieldRootDraftID, v))
+}
+
+// RootChannelConnectionID applies equality check predicate on the "root_channel_connection_id" field. It's identical to RootChannelConnectionIDEQ.
+func RootChannelConnectionID(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEQ(FieldRootChannelConnectionID, v))
+}
+
+// ConfirmedByUserID applies equality check predicate on the "confirmed_by_user_id" field. It's identical to ConfirmedByUserIDEQ.
+func ConfirmedByUserID(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEQ(FieldConfirmedByUserID, v))
+}
+
 // QuoteSocialSetID applies equality check predicate on the "quote_social_set_id" field. It's identical to QuoteSocialSetIDEQ.
 func QuoteSocialSetID(v string) predicate.CrossAccountQuote {
 	return predicate.CrossAccountQuote(sql.FieldEQ(FieldQuoteSocialSetID, v))
@@ -239,6 +254,16 @@ func RootScheduledPostIDHasSuffix(v string) predicate.CrossAccountQuote {
 	return predicate.CrossAccountQuote(sql.FieldHasSuffix(FieldRootScheduledPostID, v))
 }
 
+// RootScheduledPostIDIsNil applies the IsNil predicate on the "root_scheduled_post_id" field.
+func RootScheduledPostIDIsNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIsNull(FieldRootScheduledPostID))
+}
+
+// RootScheduledPostIDNotNil applies the NotNil predicate on the "root_scheduled_post_id" field.
+func RootScheduledPostIDNotNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotNull(FieldRootScheduledPostID))
+}
+
 // RootScheduledPostIDEqualFold applies the EqualFold predicate on the "root_scheduled_post_id" field.
 func RootScheduledPostIDEqualFold(v string) predicate.CrossAccountQuote {
 	return predicate.CrossAccountQuote(sql.FieldEqualFold(FieldRootScheduledPostID, v))
@@ -247,6 +272,231 @@ func RootScheduledPostIDEqualFold(v string) predicate.CrossAccountQuote {
 // RootScheduledPostIDContainsFold applies the ContainsFold predicate on the "root_scheduled_post_id" field.
 func RootScheduledPostIDContainsFold(v string) predicate.CrossAccountQuote {
 	return predicate.CrossAccountQuote(sql.FieldContainsFold(FieldRootScheduledPostID, v))
+}
+
+// RootDraftIDEQ applies the EQ predicate on the "root_draft_id" field.
+func RootDraftIDEQ(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEQ(FieldRootDraftID, v))
+}
+
+// RootDraftIDNEQ applies the NEQ predicate on the "root_draft_id" field.
+func RootDraftIDNEQ(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNEQ(FieldRootDraftID, v))
+}
+
+// RootDraftIDIn applies the In predicate on the "root_draft_id" field.
+func RootDraftIDIn(vs ...string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIn(FieldRootDraftID, vs...))
+}
+
+// RootDraftIDNotIn applies the NotIn predicate on the "root_draft_id" field.
+func RootDraftIDNotIn(vs ...string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotIn(FieldRootDraftID, vs...))
+}
+
+// RootDraftIDGT applies the GT predicate on the "root_draft_id" field.
+func RootDraftIDGT(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldGT(FieldRootDraftID, v))
+}
+
+// RootDraftIDGTE applies the GTE predicate on the "root_draft_id" field.
+func RootDraftIDGTE(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldGTE(FieldRootDraftID, v))
+}
+
+// RootDraftIDLT applies the LT predicate on the "root_draft_id" field.
+func RootDraftIDLT(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldLT(FieldRootDraftID, v))
+}
+
+// RootDraftIDLTE applies the LTE predicate on the "root_draft_id" field.
+func RootDraftIDLTE(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldLTE(FieldRootDraftID, v))
+}
+
+// RootDraftIDContains applies the Contains predicate on the "root_draft_id" field.
+func RootDraftIDContains(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldContains(FieldRootDraftID, v))
+}
+
+// RootDraftIDHasPrefix applies the HasPrefix predicate on the "root_draft_id" field.
+func RootDraftIDHasPrefix(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldHasPrefix(FieldRootDraftID, v))
+}
+
+// RootDraftIDHasSuffix applies the HasSuffix predicate on the "root_draft_id" field.
+func RootDraftIDHasSuffix(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldHasSuffix(FieldRootDraftID, v))
+}
+
+// RootDraftIDIsNil applies the IsNil predicate on the "root_draft_id" field.
+func RootDraftIDIsNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIsNull(FieldRootDraftID))
+}
+
+// RootDraftIDNotNil applies the NotNil predicate on the "root_draft_id" field.
+func RootDraftIDNotNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotNull(FieldRootDraftID))
+}
+
+// RootDraftIDEqualFold applies the EqualFold predicate on the "root_draft_id" field.
+func RootDraftIDEqualFold(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEqualFold(FieldRootDraftID, v))
+}
+
+// RootDraftIDContainsFold applies the ContainsFold predicate on the "root_draft_id" field.
+func RootDraftIDContainsFold(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldContainsFold(FieldRootDraftID, v))
+}
+
+// RootChannelConnectionIDEQ applies the EQ predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDEQ(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEQ(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDNEQ applies the NEQ predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDNEQ(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNEQ(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDIn applies the In predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDIn(vs ...string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIn(FieldRootChannelConnectionID, vs...))
+}
+
+// RootChannelConnectionIDNotIn applies the NotIn predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDNotIn(vs ...string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotIn(FieldRootChannelConnectionID, vs...))
+}
+
+// RootChannelConnectionIDGT applies the GT predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDGT(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldGT(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDGTE applies the GTE predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDGTE(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldGTE(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDLT applies the LT predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDLT(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldLT(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDLTE applies the LTE predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDLTE(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldLTE(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDContains applies the Contains predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDContains(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldContains(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDHasPrefix applies the HasPrefix predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDHasPrefix(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldHasPrefix(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDHasSuffix applies the HasSuffix predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDHasSuffix(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldHasSuffix(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDIsNil applies the IsNil predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDIsNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIsNull(FieldRootChannelConnectionID))
+}
+
+// RootChannelConnectionIDNotNil applies the NotNil predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDNotNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotNull(FieldRootChannelConnectionID))
+}
+
+// RootChannelConnectionIDEqualFold applies the EqualFold predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDEqualFold(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEqualFold(FieldRootChannelConnectionID, v))
+}
+
+// RootChannelConnectionIDContainsFold applies the ContainsFold predicate on the "root_channel_connection_id" field.
+func RootChannelConnectionIDContainsFold(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldContainsFold(FieldRootChannelConnectionID, v))
+}
+
+// ConfirmedByUserIDEQ applies the EQ predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDEQ(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEQ(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDNEQ applies the NEQ predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDNEQ(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNEQ(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDIn applies the In predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDIn(vs ...string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIn(FieldConfirmedByUserID, vs...))
+}
+
+// ConfirmedByUserIDNotIn applies the NotIn predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDNotIn(vs ...string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotIn(FieldConfirmedByUserID, vs...))
+}
+
+// ConfirmedByUserIDGT applies the GT predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDGT(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldGT(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDGTE applies the GTE predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDGTE(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldGTE(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDLT applies the LT predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDLT(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldLT(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDLTE applies the LTE predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDLTE(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldLTE(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDContains applies the Contains predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDContains(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldContains(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDHasPrefix applies the HasPrefix predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDHasPrefix(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldHasPrefix(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDHasSuffix applies the HasSuffix predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDHasSuffix(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldHasSuffix(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDIsNil applies the IsNil predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDIsNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldIsNull(FieldConfirmedByUserID))
+}
+
+// ConfirmedByUserIDNotNil applies the NotNil predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDNotNil() predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldNotNull(FieldConfirmedByUserID))
+}
+
+// ConfirmedByUserIDEqualFold applies the EqualFold predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDEqualFold(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldEqualFold(FieldConfirmedByUserID, v))
+}
+
+// ConfirmedByUserIDContainsFold applies the ContainsFold predicate on the "confirmed_by_user_id" field.
+func ConfirmedByUserIDContainsFold(v string) predicate.CrossAccountQuote {
+	return predicate.CrossAccountQuote(sql.FieldContainsFold(FieldConfirmedByUserID, v))
 }
 
 // QuoteSocialSetIDEQ applies the EQ predicate on the "quote_social_set_id" field.

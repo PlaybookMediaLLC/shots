@@ -33,6 +33,7 @@ const STARTERS = [
 
 export function useWriteAbility({
   canManageSets,
+  onReview,
   hasImage,
   openWithPrompt,
   openOnArrival,
@@ -45,6 +46,7 @@ export function useWriteAbility({
   title,
 }: {
   canManageSets: boolean
+  onReview?: () => void
   /** The draft carries a screenshot, so the image prompts come first. */
   hasImage: boolean
   /** A saved prompt the draft was opened with, put in the composer to send. */
@@ -138,6 +140,7 @@ export function useWriteAbility({
       })),
       ...STARTERS.map((text) => ({ label: text, text })),
     ],
+    reviewAction: onReview ? { label: 'Address comments', run: onReview } : undefined,
     setupLink:
       setId && canManageSets
         ? {

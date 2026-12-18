@@ -332,6 +332,7 @@ const (
 	KindQuote     Kind = "quote"
 	KindRepurpose Kind = "repurpose"
 	KindArticle   Kind = "article"
+	KindSubstack  Kind = "substack"
 )
 
 func (k Kind) String() string {
@@ -341,7 +342,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindStandard, KindReply, KindQuote, KindRepurpose, KindArticle:
+	case KindStandard, KindReply, KindQuote, KindRepurpose, KindArticle, KindSubstack:
 		return nil
 	default:
 		return fmt.Errorf("contentdraft: invalid enum value for kind field: %q", k)

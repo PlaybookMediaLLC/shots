@@ -225,13 +225,13 @@ func (c *Connector) stateOrganization(ctx context.Context, state string) (*ent.O
 	return org, nil
 }
 
-// authURL is GET social/:integration: it stores the attempt's state for an hour.
-func (c *Connector) authURL(ctx context.Context, organization, name, refresh, instance string) (string, error) {
+// startAuthorization stores a single-use attempt and returns only its public fields.
+func (c *Connector) startAuthorization(ctx context.Context, organization, name, refresh, instance, handle string) (*integrations.GenerateAuthURLResponse, error) {
 	if err := credentialcipher.ValidateKey(); err != nil {
-		return "", socialapi.NewError(http.StatusServiceUnavailable, false, "social credential storage is unavailable")
+		return nil, socialapi.NewError(http.StatusServiceUnavailable, false, "social credential storage is unavailable")
 	}
 	if !slices.Contains(c.manager.GetAllowedSocialsIntegrations(), name) {
-		return "", socialapi.NewError(http.StatusBadRequest, false, "integration not allowed")
+		return nil, socialapi.NewError(http.StatusBadRequest, false, "integration not allowed")
 	}
 	// A provider migrated via MIGRATE_PROVIDERS reconnects through its target.
 	target := name
@@ -241,44 +241,56 @@ func (c *Connector) authURL(ctx context.Context, organization, name, refresh, in
 		}
 	}
 	if status, managed := c.manager.ConnectionStatus(target, c.showsHidden(ctx, organization)); managed && status != "available" {
-		return "", socialapi.NewError(http.StatusServiceUnavailable, false, "this social connection is not available")
+		return nil, socialapi.NewError(http.StatusServiceUnavailable, false, "this social connection is not available")
 	}
 	provider := c.manager.GetSocialIntegration(target)
 	if provider == nil {
-		return "", socialapi.NewError(http.StatusBadRequest, false, "integration not allowed")
+		return nil, socialapi.NewError(http.StatusBadRequest, false, "integration not allowed")
 	}
 	var client *integrations.ClientInformation
 	if external, ok := provider.(integrations.ExternalURLer); ok {
 		origin, err := instances.Origin(instance)
 		if err != nil {
-			return "", socialapi.NewError(http.StatusBadRequest, false, instances.ErrInvalidOrigin.Error())
+			return nil, socialapi.NewError(http.StatusBadRequest, false, instances.ErrInvalidOrigin.Error())
 		}
 		if client, err = external.ExternalURL(ctx, origin); err != nil {
-			return "", err
+			return nil, err
 		}
 		if client == nil || client.ClientID == "" || client.ClientSecret == "" {
-			return "", errors.New("instance registration did not return credentials")
+			return nil, errors.New("instance registration did not return credentials")
 		}
 		client.InstanceURL = origin
 	} else if instance != "" {
-		return "", socialapi.NewError(http.StatusBadRequest, false, "this integration does not accept an instance server")
+		return nil, socialapi.NewError(http.StatusBadRequest, false, "this integration does not accept an instance server")
 	}
-	generated, err := provider.GenerateAuthURL(ctx, client)
+	var generated *integrations.GenerateAuthURLResponse
+	var err error
+	if handle != "" {
+		blue, ok := provider.(interface {
+			GenerateBlueskyOAuth(context.Context, string) (*integrations.GenerateAuthURLResponse, error)
+		})
+		if !ok || target != "bluesky" {
+			return nil, errors.New("this integration does not accept a Bluesky handle")
+		}
+		generated, err = blue.GenerateBlueskyOAuth(ctx, handle)
+	} else {
+		generated, err = provider.GenerateAuthURL(ctx, client)
+	}
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if generated == nil || generated.State == "" || generated.CodeVerifier == "" || generated.URL == "" {
-		return "", errors.New("provider returned incomplete authorization state")
+		return nil, errors.New("provider returned incomplete authorization state")
 	}
 	values := [][2]string{}
 	if client != nil {
 		data, err := json.Marshal(client)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		sealed, err := credentialcipher.Seal(string(data), "oauth-external:"+generated.State)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		values = append(values, [2]string{"external:", sealed})
 	}
@@ -295,16 +307,16 @@ func (c *Connector) authURL(ctx context.Context, organization, name, refresh, in
 		SetMany(context.Context, [][2]string, time.Duration) error
 	}); ok {
 		if err := batch.SetMany(ctx, entries, time.Hour); err != nil {
-			return "", err
+			return nil, err
 		}
 	} else {
 		for _, entry := range entries {
 			if err := c.store.Set(ctx, entry[0], entry[1], time.Hour); err != nil {
-				return "", err
+				return nil, err
 			}
 		}
 	}
-	return generated.URL, nil
+	return &integrations.GenerateAuthURLResponse{URL: generated.URL, State: generated.State}, nil
 }
 
 // BeginOAuth returns the provider's authorization URL.
@@ -313,28 +325,62 @@ func (c *Connector) BeginOAuth(ctx context.Context, input socialapi.BeginOAuthIn
 	if err != nil {
 		return "", err
 	}
-	return c.authURL(ctx, organization, input.Provider, "", input.InstanceOrigin)
+	start, err := c.startAuthorization(ctx, organization, input.Provider, "", input.InstanceOrigin, "")
+	if err != nil {
+		return "", err
+	}
+	return start.URL, nil
 }
 
 // BeginBluesky returns an opaque one-use credential state. A reconnect must
 // keep the original account's native identity.
 func (c *Connector) BeginBluesky(ctx context.Context, input socialapi.BeginBlueskyInput) (string, error) {
-	organization, err := c.organization(ctx, input.SecretReference, input.ExpectedGoOrganizationID)
+	start, err := c.beginBluesky(ctx, input, "")
 	if err != nil {
 		return "", err
+	}
+	return start.State, nil
+}
+
+// BeginBlueskyOAuth uses the same tenant and reconnect checks as an app password.
+func (c *Connector) BeginBlueskyOAuth(ctx context.Context, input socialapi.BeginBlueskyInput, handle string) (string, string, error) {
+	normalized, err := socialidentity.BlueskyHandle(handle)
+	if err != nil {
+		return "", "", err
+	}
+	start, err := c.beginBluesky(ctx, input, normalized)
+	if err != nil {
+		return "", "", err
+	}
+	return start.State, start.URL, nil
+}
+
+func (c *Connector) beginBluesky(ctx context.Context, input socialapi.BeginBlueskyInput, handle string) (*integrations.GenerateAuthURLResponse, error) {
+	organization, err := c.organization(ctx, input.SecretReference, input.ExpectedGoOrganizationID)
+	if err != nil {
+		return nil, err
 	}
 	refresh := ""
 	if input.ExpectedDestinationID != "" {
 		account, err := c.identity(withSocialTenantViewer(ctx, organization), organization, input.ExpectedDestinationID)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if account.ID != input.ExpectedDestinationID || account.Provider != "bluesky" || !socialidentity.BlueskyDID(account.NativeID) {
-			return "", socialapi.NewError(http.StatusConflict, false, "the original Bluesky account could not be verified")
+			return nil, socialapi.NewError(http.StatusConflict, false, "the original Bluesky account could not be verified")
 		}
 		refresh = account.NativeID
 	}
-	return c.authURL(ctx, organization, "bluesky", refresh, "")
+	return c.startAuthorization(ctx, organization, "bluesky", refresh, "", handle)
+}
+
+// ExchangeBlueskyOAuth consumes the one-use verifier before the token request.
+func (c *Connector) ExchangeBlueskyOAuth(ctx context.Context, state, issuer, code string) (socialapi.OAuthExchange, error) {
+	data, err := json.Marshal(map[string]string{"iss": issuer, "code": code, "state": state})
+	if err != nil {
+		return socialapi.OAuthExchange{}, err
+	}
+	return c.ExchangeOAuth(ctx, "bluesky", string(data), state)
 }
 
 // ExchangeBluesky connects a Bluesky account with its app password.

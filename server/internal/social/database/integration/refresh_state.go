@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/hooks"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/organization"
@@ -191,20 +192,7 @@ func (r *Repository) withCurrentRefresh(ctx context.Context, before *ent.Integra
 	return tx.Commit()
 }
 
-func applyRefresh(update *ent.IntegrationUpdateOne, auth *integrations.AuthTokenDetails) *ent.IntegrationUpdateOne {
-	update.SetToken(auth.AccessToken)
-	if auth.RefreshToken != "" {
-		update.SetRefreshToken(&auth.RefreshToken)
-	}
-	if auth.NonExpiring {
-		update.ClearTokenExpiration()
-	} else if auth.ExpiresIn > 0 {
-		update.SetTokenExpiration(time.Now().Add(time.Duration(auth.ExpiresIn) * time.Second))
-	}
-	return update
-}
-
-func applyRefreshBatch(update *ent.IntegrationUpdate, auth *integrations.AuthTokenDetails) *ent.IntegrationUpdate {
+func applyRefresh(update *ent.IntegrationUpdate, auth *integrations.AuthTokenDetails) *ent.IntegrationUpdate {
 	update.SetToken(auth.AccessToken)
 	if auth.RefreshToken != "" {
 		update.SetRefreshToken(&auth.RefreshToken)
@@ -224,12 +212,12 @@ func (r *Repository) saveRefresh(ctx context.Context, snapshot *refreshSnapshot,
 		}
 	}
 	return r.withCurrentRefresh(ctx, snapshot.connection, func(tx *ent.Tx, current *ent.Integration) error {
-		update := applyRefresh(tx.Integration.UpdateOne(current), auth)
+		update := applyRefresh(tx.Integration.Update(), auth)
 		if auth.Verification != nil {
 			update.SetVerifiedAccountKey(auth.Verification.AccountKey).SetVerifiedAccountKind(auth.Verification.AccountKind).
 				SetVerifiedScopes(auth.Verification.GrantedScopes).SetVerifiedCapabilities(&auth.Verification.Capabilities).SetIdentityVerifiedAt(time.Now().UTC())
 		}
-		if err := update.Exec(ctx); err != nil {
+		if err := hooks.ExecIntegrationUpdate(ctx, update, current.OrganizationID, current.ID); err != nil {
 			return err
 		}
 		if len(snapshot.linked) == 0 {
@@ -269,7 +257,7 @@ func (r *Repository) saveRefresh(ctx context.Context, snapshot *refreshSnapshot,
 		if len(validIDs) == 0 {
 			return nil
 		}
-		return applyRefreshBatch(
+		return applyRefresh(
 			tx.Integration.Update().Where(
 				integration.OrganizationID(current.OrganizationID),
 				integration.IDIn(validIDs...),

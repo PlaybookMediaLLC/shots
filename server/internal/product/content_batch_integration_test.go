@@ -16,6 +16,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 )
@@ -124,6 +125,67 @@ func TestContentBatches(t *testing.T) {
 			}
 		}
 	}
+
+	t.Run("X galleries retain 520 distinct photos through batch validation", func(t *testing.T) {
+		// Reuse one verified image's metadata and bytes under separate asset IDs.
+		const count = 26
+		const perPost = 20
+		src := w.db.Client.Asset.GetX(testFixtureCtx(ctx), photos[0])
+		w.exec(t, `INSERT INTO asset SELECT (jsonb_populate_record(NULL::asset,
+          to_jsonb(a)||jsonb_build_object('id', $4::text||n, 'objectKey', a."objectKey"||n))).*
+          FROM asset a CROSS JOIN generate_series(1,$2) n WHERE a.id=$1 AND a."organizationId"=$3`, src.ID, count*perPost, w.org, w.id)
+		boundedClient, _ := dbtest.NewRecordedClient(w.db)
+		bounded := repo.withClient(boundedClient)
+		batch, err := bounded.CreateContentBatch(ctx, owner, ContentBatchInput{Title: "Galleries"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries := make([]ContentBatchItemInput, count)
+		for i := range entries {
+			entries[i] = item("gallery", i, src.ID)
+			entries[i].ChannelConnectionIDs = []string{x}
+			entries[i].Media = make([]schema.BatchMedia, perPost)
+			for j := range entries[i].Media {
+				suffix := fmt.Sprintf("%d", i*perPost+j+1)
+				entries[i].Media[j].AssetID = w.id + suffix
+				if !contentDraftRefPattern.MatchString(w.id + suffix) {
+					t.Fatalf("invalid fixture ID of length %d", len(w.id+suffix))
+				}
+				objects.files[src.ObjectKey+suffix] = photoBytes.Bytes()
+			}
+		}
+		batch, err = bounded.AddContentBatchItems(ctx, owner, batch.ID, entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		draftAll(batch)
+		saved, err := bounded.GetContentBatch(ctx, owner, batch.ID)
+		if err != nil || len(saved.Items) != count {
+			t.Fatalf("reloading galleries: %v", err)
+		}
+		rows := make([]BatchValidationRow, count)
+		for i, row := range saved.Items {
+			if row.Draft == nil || len(row.Draft.AssetIDs) != perPost || len(row.Media) != perPost {
+				t.Fatalf("missing gallery %d", i)
+			}
+			for j, m := range row.Media {
+				id := entries[i].Media[j].AssetID
+				if m.AssetID != id || m.Status != "UPLOADED" || row.Draft.AssetIDs[j] != id {
+					t.Fatalf("gallery %d photo %d lost or reordered", i, j)
+				}
+			}
+			rows[i] = BatchValidationRow{ItemID: row.ID, Version: row.Draft.Version, Targets: []ContentDraftScheduleTarget{{ChannelConnectionID: x, Caption: row.Draft.PlainText, AssetIDs: row.Draft.AssetIDs}}}
+		}
+		results, err := bounded.ValidateContentBatch(ctx, owner, batch.ID, rows)
+		if err != nil || len(results) != count {
+			t.Fatalf("validated %d galleries: %v", len(results), err)
+		}
+		for _, result := range results {
+			if !result.Valid || result.ScheduledFor == nil {
+				t.Fatalf("gallery rejected: %s", result.Error)
+			}
+		}
+	})
 
 	t.Run("a hundred photos, a hundred videos and a mixed batch become two hundred posts each", func(t *testing.T) {
 		for name, pick := range map[string]func(int) string{

@@ -1579,7 +1579,7 @@ func init() {
 	crossaccountquoteFields := schema.CrossAccountQuote{}.Fields()
 	_ = crossaccountquoteFields
 	// crossaccountquoteDescDelayMinutes is the schema descriptor for delay_minutes field.
-	crossaccountquoteDescDelayMinutes := crossaccountquoteFields[7].Descriptor()
+	crossaccountquoteDescDelayMinutes := crossaccountquoteFields[10].Descriptor()
 	// crossaccountquote.DefaultDelayMinutes holds the default value on creation for the delay_minutes field.
 	crossaccountquote.DefaultDelayMinutes = crossaccountquoteDescDelayMinutes.Default.(int)
 	// crossaccountquote.DelayMinutesValidator is a validator for the "delay_minutes" field. It is called by the builders before save.
@@ -1599,11 +1599,11 @@ func init() {
 		}
 	}()
 	// crossaccountquoteDescCreatedAt is the schema descriptor for created_at field.
-	crossaccountquoteDescCreatedAt := crossaccountquoteFields[11].Descriptor()
+	crossaccountquoteDescCreatedAt := crossaccountquoteFields[14].Descriptor()
 	// crossaccountquote.DefaultCreatedAt holds the default value on creation for the created_at field.
 	crossaccountquote.DefaultCreatedAt = crossaccountquoteDescCreatedAt.Default.(func() time.Time)
 	// crossaccountquoteDescUpdatedAt is the schema descriptor for updated_at field.
-	crossaccountquoteDescUpdatedAt := crossaccountquoteFields[12].Descriptor()
+	crossaccountquoteDescUpdatedAt := crossaccountquoteFields[15].Descriptor()
 	// crossaccountquote.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	crossaccountquote.DefaultUpdatedAt = crossaccountquoteDescUpdatedAt.Default.(func() time.Time)
 	// crossaccountquote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

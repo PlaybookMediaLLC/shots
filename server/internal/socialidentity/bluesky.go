@@ -2,6 +2,7 @@ package socialidentity
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -74,4 +75,10 @@ func (c BlueskyCapabilities) Validate() error {
 		return ErrInvalid
 	}
 	return nil
+}
+
+// BlueskyOAuthScopes requires identity and the posting permissions requested
+// by our public client. Do not accept identity-only or unrequested grants.
+func BlueskyOAuthScopes(scopes []string) bool {
+	return len(scopes) == 2 && slices.Contains(scopes, "atproto") && slices.Contains(scopes, "transition:generic")
 }

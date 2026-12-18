@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { defineContract } from '@/lib/api/contract'
-import { assistantInputSchema, refineInputSchema } from '@/lib/write/refine-actions'
+import {
+  addressedCommentsSchema,
+  assistantInputSchema,
+  refineInputSchema,
+} from '@/lib/write/refine-actions'
 import { voiceMemoSchema } from '@/lib/write/voice-memo'
 
 /** `POST /api/v1/content-drafts/transcribe`; returns text for explicit author review. */
@@ -36,6 +40,7 @@ export const assistantContract = defineContract({
   method: 'POST',
   name: 'content-drafts.assistant',
   output: z.object({
+    addressedComments: addressedCommentsSchema,
     memorySuggestion: z.string().max(240).optional(),
     proposedDraft: z.array(z.string()).max(25).optional(),
     reply: z.string(),

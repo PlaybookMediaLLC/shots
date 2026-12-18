@@ -9,6 +9,7 @@ import (
 	"entgo.io/contrib/entgql"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	gql "github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/handler/extension"
 	"github.com/99designs/gqlgen/graphql/handler/lru"
@@ -126,4 +127,78 @@ func DevPlaygroundHandler(cfg Config, endpoint string) http.Handler {
 		endpoint = "/v1/graphql"
 	}
 	return playground.Handler("Shots Internal GraphQL", endpoint)
+}
+
+// payloadSubFieldContext builds a child gqlgen FieldContext for a named field
+// on a mutation payload type so Ent's CollectFields projects only requested
+// columns and eager-loads requested edges. When running inside GraphQL and
+// fieldName is absent from the selection set, selected is false so the caller
+// can skip the query completely. Outside GraphQL execution (fc == nil),
+// selected is true with ctx unchanged.
+func payloadSubFieldContext(ctx context.Context, payloadType, fieldName string) (context.Context, bool) {
+	fc := gql.GetFieldContext(ctx)
+	if fc == nil {
+		return ctx, true
+	}
+	opCtx := gql.GetOperationContext(ctx)
+	if opCtx == nil {
+		return ctx, true
+	}
+	var (
+		matched    *gql.CollectedField
+		selections ast.SelectionSet
+	)
+	for _, f := range gql.CollectFields(opCtx, fc.Field.Selections, []string{payloadType}) {
+		if f.Name != fieldName {
+			continue
+		}
+		if matched == nil {
+			cp := f
+			matched = &cp
+		}
+		selections = append(selections, f.Selections...)
+	}
+	if matched == nil {
+		return nil, false
+	}
+	matched.Selections = selections
+	subFC := &gql.FieldContext{
+		Parent: fc,
+		Field:  *matched,
+	}
+	return gql.WithFieldContext(ctx, subFC), true
+}
+
+// campaignProjection gives Ent one release edge for all its aliases. Ent stores
+// one eager loader per singular edge, so a later alias would otherwise replace
+// the earlier selection. The original response fields stay intact in gqlgen.
+func campaignProjection(ctx context.Context, path ...string) context.Context {
+	fc := gql.GetFieldContext(ctx)
+	if fc == nil {
+		return ctx
+	}
+	op := gql.GetOperationContext(ctx)
+	field := fc.Field
+	field.Selections = campaignSelections(op, field.Selections, path)
+	return gql.WithFieldContext(ctx, &gql.FieldContext{Field: field})
+}
+
+func campaignSelections(op *gql.OperationContext, selections ast.SelectionSet, path []string) ast.SelectionSet {
+	var types []string
+	if len(path) == 0 {
+		types = []string{"Campaign", "Node"}
+	}
+	var projected ast.SelectionSet
+	for _, f := range gql.CollectFields(op, selections, types) {
+		field := *f.Field
+		field.SelectionSet = f.Selections
+		if len(path) > 0 && f.Name == path[0] {
+			field.Alias = f.Name
+			field.SelectionSet = campaignSelections(op, f.Selections, path[1:])
+		} else if len(path) == 0 && f.Name == "release" {
+			field.Alias = f.Name
+		}
+		projected = append(projected, &field)
+	}
+	return projected
 }

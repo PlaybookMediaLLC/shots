@@ -1,5 +1,6 @@
 export * from './audience-attribution'
 export * from './audience-engage'
+export * from './draft-quotes'
 export * from './audience-pillars'
 
 import {
@@ -8,6 +9,11 @@ import {
   listGrowthBriefsContract,
   listShortLinksContract,
 } from './audience-attribution'
+import {
+  createDraftQuoteContract,
+  listDraftQuotesContract,
+  deleteDraftQuoteContract,
+} from './draft-quotes'
 import { listEngagementOpportunitiesContract } from './audience-engage'
 import {
   createSwipeItemContract,
@@ -18,6 +24,9 @@ import {
 
 /** OpenAPI-published audience-growth contracts exported to the central contract registry. */
 export const audienceGrowthOpenApiContracts = [
+  createDraftQuoteContract,
+  listDraftQuotesContract,
+  deleteDraftQuoteContract,
   listContentPillarsContract,
   runWeeklyDigestContract,
   listSwipeItemsContract,

@@ -29,7 +29,7 @@ import { DAY_STYLE, useWhen, WHEN_STYLE } from '@/components/drafts/local-time'
 import { Pill } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DatePicker } from '@/components/ui/date-picker'
+import { TimeFields } from './TimeFields'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { useTwelveHour } from '@/components/ui/format-preferences'
 import { Input } from '@/components/ui/input'
@@ -42,7 +42,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { TimePicker } from '@/components/ui/time-picker'
 import {
   Dialog,
   DialogContent,
@@ -78,7 +77,7 @@ import {
   type SocialSetWire,
   type DraftTagWire,
 } from '@/lib/write/client'
-import { wallTime, isTimeZone, localDateTimeSchema, resolveLocalTime } from '@/lib/write/zoned-time'
+import { wallTime } from '@/lib/write/zoned-time'
 import { addDays, zonedDayKey, zonedInstant } from '@/lib/settings/zoned-time'
 import { formatTimeOfDay } from '@/lib/time-of-day'
 import { zoneLabel } from '@/lib/time-zones'
@@ -279,6 +278,18 @@ export function PlanWorkspace({
   const [weeks, setWeeks] = React.useState(3)
   const container = React.useRef<HTMLDivElement>(null)
   const [items, setItems] = React.useState<PlanItem[]>([])
+  const [activeQuoteGroup, setActiveQuoteGroup] = React.useState<string | null>(null)
+  const quoteGroups = React.useMemo(() => {
+    const groups = new Map<string, string>()
+    for (const item of items) {
+      if (!item.linkedQuotes?.length) continue
+      groups.set(item.id, item.id)
+      for (const link of item.linkedQuotes) {
+        if (link.childPostId) groups.set(link.childPostId, item.id)
+      }
+    }
+    return groups
+  }, [items])
   const [load, setLoad] = React.useState<'loading' | 'ready' | 'error'>('loading')
   const [failure, setFailure] = React.useState('')
   const [refresh, setRefresh] = React.useState(0)
@@ -399,6 +410,7 @@ export function PlanWorkspace({
             draftId: p.draftId,
             campaignId: p.campaignId,
             campaignTitle: p.campaignTitle,
+            linkedQuotes: p.linkedQuotes,
             version: p.version,
             calendarVersion: p.calendarVersion,
             setId: p.socialSetId ?? '',
@@ -431,7 +443,8 @@ export function PlanWorkspace({
               version: d.version,
               calendarVersion: d.calendarVersion,
               setId: d.socialSetId ?? '',
-              platform: d.primaryPlatform ?? '',
+              linkedQuotes: d.linkedQuotes,
+              platform: d.kind === 'substack' ? 'substack' : (d.primaryPlatform ?? ''),
               at: d.plannedFor,
               zone:
                 sets.find((s) => s.id === d.socialSetId)?.timeZone ?? d.planTimeZone ?? initialZone,
@@ -603,6 +616,8 @@ export function PlanWorkspace({
     }
   }
   const card = (item: PlanItem, weekly = false) => {
+    const group = quoteGroups.get(item.id)
+    const highlighted = group && activeQuoteGroup === group
     const isCampaign = Boolean(item.campaignId)
     const borderTone = isCampaign
       ? 'border-indigo-500/70 bg-indigo-500/[0.04]'
@@ -618,7 +633,11 @@ export function PlanWorkspace({
     return (
       <div
         key={item.id}
-        className={`min-w-0 rounded-lg border shadow-sm ${weekly ? 'flex h-full flex-col overflow-hidden' : ''} ${borderTone}`}
+        className={`min-w-0 rounded-lg border shadow-sm ${weekly ? 'flex h-full flex-col overflow-hidden' : ''} ${borderTone} ${highlighted ? 'ring-2 ring-primary' : ''}`}
+        onMouseEnter={group ? () => setActiveQuoteGroup(group) : undefined}
+        onMouseLeave={group ? () => setActiveQuoteGroup(null) : undefined}
+        onFocus={group ? () => setActiveQuoteGroup(group) : undefined}
+        onBlur={group ? () => setActiveQuoteGroup(null) : undefined}
       >
         <Button
           size={null}
@@ -669,6 +688,14 @@ export function PlanWorkspace({
           <span className={prefs.density === 'compact' ? 'line-clamp-1' : 'line-clamp-3'}>
             {item.text || item.title || 'Untitled draft'}
           </span>
+          {item.linkedQuotes?.map((link, index) => (
+            <span
+              key={link.childPostId ?? index}
+              className={`mt-1 block truncate border-l-2 pl-1 ${highlighted ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground'}`}
+            >
+              {sets.find((s) => s.id === link.socialSetId)?.name ?? 'Account'} · {(link.platform ?? item.platform).startsWith('linkedin') ? 'Repost' : 'Quote'} +{link.delayMinutes} min
+            </span>
+          ))}
           {prefs.tags && item.tagIds.length > 0 ? (
             <span className="block truncate text-muted-foreground">
               {item.tagIds
@@ -1455,71 +1482,6 @@ export function PlanWorkspace({
   )
 }
 
-/** A date and time on the brand's clock. It only asks about daylight saving at the hour the clocks repeat. */
-function TimeFields({
-  local,
-  zone,
-  choice,
-  onLocal,
-  onChoice,
-  onValidityChange,
-}: {
-  local: string
-  zone: string
-  choice: 'earlier' | 'later'
-  onLocal: (v: string) => void
-  onChoice: (v: 'earlier' | 'later') => void
-  onValidityChange: (valid: boolean) => void
-}) {
-  const when = useWhen()
-  const resolved = localDateTimeSchema.safeParse(local).success
-    ? resolveLocalTime(local, zone)
-    : null
-  return (
-    <div className="grid gap-2">
-      <Label className="grid gap-1.5">
-        <span>
-          Date and time{' '}
-          <span className="font-normal text-muted-foreground" data-testid="schedule-zone">
-            · {zoneLabel(zone)}
-          </span>
-        </span>
-        <span className="grid grid-cols-2 gap-2">
-          <DatePicker
-            className="w-full"
-            aria-label="Day"
-            min={wallTime(new Date(), isTimeZone(zone) ? zone : 'UTC').slice(0, 10)}
-            value={local.slice(0, 10)}
-            onChange={(day) => onLocal(`${day}T${local.slice(11)}`)}
-          />
-          <TimePicker
-            required
-            onValidityChange={onValidityChange}
-            className="w-full"
-            aria-label="Time"
-            value={local.slice(11)}
-            onChange={(time) => onLocal(`${local.slice(0, 10)}T${time}`)}
-          />
-        </span>
-      </Label>
-      {resolved?.kind === 'ambiguous' ? (
-        <Label className="grid gap-1.5">
-          This time happens twice that day{' '}
-          <Select value={choice} onValueChange={(value) => onChoice(value as typeof choice)}>
-            <SelectTrigger aria-label="Repeated hour">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="earlier">First: {when(resolved.earlier, zone)}</SelectItem>
-              <SelectItem value="later">Second: {when(resolved.later, zone)}</SelectItem>
-            </SelectContent>
-          </Select>
-        </Label>
-      ) : null}
-    </div>
-  )
-}
-
 function PlanComposer({
   context,
   sets,
@@ -1584,7 +1546,7 @@ function PlanComposer({
     setBusy(true)
     setError('')
     try {
-      if (!set || !set.accounts.some((a) => a.health === 'connected'))
+      if (!set || (selected?.kind !== 'substack' && !set.accounts.some((a) => a.health === 'connected')))
         throw new Error(
           'Choose a connected account. Reconnect it in Settings › Profiles if needed.'
         )
@@ -1919,7 +1881,7 @@ function PlanComposer({
           >
             {picker ? 'Plan' : 'Plan draft'}
           </Button>
-          {picker ? (
+          {picker && selected?.kind !== 'substack' ? (
             <Button
               disabled={busy || !timeValid || !selected || !canPublish}
               title={!canPublish ? 'Publishing permission required.' : undefined}
@@ -2133,6 +2095,9 @@ function PlanDetail({
             </Button>
             {item.status === 'Planned' ? (
               <>
+                {item.platform === 'substack' ? (
+                  <p className="w-full text-sm text-muted-foreground">Open the Note to finish publishing on Substack.</p>
+                ) : (
                 <Button
                   disabled={busy || !canPublish}
                   onClick={() =>
@@ -2146,6 +2111,7 @@ function PlanDetail({
                 >
                   Review and schedule…
                 </Button>
+                )}
                 <Button
                   variant="outline"
                   disabled={busy || !canEdit}

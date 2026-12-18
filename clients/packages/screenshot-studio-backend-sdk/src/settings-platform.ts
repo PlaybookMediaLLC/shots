@@ -139,6 +139,7 @@ export const socialAccountSchema = z.object({
   /** Verified Articles access, separate from long-post access. */
   xArticles: z.boolean().nullish(),
   /** Native quotes require the deployed app's approved X Enterprise grant. */
+  xMixedMedia: z.boolean().optional(),
   xQuotes: z.boolean().optional(),
   /** The verified X account's video length in seconds; absent values do not permit X video. */
   xVideoMaxSeconds: z.number().int().nonnegative().nullish(),

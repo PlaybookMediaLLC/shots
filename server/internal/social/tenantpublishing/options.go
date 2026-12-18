@@ -100,7 +100,15 @@ func postSettings(platform string, base map[string]any, options *postoptions.Pub
 				return nil, fmt.Errorf("the first post has no confirmed provider identity")
 			}
 			xSettings(settings, *options, rootID)
-		case "bluesky", "mastodon", "mastodon-custom":
+		case "threads":
+			delete(settings, "quote_post_id")
+			if options.QuoteRemoteID != "" {
+				if !socialidentity.ThreadsQuotesEnabled() || !socialidentity.ValidQuoteTarget("threads", options.QuoteRemoteID) {
+					return nil, fmt.Errorf("quote delivery on Threads is unavailable")
+				}
+				settings["quote_post_id"] = options.QuoteRemoteID
+			}
+		case "bluesky", "mastodon", "mastodon-custom", "mastodoncustom":
 			if options.QuoteRemoteID != "" {
 				settings["quote_uri"] = options.QuoteRemoteID
 			} else if options.QuoteFirstPost {
@@ -286,7 +294,7 @@ func (p *Publisher) AccountStanding(ctx context.Context, organizationID, destina
 	}
 	caps := account.VerifiedCapabilities.X
 	limit := caps.PostTextLimit()
-	return product.AccountStanding{Premium: caps.LongPostMaxWeightedCharacters != nil, XCaptionLimit: &limit, XArticles: caps.Articles, XQuotes: socialidentity.XEnterpriseQuotesEnabled(), XVideoMaxSeconds: caps.VideoMaxDurationSeconds}, nil
+	return product.AccountStanding{Premium: caps.LongPostMaxWeightedCharacters != nil, XCaptionLimit: &limit, XArticles: caps.Articles, XQuotes: socialidentity.XEnterpriseQuotesEnabled(), XMixedMedia: socialidentity.XMixedMediaEnabled(), XVideoMaxSeconds: caps.VideoMaxDurationSeconds}, nil
 }
 
 // Mentions looks a mention up with the account (RFC 025): an X user by

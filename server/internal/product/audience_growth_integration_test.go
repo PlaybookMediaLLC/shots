@@ -1,6 +1,7 @@
 package product
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -200,6 +201,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 
 	// 6. CrossAccountQuote lifecycle: root publish materializes child post, LoadPublishJob marks child eligible!
 	addCred := socialCredentialFixture(t, ctx, w.db.SQL, w.org)
+	t.Setenv("PLATFORM_X_ENTERPRISE_QUOTES_ENABLED", "true")
 	addCred("brand-x-"+w.id, "x")
 	addCred("founder-x-"+w.id, "x")
 	pubActor := publishing.Actor{Organization: w.org, UserID: w.owner.UserID, Type: "USER"}
@@ -222,8 +224,66 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("rootDraft: %v", err)
 	}
+	beforeInput := CrossAccountQuoteInput{
+		RootChannelConnectionID: brandConn.ID, QuoteSocialSetID: privateSet.ID, QuoteChannelConnectionID: founderConn.ID, Caption: "Waiting for the release", DelayMinutes: 30, RequestKey: "before-" + w.id,
+	}
+	if _, err := repo.CreateDraftQuote(ctx, peer, rootDraft.ID, beforeInput); err == nil {
+		t.Fatal("another member scheduled into a private profile")
+	}
+	before, err := repo.CreateDraftQuote(ctx, w.owner, rootDraft.ID, beforeInput)
+	if err != nil || before.RootScheduledPostID != "" {
+		t.Fatalf("before scheduling: %+v %v", before, err)
+	}
+	retry, err := repo.CreateDraftQuote(ctx, w.owner, rootDraft.ID, beforeInput)
+	if err != nil || retry.ID != before.ID {
+		t.Fatalf("confirmation replay: %+v %v", retry, err)
+	}
+	collision := beforeInput
+	collision.Caption = "unconfirmed edit"
+	if _, err := repo.CreateDraftQuote(ctx, w.owner, rootDraft.ID, collision); !errors.Is(err, publishing.ErrConflict) {
+		t.Fatalf("confirmation overwrite: %v", err)
+	}
+	doomed, err := repo.CreateContentDraft(ctx, w.owner, ContentDraftInput{Title: "Discarded launch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := beforeInput
+	saved.RequestKey = "saved-" + w.id
+	saved.Caption = "A post on its own"
+	if _, err := repo.CreateDraftQuote(ctx, w.owner, doomed.ID, saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.DeleteContentDraft(ctx, w.owner, doomed.ID); err != nil {
+		t.Fatal(err)
+	}
+	retained, err := w.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(w.org), contentdraft.SocialSetID(privateSet.ID), contentdraft.PlainText(saved.Caption)).Only(testFixtureCtx(ctx))
+	if err != nil || retained.Status != contentdraft.StatusDraft || retained.Target != nil {
+		t.Fatalf("lost detached quote: %+v %v", retained, err)
+	}
+	planAt := time.Now().Add(time.Hour)
+	rootDraft, err = repo.PlanContentDraft(ctx, w.owner, rootDraft.ID, ContentDraftPlanInput{
+		PlannedFor: &planAt, TimeZone: "UTC", BaseCalendarVersion: rootDraft.CalendarVersion,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, viewer := range []struct {
+		actor Actor
+		count int
+	}{{w.owner, 1}, {peer, 0}} {
+		items, err := repo.ListPlannedContentDrafts(ctx, viewer.actor, planAt.Add(-time.Minute), planAt.Add(time.Minute), "")
+		if err != nil || len(items) != 1 || items[0].ID != rootDraft.ID || len(items[0].LinkedQuotes) != viewer.count {
+			t.Fatalf("planned quote visibility: %+v %v", items, err)
+		}
+		if viewer.count > 0 {
+			link := items[0].LinkedQuotes[0]
+			if link.ChildPostID != "" || link.SocialSetID != privateSet.ID || link.DelayMinutes != before.DelayMinutes || link.Platform != "x" {
+				t.Fatalf("wrong prelaunch link: %+v", link)
+			}
+		}
+	}
 	rootSchedule, err := repo.ScheduleContentDraft(ctx, w.owner, rootDraft.ID, ScheduleContentDraftInput{
-		Version:      rootDraft.Version,
+		Version: rootDraft.Version, BaseCalendarVersion: rootDraft.CalendarVersion,
 		ScheduledFor: time.Now().Add(time.Hour),
 		Queue:        true,
 		Targets:      []ContentDraftScheduleTarget{{ChannelConnectionID: brandConn.ID, Caption: "We just shipped v2.4!"}},
@@ -232,6 +292,63 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 		t.Fatalf("rootSchedule = %+v, %v", rootSchedule, err)
 	}
 	rootPostID := rootSchedule.Scheduled[0].ID
+	pending, err := repo.ListDraftQuotes(ctx, w.owner, rootDraft.ID)
+	if err != nil || len(pending) != 1 || pending[0].RootScheduledPostID != rootPostID {
+		t.Fatalf("pending quote not linked: %+v %v", pending, err)
+	}
+	// Calendar links use the same per-profile visibility as the editor.
+	for _, viewer := range []struct {
+		actor Actor
+		count int
+	}{{w.owner, 1}, {peer, 0}} {
+		items, e := repo.ListContentDraftPostsBetween(ctx, viewer.actor, time.Now().Add(-time.Hour), time.Now().AddDate(0, 1, 0), "")
+		if e != nil {
+			t.Fatal(e)
+		}
+		found := false
+		for _, item := range items {
+			if item.ID != rootPostID {
+				continue
+			}
+			found = true
+			if len(item.LinkedQuotes) != viewer.count {
+				t.Fatalf("quote visibility: %+v", item.LinkedQuotes)
+			}
+		}
+		if !found {
+			t.Fatalf("missing shared source post for %s", viewer.actor.UserID)
+		}
+	}
+	moved, err := repo.MoveContentDraftPost(ctx, w.owner, rootPostID, time.Now().Add(48*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootPostID = moved.Post.ID
+	pending, err = repo.ListDraftQuotes(ctx, w.owner, rootDraft.ID)
+	if err != nil || len(pending) != 1 || pending[0].RootScheduledPostID != rootPostID {
+		t.Fatalf("moved root lost quote: %+v %v", pending, err)
+	}
+	if err := repo.DeleteDraftQuote(ctx, peer, rootDraft.ID, before.ID); err == nil {
+		t.Fatal("shared draft reader cancelled a private quote")
+	}
+	if err := repo.DeleteDraftQuote(ctx, w.owner, rootDraft.ID, before.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CreateDraftQuote(ctx, w.owner, rootDraft.ID, beforeInput); !errors.Is(err, publishing.ErrConflict) {
+		t.Fatalf("replayed confirmation after removal must stay cancelled: %v", err)
+	}
+	if pending, err := repo.ListDraftQuotes(ctx, w.owner, rootDraft.ID); err != nil || len(pending) != 0 {
+		t.Fatalf("removed quote still listed: %+v %v", pending, err)
+	}
+	if pending, err := repo.ListCrossAccountQuotes(ctx, w.owner, rootPostID); err != nil || len(pending) != 0 {
+		t.Fatalf("removed quote still listed under scheduled post: %+v %v", pending, err)
+	}
+	cancelInput := beforeInput
+	cancelInput.RequestKey = "cancel-child-" + w.id
+	toCancel, err := repo.CreateDraftQuote(ctx, w.owner, rootDraft.ID, cancelInput)
+	if err != nil {
+		t.Fatal(err)
+	}
 	quoteRec, err := repo.CreateCrossAccountQuote(ctx, w.owner, rootPostID, CrossAccountQuoteInput{
 		QuoteSocialSetID:         privateSet.ID,
 		QuoteChannelConnectionID: founderConn.ID,
@@ -241,6 +358,16 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateCrossAccountQuote: %v", err)
 	}
+	// An admin who loses publishing access must not create a scheduled child,
+	// even when the source publishes successfully under a different account.
+	peerQuote, err := repo.CreateCrossAccountQuote(ctx, peer, rootPostID, CrossAccountQuoteInput{
+		QuoteSocialSetID: *rootDraft.SocialSetID, QuoteChannelConnectionID: brandConn.ID,
+		Caption: "Separate admin's endorsement", DelayMinutes: 10,
+	})
+	if err != nil {
+		t.Fatalf("peer quote: %v", err)
+	}
+	w.exec(t, `UPDATE member SET role='viewer' WHERE "organizationId"=$1 AND "userId"=$2`, w.org, peerUserID)
 	store := publishing.NewRepository(w.db.Client)
 	rootRow, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), rootPostID)
 	if err != nil {
@@ -258,8 +385,28 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartAttempt root: %v", err)
 	}
-	if err := store.Complete(ctx, rootRow, att, "tweet_999", rootRunID); err != nil {
+	if err := store.Complete(ctx, rootRow, att, "19000000000000999", rootRunID); err != nil {
 		t.Fatalf("Complete root: %v", err)
+	}
+	revoked, err := w.db.Client.CrossAccountQuote.Get(testFixtureCtx(ctx), peerQuote.ID)
+	if err != nil || revoked.Status != "FAILED" || revoked.ChildScheduledPostID != nil {
+		t.Fatalf("scheduled for a revoked author: %+v %v", revoked, err)
+	}
+	w.exec(t, `UPDATE member SET role='admin' WHERE "organizationId"=$1 AND "userId"=$2`, w.org, peerUserID)
+	cancelRow, err := w.db.Client.CrossAccountQuote.Get(testFixtureCtx(ctx), toCancel.ID)
+	if err != nil || cancelRow.ChildScheduledPostID == nil {
+		t.Fatalf("no second child to cancel: %+v %v", cancelRow, err)
+	}
+	if err := repo.DeleteCrossAccountQuote(ctx, w.owner, rootPostID, toCancel.ID); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), *cancelRow.ChildScheduledPostID)
+	if err != nil || cancelled.Status != scheduledpost.StatusCANCELLED || cancelled.ContentDraftID == nil {
+		t.Fatalf("scheduled quote still eligible: %+v %v", cancelled, err)
+	}
+	reopened, err := w.db.Client.ContentDraft.Get(testFixtureCtx(ctx), *cancelled.ContentDraftID)
+	if err != nil || reopened.Status != contentdraft.StatusDraft || reopened.PlainText != cancelInput.Caption {
+		t.Fatalf("cancelled quote did not return to drafts: %+v %v", reopened, err)
 	}
 	updatedQuote, err := w.db.Client.CrossAccountQuote.Get(testFixtureCtx(ctx), quoteRec.ID)
 	if err != nil || updatedQuote.ChildScheduledPostID == nil || updatedQuote.Status != "SCHEDULED" {
@@ -270,9 +417,20 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load childRow: %v", err)
 	}
+	if childRow.PublishOptions.QuoteRemoteID != "19000000000000999" || childRow.Caption != quoteRec.Caption || childRow.ScheduledByUserID == nil || *childRow.ScheduledByUserID != w.owner.UserID {
+		t.Fatalf("missing native quote or wrong scheduler: %+v", childRow)
+	}
+	// The publishedAt column records microseconds and scheduledFor records milliseconds.
+	rootPublished, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), rootPostID)
+	if err != nil || rootPublished.PublishedAt == nil || !childRow.ScheduledFor.Equal(rootPublished.PublishedAt.Add(15*time.Minute).Round(time.Millisecond)) {
+		t.Fatalf("quote clock did not follow the receipt: published=%v, due=%v delay=%v err=%v", rootPublished.PublishedAt, childRow.ScheduledFor, updatedQuote.DelayMinutes, err)
+	}
 	childRunID := "run-child-" + w.id
 	if claimed, err := store.Claim(ctx, childPostID, childRunID, childRow.ScheduledFor.Add(time.Minute)); err != nil || !claimed {
 		t.Fatalf("claim child quote post: claimed=%v err=%v", claimed, err)
+	}
+	if err := repo.DeleteDraftQuote(ctx, w.owner, rootDraft.ID, quoteRec.ID); !errors.Is(err, publishing.ErrConflict) {
+		t.Fatalf("claimed child must not be cancelled: %v", err)
 	}
 	childJob, err := store.LoadPublishJob(ctx, childPostID, childRunID)
 	if err != nil || !childJob.WorkspaceActive || childJob.Ineligible != "" {
@@ -392,4 +550,85 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 
 	// Ensure unused scheduledpost import stays referenced cleanly.
 	_ = scheduledpost.StatusPUBLISHED
+}
+
+func TestLinkedQuoteUsesOneDatabaseConnection(t *testing.T) {
+	w := newDedicatedTestWorkspace(t)
+	meter := &recordingMonthlyMeter{}
+	repo := w.repo.WithMonthlyMeter(meter)
+	subscribe(t, w.ctx, repo, w.org, "pro")
+	addCredential := socialCredentialFixture(t, w.ctx, w.db.SQL, w.org)
+	externalID := "quote-" + w.id
+	addCredential(externalID, "linkedin")
+	connection, err := repo.auth.CreateConnection(w.ctx, publishing.Actor{Organization: w.org, UserID: w.owner.UserID, Type: "USER"},
+		publishing.CreateConnectionInput{ExternalAccountID: externalID, Platform: "linkedin", SecretReference: "SOCIAL_API_KEY", ProviderSettings: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{Title: "Announcement", ChannelConnectionIDs: []string{connection.ID}})
+	if err != nil || draft.SocialSetID == nil {
+		t.Fatalf("source draft: %v", err)
+	}
+	input := CrossAccountQuoteInput{
+		RootChannelConnectionID: connection.ID, QuoteSocialSetID: *draft.SocialSetID, QuoteChannelConnectionID: connection.ID,
+		Caption: "From the team", DelayMinutes: 30, RequestKey: "confirm-" + w.id,
+	}
+
+	w.db.SQL.SetMaxOpenConns(1)
+	ctx, cancel := context.WithTimeout(w.ctx, 5*time.Second)
+	defer cancel()
+	first, err := repo.CreateDraftQuote(ctx, w.owner, draft.ID, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := repo.CreateDraftQuote(ctx, w.owner, draft.ID, input)
+	if err != nil || retry.ID != first.ID {
+		t.Fatalf("confirmation replay: %+v %v", retry, err)
+	}
+	links, err := repo.ListDraftQuotes(ctx, w.owner, draft.ID)
+	if err != nil || len(links) != 1 || links[0].ID != first.ID {
+		t.Fatalf("saved quotes: %+v %v", links, err)
+	}
+	if used := meter.used[monthlyMeterKey(QuotaPosts, w.org, time.Now().UTC())]; used != 1 {
+		t.Fatalf("confirmation consumed %d posts, want one", used)
+	}
+}
+
+func TestCalendarProfileBeyondDefaultLimit(t *testing.T) {
+	w := newDedicatedTestWorkspace(t)
+	subscribe(t, w.ctx, w.repo, w.org, "pro")
+	set, err := w.repo.CreateSocialSet(w.ctx, w.owner, SocialSetInput{Name: "Recent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(t, `INSERT INTO social_set(id,"organizationId",name,"publicSlug","createdAt","updatedAt")
+        SELECT $1::text||n,$2,'Older '||n,$1::text||n, now()-interval '1 day',now() FROM generate_series(1,501) n`, w.id, w.org)
+	from := time.Now().UTC()
+	due, to := from.Add(time.Hour), from.Add(2*time.Hour)
+	account, post := cuid.New(), cuid.New()
+	w.exec(t, `INSERT INTO channel_connection(id,"organizationId",provider,"externalAccountId","secretReference","createdByUserId","updatedAt",platform,"socialSetId",status)
+        VALUES($1,$2,'social',$1,'test-only',$3,now(),'x',$4,'ACTIVE')`, account, w.org, w.owner.UserID, set.ID)
+	d, err := w.repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{Title: "Later", SocialSetID: set.ID, PrimaryPlatform: "x", ChannelConnectionIDs: []string{account}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.repo.PlanContentDraft(w.ctx, w.owner, d.ID, ContentDraftPlanInput{BaseCalendarVersion: d.CalendarVersion, PlannedFor: &due, TimeZone: "UTC"}); err != nil {
+		t.Fatal(err)
+	}
+	queued, err := w.repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{Title: "Queued", SocialSetID: set.ID, PrimaryPlatform: "x", ChannelConnectionIDs: []string{account}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(t, `INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","scheduledFor",caption,"idempotencyKey","updatedAt","socialSetId","contentDraftId",status)
+        VALUES($1,$2,$3,$4,'post',$1,now(),$5,$6,'SCHEDULED')`, post, w.org, account, due, set.ID, queued.ID)
+	for _, filter := range []string{set.ID, ""} {
+		posts, err := w.repo.ListContentDraftPostsBetween(w.ctx, w.owner, from, to, filter)
+		if err != nil || len(posts) != 1 || posts[0].ID != post {
+			t.Errorf("filter %q scheduled posts=%d: %v", filter, len(posts), err)
+		}
+		plans, err := w.repo.ListPlannedContentDrafts(w.ctx, w.owner, from, to, filter)
+		if err != nil || len(plans) != 1 || plans[0].ID != d.ID {
+			t.Errorf("filter %q planned drafts=%d: %v", filter, len(plans), err)
+		}
+	}
 }

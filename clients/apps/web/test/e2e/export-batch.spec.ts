@@ -377,10 +377,8 @@ test('GIF and MP4 render the real timeline', async ({ app, page }) => {
 
   // Add one motion preset from the Motion tab.
   await page.getByRole('button', { exact: true, name: 'Motion' }).first().click()
-  await page
-    .getByRole('button', { name: /Hero Landing animation/ })
-    .first()
-    .click()
+  await page.getByRole('button', { name: 'Motion presets', exact: true }).click()
+  await page.getByRole('button', { name: /^Zoom in 0\.9s$/ }).click()
 
   await openSave(page)
   await expect(

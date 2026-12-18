@@ -1115,7 +1115,7 @@ export interface paths {
         put?: never;
         /**
          * Start a Bluesky connection
-         * @description Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.
+         * @description Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. Include a full handle to start OAuth. The optional authorization URL opens the verified provider. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.
          */
         post: operations["beginBlueskyConnection"];
         delete?: never;
@@ -1135,7 +1135,7 @@ export interface paths {
         put?: never;
         /**
          * Complete or recover a Bluesky connection
-         * @description Verifies a dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.
+         * @description Verifies an OAuth callback or dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit callback and credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.
          */
         post: operations["completeBlueskyConnection"];
         delete?: never;
@@ -2692,6 +2692,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content-drafts/{id}/cross-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List quotes of a draft
+         * @description Read delayed quotes for a visible draft and accessible profiles.
+         */
+        get: operations["listDraftQuotes"];
+        put?: never;
+        /**
+         * Schedule a quote after publication
+         * @description Confirm a delayed quote on a connected account. For a recovered post, send the quote ID and the exact target returned by the list operation.
+         */
+        post: operations["createDraftQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content-drafts/{id}/cross-quotes/{quoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a draft quote
+         * @description Cancel a pending quote before publishing begins.
+         */
+        delete: operations["deleteDraftQuote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/social-sets/{id}/pillars": {
         parameters: {
             query?: never;
@@ -3966,7 +4010,7 @@ export interface components {
                 /** @default 0 */
                 publishingPosts: number;
                 /** @enum {string} */
-                kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+                kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                 nextPostAt: string | null;
                 pinnedAt: string | null;
                 planTimeZone: string | null;
@@ -4113,7 +4157,7 @@ export interface components {
                 target: {
                     author?: string;
                     /** @enum {string} */
-                    kind?: "reply" | "quote" | "repurpose";
+                    kind?: "reply" | "quote" | "repurpose" | "substack";
                     platform?: string;
                     remoteId?: string;
                     sourceDraftId?: string;
@@ -4121,6 +4165,21 @@ export interface components {
                     text?: string;
                     url?: string;
                 } | null;
+                targetPreview?: {
+                    remoteId: string;
+                    text: string;
+                    media: {
+                        assetId: string;
+                        alt: string;
+                        mediaType: string;
+                    }[];
+                };
+                linkedQuotes?: {
+                    platform?: string;
+                    socialSetId: string;
+                    delayMinutes: number;
+                    childPostId?: string;
+                }[];
             }[];
             posts: {
                 caption: string;
@@ -4402,12 +4461,20 @@ export interface components {
             expectedConnectionId?: string;
             returnPath?: string;
             socialSetId?: string;
+            handle?: string;
         };
         BlueskyConnectionBeginResponse: {
             state: string;
+            /** Format: uri */
+            authorizationUrl?: string;
         };
         BlueskyConnectionCompleteRequest: {
             state: string;
+            callback?: {
+                code: string;
+                /** Format: uri */
+                issuer: string;
+            };
             credentials?: {
                 handle: string;
                 appPassword: string;
@@ -5584,7 +5651,7 @@ export interface components {
                 /** @default 0 */
                 publishingPosts: number;
                 /** @enum {string} */
-                kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+                kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                 nextPostAt: string | null;
                 pinnedAt: string | null;
                 planTimeZone: string | null;
@@ -5731,7 +5798,7 @@ export interface components {
                 target: {
                     author?: string;
                     /** @enum {string} */
-                    kind?: "reply" | "quote" | "repurpose";
+                    kind?: "reply" | "quote" | "repurpose" | "substack";
                     platform?: string;
                     remoteId?: string;
                     sourceDraftId?: string;
@@ -5739,6 +5806,21 @@ export interface components {
                     text?: string;
                     url?: string;
                 } | null;
+                targetPreview?: {
+                    remoteId: string;
+                    text: string;
+                    media: {
+                        assetId: string;
+                        alt: string;
+                        mediaType: string;
+                    }[];
+                };
+                linkedQuotes?: {
+                    platform?: string;
+                    socialSetId: string;
+                    delayMinutes: number;
+                    childPostId?: string;
+                }[];
             }[];
             nextCursor: string | null;
             pinned: {
@@ -5836,7 +5918,7 @@ export interface components {
                 /** @default 0 */
                 publishingPosts: number;
                 /** @enum {string} */
-                kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+                kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                 nextPostAt: string | null;
                 pinnedAt: string | null;
                 planTimeZone: string | null;
@@ -5983,7 +6065,7 @@ export interface components {
                 target: {
                     author?: string;
                     /** @enum {string} */
-                    kind?: "reply" | "quote" | "repurpose";
+                    kind?: "reply" | "quote" | "repurpose" | "substack";
                     platform?: string;
                     remoteId?: string;
                     sourceDraftId?: string;
@@ -5991,6 +6073,21 @@ export interface components {
                     text?: string;
                     url?: string;
                 } | null;
+                targetPreview?: {
+                    remoteId: string;
+                    text: string;
+                    media: {
+                        assetId: string;
+                        alt: string;
+                        mediaType: string;
+                    }[];
+                };
+                linkedQuotes?: {
+                    platform?: string;
+                    socialSetId: string;
+                    delayMinutes: number;
+                    childPostId?: string;
+                }[];
             }[];
         };
         ContentDraftCreateRequest: {
@@ -6135,7 +6232,7 @@ export interface components {
             target?: {
                 author?: string;
                 /** @enum {string} */
-                kind?: "reply" | "quote" | "repurpose";
+                kind?: "reply" | "quote" | "repurpose" | "substack";
                 platform?: string;
                 remoteId?: string;
                 sourceDraftId?: string;
@@ -6159,7 +6256,7 @@ export interface components {
             importKey?: string;
             requestKey?: string;
             /** @enum {string} */
-            kind?: "standard" | "reply" | "quote" | "repurpose" | "article";
+            kind?: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
             /** @enum {string} */
             primaryPlatform?: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
             /** Format: uuid */
@@ -6263,7 +6360,7 @@ export interface components {
             /** @default 0 */
             publishingPosts: number;
             /** @enum {string} */
-            kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+            kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
             nextPostAt: string | null;
             pinnedAt: string | null;
             planTimeZone: string | null;
@@ -6410,7 +6507,7 @@ export interface components {
             target: {
                 author?: string;
                 /** @enum {string} */
-                kind?: "reply" | "quote" | "repurpose";
+                kind?: "reply" | "quote" | "repurpose" | "substack";
                 platform?: string;
                 remoteId?: string;
                 sourceDraftId?: string;
@@ -6418,6 +6515,21 @@ export interface components {
                 text?: string;
                 url?: string;
             } | null;
+            targetPreview?: {
+                remoteId: string;
+                text: string;
+                media: {
+                    assetId: string;
+                    alt: string;
+                    mediaType: string;
+                }[];
+            };
+            linkedQuotes?: {
+                platform?: string;
+                socialSetId: string;
+                delayMinutes: number;
+                childPostId?: string;
+            }[];
         };
         ContentDraftUpdateRequest: {
             article?: {
@@ -6561,7 +6673,7 @@ export interface components {
             target?: {
                 author?: string;
                 /** @enum {string} */
-                kind?: "reply" | "quote" | "repurpose";
+                kind?: "reply" | "quote" | "repurpose" | "substack";
                 platform?: string;
                 remoteId?: string;
                 sourceDraftId?: string;
@@ -6842,7 +6954,7 @@ export interface components {
                 /** @default 0 */
                 publishingPosts: number;
                 /** @enum {string} */
-                kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+                kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                 nextPostAt: string | null;
                 pinnedAt: string | null;
                 planTimeZone: string | null;
@@ -6989,7 +7101,7 @@ export interface components {
                 target: {
                     author?: string;
                     /** @enum {string} */
-                    kind?: "reply" | "quote" | "repurpose";
+                    kind?: "reply" | "quote" | "repurpose" | "substack";
                     platform?: string;
                     remoteId?: string;
                     sourceDraftId?: string;
@@ -6997,6 +7109,21 @@ export interface components {
                     text?: string;
                     url?: string;
                 } | null;
+                targetPreview?: {
+                    remoteId: string;
+                    text: string;
+                    media: {
+                        assetId: string;
+                        alt: string;
+                        mediaType: string;
+                    }[];
+                };
+                linkedQuotes?: {
+                    platform?: string;
+                    socialSetId: string;
+                    delayMinutes: number;
+                    childPostId?: string;
+                }[];
             };
             dropped: string[];
         };
@@ -7389,6 +7516,55 @@ export interface components {
                 failureReason: string | null;
                 expiresAt: string | null;
             } | null;
+        };
+        DraftQuote: {
+            reconfirmation?: {
+                published: boolean;
+                target: string;
+                /** Format: uri */
+                url?: string;
+            };
+            rootDraftId?: string | null;
+            rootChannelConnectionId?: string | null;
+            caption: string;
+            childScheduledPostId?: string | null;
+            createdAt: string;
+            delayMinutes: number;
+            failureMessage?: string | null;
+            id: string;
+            platform: string;
+            quoteChannelConnectionId: string;
+            quoteSocialSetId: string;
+            rootScheduledPostId: string;
+            /** @enum {string} */
+            status: "PENDING" | "SCHEDULED" | "PUBLISHED" | "CANCELLED" | "FAILED";
+        };
+        DraftQuoteList: {
+            items: {
+                reconfirmation?: {
+                    published: boolean;
+                    target: string;
+                    /** Format: uri */
+                    url?: string;
+                };
+                rootDraftId?: string | null;
+                rootChannelConnectionId?: string | null;
+                caption: string;
+                childScheduledPostId?: string | null;
+                createdAt: string;
+                delayMinutes: number;
+                failureMessage?: string | null;
+                id: string;
+                platform: string;
+                quoteChannelConnectionId: string;
+                quoteSocialSetId: string;
+                rootScheduledPostId: string;
+                /** @enum {string} */
+                status: "PENDING" | "SCHEDULED" | "PUBLISHED" | "CANCELLED" | "FAILED";
+            }[];
+        };
+        DraftQuoteDeleted: {
+            deleted: boolean;
         };
         ContentPillarList: {
             items: {
@@ -10980,6 +11156,7 @@ export interface operations {
                                 } | null;
                                 xCaptionLimit?: (280 | 25000) | null;
                                 xArticles?: boolean | null;
+                                xMixedMedia?: boolean;
                                 xQuotes?: boolean;
                                 xVideoMaxSeconds?: number | null;
                                 mastodonQuotes?: boolean | null;
@@ -11102,6 +11279,7 @@ export interface operations {
                             } | null;
                             xCaptionLimit?: (280 | 25000) | null;
                             xArticles?: boolean | null;
+                            xMixedMedia?: boolean;
                             xQuotes?: boolean;
                             xVideoMaxSeconds?: number | null;
                             mastodonQuotes?: boolean | null;
@@ -11211,6 +11389,7 @@ export interface operations {
                             } | null;
                             xCaptionLimit?: (280 | 25000) | null;
                             xArticles?: boolean | null;
+                            xMixedMedia?: boolean;
                             xQuotes?: boolean;
                             xVideoMaxSeconds?: number | null;
                             mastodonQuotes?: boolean | null;
@@ -11475,6 +11654,7 @@ export interface operations {
                             } | null;
                             xCaptionLimit?: (280 | 25000) | null;
                             xArticles?: boolean | null;
+                            xMixedMedia?: boolean;
                             xQuotes?: boolean;
                             xVideoMaxSeconds?: number | null;
                             mastodonQuotes?: boolean | null;
@@ -11767,6 +11947,12 @@ export interface operations {
                                 /** @enum {string} */
                                 status: "pending" | "done" | "failed" | "unsupported";
                                 updatedAt: string;
+                            }[];
+                            linkedQuotes?: {
+                                platform?: string;
+                                socialSetId: string;
+                                delayMinutes: number;
+                                childPostId?: string;
                             }[];
                             campaignId?: string | null;
                             campaignTitle?: string;
@@ -16130,7 +16316,7 @@ export interface operations {
                 connectionId?: string;
                 cursor?: string;
                 from?: string;
-                kind?: "standard" | "reply" | "quote" | "repurpose" | "article";
+                kind?: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                 limit?: number;
                 search?: string;
                 socialSetId?: string;
@@ -16734,7 +16920,7 @@ export interface operations {
                             /** @default 0 */
                             publishingPosts: number;
                             /** @enum {string} */
-                            kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+                            kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                             nextPostAt: string | null;
                             pinnedAt: string | null;
                             planTimeZone: string | null;
@@ -16881,7 +17067,7 @@ export interface operations {
                             target: {
                                 author?: string;
                                 /** @enum {string} */
-                                kind?: "reply" | "quote" | "repurpose";
+                                kind?: "reply" | "quote" | "repurpose" | "substack";
                                 platform?: string;
                                 remoteId?: string;
                                 sourceDraftId?: string;
@@ -16889,6 +17075,21 @@ export interface operations {
                                 text?: string;
                                 url?: string;
                             } | null;
+                            targetPreview?: {
+                                remoteId: string;
+                                text: string;
+                                media: {
+                                    assetId: string;
+                                    alt: string;
+                                    mediaType: string;
+                                }[];
+                            };
+                            linkedQuotes?: {
+                                platform?: string;
+                                socialSetId: string;
+                                delayMinutes: number;
+                                childPostId?: string;
+                            }[];
                         };
                         posts: {
                             caption: string;
@@ -17072,7 +17273,7 @@ export interface operations {
                             /** @default 0 */
                             publishingPosts: number;
                             /** @enum {string} */
-                            kind: "standard" | "reply" | "quote" | "repurpose" | "article";
+                            kind: "standard" | "reply" | "quote" | "repurpose" | "article" | "substack";
                             nextPostAt: string | null;
                             pinnedAt: string | null;
                             planTimeZone: string | null;
@@ -17219,7 +17420,7 @@ export interface operations {
                             target: {
                                 author?: string;
                                 /** @enum {string} */
-                                kind?: "reply" | "quote" | "repurpose";
+                                kind?: "reply" | "quote" | "repurpose" | "substack";
                                 platform?: string;
                                 remoteId?: string;
                                 sourceDraftId?: string;
@@ -17227,6 +17428,21 @@ export interface operations {
                                 text?: string;
                                 url?: string;
                             } | null;
+                            targetPreview?: {
+                                remoteId: string;
+                                text: string;
+                                media: {
+                                    assetId: string;
+                                    alt: string;
+                                    mediaType: string;
+                                }[];
+                            };
+                            linkedQuotes?: {
+                                platform?: string;
+                                socialSetId: string;
+                                delayMinutes: number;
+                                childPostId?: string;
+                            }[];
                         };
                         posts: {
                             caption: string;
@@ -20719,6 +20935,186 @@ export interface operations {
                 };
             };
             /** @description The proposal can no longer be confirmed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDraftQuotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quotes in delay order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftQuoteList"];
+                };
+            };
+            /** @description A signed-in workspace session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The member lacks the permission or plan, the sign-in is not fresh enough, or the request sent an API key. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createDraftQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reconfirmQuoteId?: string;
+                    confirmedTarget?: string;
+                    caption: string;
+                    delayMinutes: number;
+                    quoteChannelConnectionId: string;
+                    quoteSocialSetId: string;
+                    /** Format: uuid */
+                    requestKey: string;
+                    rootChannelConnectionId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirmed quote. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftQuote"];
+                };
+            };
+            /** @description A signed-in workspace session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The member lacks the permission or plan, the sign-in is not fresh enough, or the request sent an API key. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The source or account cannot accept this quote. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDraftQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed quote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftQuoteDeleted"];
+                };
+            };
+            /** @description A signed-in workspace session is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The member lacks the permission or plan, the sign-in is not fresh enough, or the request sent an API key. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The quote is already publishing or complete. */
             409: {
                 headers: {
                     [name: string]: unknown;

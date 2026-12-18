@@ -2,9 +2,16 @@ package socialidentity
 
 import (
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 )
+
+// ThreadsQuotesEnabled stays off until every publishing poller supports
+// quote_post_id. A previous worker would publish the caption on its own.
+func ThreadsQuotesEnabled() bool {
+	return os.Getenv("PLATFORM_THREADS_QUOTES_ENABLED") == "true"
+}
 
 var blueskyRecordKey = regexp.MustCompile(`^[A-Za-z0-9._~:-]{1,512}$`)
 
@@ -65,4 +72,24 @@ func CanQuoteMastodon(c Capabilities, scopes []string) bool {
 		return false
 	}
 	return c.MastodonAPIVersion >= 7 && has("read:search") && has("read:statuses")
+}
+
+var numericPostID = regexp.MustCompile(`^[0-9]{1,30}$`)
+var linkedInPostID = regexp.MustCompile(`^urn:li:(?:share|ugcPost|activity):[0-9]{1,30}$`)
+
+// ValidQuoteTarget rejects profile links and incompatible provider receipts.
+// In particular a Threads permalink cannot stand in for its numeric media ID.
+func ValidQuoteTarget(platform, remote string) bool {
+	switch platform {
+	case "x", "twitter", "threads":
+		return numericPostID.MatchString(remote)
+	case "linkedin", "linkedin-page":
+		return linkedInPostID.MatchString(remote)
+	case "bluesky":
+		_, err := BlueskyPostURI(remote)
+		return err == nil
+	case "mastodon", "mastodon-custom", "mastodoncustom":
+		return MastodonStatusURL(remote)
+	}
+	return false
 }

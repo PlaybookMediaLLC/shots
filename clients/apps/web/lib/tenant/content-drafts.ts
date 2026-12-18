@@ -17,6 +17,7 @@ import {
   revisionReasonSchema,
   type reviewContentDraftContract,
 } from '@/lib/api/contracts/content-draft-platform'
+import { calendarQuoteSchema, draftTargetPreviewSchema } from '@/lib/write/wire'
 import type { createPostSchema } from '@/lib/api/contracts/posts'
 import { listBackendConnections } from '@/lib/tenant/publishing-backend'
 import { buildPublication } from '@/lib/write/publication'
@@ -44,8 +45,18 @@ import { ScheduledPostError } from '@/lib/tenant/scheduled-posts'
  * fails here instead of in the composer.
  */
 export function readDraft(draft: BackendContentDraft) {
-  const { article, body, kind, plannedFor, platformVersions, primaryPlatform, target, ...fields } =
-    draft
+  const {
+    article,
+    body,
+    kind,
+    plannedFor,
+    platformVersions,
+    primaryPlatform,
+    target,
+    linkedQuotes,
+    targetPreview,
+    ...fields
+  } = draft
   return {
     ...withDates(fields),
     article: article ? articleSchema.parse(article) : null,
@@ -55,6 +66,8 @@ export function readDraft(draft: BackendContentDraft) {
     platformVersions: platformVersionsSchema.parse(platformVersions ?? EMPTY_PLATFORM_VERSIONS),
     primaryPlatform: primaryChannel(primaryPlatform),
     target: target ? draftTargetSchema.parse(target) : null,
+    ...(linkedQuotes ? { linkedQuotes: calendarQuoteSchema.array().parse(linkedQuotes) } : {}),
+    ...(targetPreview ? { targetPreview: draftTargetPreviewSchema.parse(targetPreview) } : {}),
   }
 }
 
@@ -253,6 +266,7 @@ export async function draftTargets(
           tiktokCreator: accounts.get(channelConnectionId)?.tiktokCreator,
           maxWeightedCharacters: accounts.get(channelConnectionId)?.xCaptionLimit,
           articles: accounts.get(channelConnectionId)?.xArticles,
+          xMixedMedia: accounts.get(channelConnectionId)?.xMixedMedia,
           xQuotes: accounts.get(channelConnectionId)?.xQuotes,
           xVideoMaxSeconds: accounts.get(channelConnectionId)?.xVideoMaxSeconds,
           pollLimits: accounts.get(channelConnectionId)?.pollLimits,
@@ -375,6 +389,7 @@ export async function listContentDraftPostsBetween(
     ...readPost(post),
     /** Set on a campaign's post, whose draftId is empty: it opens on its campaign. */
     campaignId: post.campaignId ?? null,
+    linkedQuotes: post.linkedQuotes,
     draftId: post.draftId,
     draftTitle: post.draftTitle,
     socialSetId: post.socialSetId,

@@ -197,7 +197,9 @@
   },
   "destinations": {
     "x": {
-      "maxMedia": 4,
+      "maxMedia": 20,
+      "maxGifs": 1,
+      "maxVideos": 1,
       "mixed": false,
       "images": ["image/jpeg", "image/png", "image/webp"],
       "gif": {
@@ -228,11 +230,12 @@
         }
       },
       "docs": [
+        "https://docs.x.com/x-api/posts/create-post",
         "https://docs.x.com/x-api/media/introduction",
         "https://docs.x.com/x-api/media/quickstart/best-practices",
         "https://docs.x.com/changelog"
       ],
-      "verifiedOn": "2026-11-28"
+      "verifiedOn": "2026-12-17"
     },
     "linkedin": {
       "maxMedia": 20,

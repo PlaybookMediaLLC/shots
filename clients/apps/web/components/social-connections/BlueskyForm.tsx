@@ -53,6 +53,36 @@ export function BlueskyForm({
     appPassword: password,
   })
 
+  const oauthIntent = blueskyConnectionBeginSchema.safeParse({ ...intent, handle })
+  async function signIn() {
+    const controller = lifetime.current
+    if (!controller || inFlight.current || !scope.ready || !oauthIntent.success) return
+    inFlight.current = true
+    setBusy(true)
+    setPassword('')
+    setError('')
+    try {
+      const result = await scope.request(
+        '/api/v1/bluesky-connection-attempts',
+        blueskyConnectionBeginResponseSchema,
+        { method: 'POST', body: oauthIntent.data, signal: controller.signal }
+      )
+      if (controller.signal.aborted) return
+      if (!result.authorizationUrl)
+        throw new Error('Bluesky sign-in is unavailable. Use an app password below.')
+      trackFunnelEvent('social_account_connect_started', {
+        provider: 'bluesky',
+        surface: intent.returnPath?.startsWith('/publish') ? 'composer' : 'settings',
+      })
+      window.location.assign(result.authorizationUrl)
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(settingsErrorMessage(cause))
+    } finally {
+      inFlight.current = false
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+
   async function connect(recover: boolean) {
     const controller = lifetime.current
     if (!controller || inFlight.current || !scope.ready || (!recover && !credentials.success))
@@ -122,8 +152,7 @@ export function BlueskyForm({
         <Check aria-hidden className="size-6" />
         <p className="font-medium">Bluesky connected</p>
         <p className="text-sm text-muted-foreground">
-          Your account is connected in the profile you chose. Your current page is
-          preserved.
+          Your account is connected in the profile you chose. Your current page is preserved.
         </p>
         <Button asChild>
           <Link href={completed.returnPath || '/settings/publishing-brands'}>Open profile</Link>
@@ -136,25 +165,19 @@ export function BlueskyForm({
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        void connect(false)
+        if (attempt) return
+        if (password) void connect(false)
+        else void signIn()
       }}
     >
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Use your full handle and a dedicated app password from Bluesky Settings → Privacy and
-        security → App passwords.
+        Enter your full Bluesky handle. Shots finds your server, including custom hosts. You can
+        review permissions there before connecting.
       </p>
-      <a
-        className="inline-flex items-center gap-1 text-sm underline underline-offset-4"
-        href="https://bsky.app/settings/app-passwords"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Create an app password <ExternalLink aria-hidden className="size-3.5" />
-      </a>
       {intent.operation === 'RECONNECT' ? (
         <p className="text-sm text-muted-foreground">
-          Use the same account connected to {target?.name ?? 'this profile'}. Its drafts
-          and schedule stay attached.
+          Use the same account connected to {target?.name ?? 'this profile'}. Its drafts and
+          schedule stay attached.
         </p>
       ) : null}
       {!attempt ? (
@@ -175,7 +198,28 @@ export function BlueskyForm({
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`${id}-password`}>App Password</Label>
+            <Button
+              className="w-full"
+              type={password ? 'button' : 'submit'}
+              disabled={busy || !scope.ready || !oauthIntent.success}
+              onClick={password ? () => void signIn() : undefined}
+            >
+              Continue with Bluesky <ExternalLink aria-hidden className="size-3.5" />
+            </Button>
+          </div>
+          <div className="grid gap-2 border-t pt-4">
+            <p className="text-xs text-muted-foreground">Or connect with an app password</p>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <Label htmlFor={`${id}-password`}>App Password</Label>
+              <a
+                className="inline-flex items-center gap-1 text-xs underline underline-offset-4"
+                href="https://bsky.app/settings/app-passwords"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Create an app password <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </div>
             <Input
               id={`${id}-password`}
               type="password"
@@ -188,7 +232,6 @@ export function BlueskyForm({
               maxLength={19}
               disabled={busy}
               aria-describedby={`${id}-password-help`}
-              required
             />
             <p id={`${id}-password-help`} className="text-xs text-muted-foreground">
               Use a dedicated app password. Keep your main account password private.
@@ -234,6 +277,7 @@ export function BlueskyForm({
       ) : (
         <Button
           className="w-full"
+          variant="outline"
           type="submit"
           disabled={busy || !scope.ready || !credentials.success}
         >

@@ -188,8 +188,12 @@ test(
     await page.getByRole('combobox', { name: 'Copy poll options from' }).click()
     await page.getByRole('option', { name: 'Threads · post 1', exact: true }).click()
     await expect(page.getByTestId('poll-editor-linkedin').getByRole('alert')).toHaveCount(0)
-    await page.getByRole('textbox', { name: 'Draft title', exact: true }).click()
+    // A tall poll can cover the middle of the title field. Click the exposed
+    // start of the field to verify that an outside click closes the popover.
+    const title = page.getByRole('textbox', { name: 'Draft title', exact: true })
+    await title.click({ position: { x: 10, y: 10 } })
     await expect(page.getByTestId('poll-editor-linkedin')).toHaveCount(0)
+    await expect(title).toBeFocused()
     await page.setViewportSize({ width: 390, height: 844 })
     await page.getByRole('button', { name: 'Edit the poll', exact: true }).first().click()
     const copyControl = page.getByRole('combobox', { name: 'Copy poll options from' })

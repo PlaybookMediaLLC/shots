@@ -79,22 +79,32 @@ func CheckXMedia(caps XCapabilities, media []XMedia) error {
 	if err := caps.Validate(); err != nil {
 		return err
 	}
-	if len(media) > caps.MaxImages {
-		return errors.New("Choose up to four images, one GIF, or one video for each X post.")
+	if len(media) > XPostMediaLimit() {
+		return fmt.Errorf("choose up to %d attachments for each X post", XPostMediaLimit())
 	}
+	mixed := XMixedMediaEnabled()
+	gifs, videos := 0, 0
 	for _, item := range media {
 		var limit int64
 		switch item.MIME {
 		case "image/jpeg", "image/png", "image/webp":
 			limit = caps.ImageMaxBytes
 		case "image/gif":
-			if len(media) != 1 {
+			if len(media) != 1 && !mixed {
 				return errors.New("An X GIF must be the post's only media attachment.")
+			}
+			gifs++
+			if gifs > caps.MaxGIFs {
+				return errors.New("use at most one GIF per X post")
 			}
 			limit = caps.GIFMaxBytes
 		case "video/mp4":
-			if len(media) != 1 {
+			if len(media) != 1 && !mixed {
 				return errors.New("An X video must be the post's only media attachment.")
+			}
+			videos++
+			if videos > caps.MaxVideos {
+				return errors.New("use at most one video per X post")
 			}
 			if caps.VideoMaxBytes == nil || caps.VideoMaxDurationSeconds == nil {
 				return errors.New("Reconnect X to verify this account's video limits.")

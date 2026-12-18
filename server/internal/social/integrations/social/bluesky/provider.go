@@ -114,14 +114,18 @@ func (p *Provider) GenerateAuthURL(context.Context, *integrations.ClientInformat
 }
 
 type credentials struct {
-	Version    int    `json:"version,omitempty"`
-	ServerDID  string `json:"serverDid,omitempty"`
-	Service    string `json:"service"`
-	Identifier string `json:"identifier"`
-	Password   string `json:"password"`
+	Version    int         `json:"version,omitempty"`
+	ServerDID  string      `json:"serverDid,omitempty"`
+	Service    string      `json:"service"`
+	Identifier string      `json:"identifier"`
+	Password   string      `json:"password,omitempty"`
+	OAuth      *oauthGrant `json:"oauth,omitempty"`
 }
 
 func (p *Provider) Authenticate(ctx context.Context, params integrations.AuthenticateParams, _ *integrations.ClientInformation) (*integrations.AuthTokenDetails, error) {
+	if strings.HasPrefix(params.CodeVerifier, oauthPrefix) {
+		return p.authenticateOAuth(ctx, params)
+	}
 	return p.authenticateAppPassword(ctx, params)
 }
 
@@ -137,6 +141,25 @@ func (p *Provider) loginAgent(ctx context.Context, integration *ent.Integration)
 	var body credentials
 	if err := json.Unmarshal([]byte(decrypted), &body); err != nil {
 		return nil, err
+	}
+	if body.Version == 2 {
+		if !socialidentity.BlueskyOAuthScopes(integration.VerifiedScopes) {
+			return nil, errConnection
+		}
+		a, err := p.oauthAgent(body, integration.InternalID, integration.Token)
+		if err != nil {
+			return nil, err
+		}
+		// Resolve a server nonce on a read before any non-idempotent request.
+		profile, err := a.getProfile(ctx, integration.InternalID)
+		if err != nil {
+			return nil, err
+		}
+		if profile.Did != integration.InternalID {
+			return nil, errAccountMismatch
+		}
+		a.session.Handle = profile.Handle
+		return a, nil
 	}
 	var a *agent
 	if body.Version == 1 {

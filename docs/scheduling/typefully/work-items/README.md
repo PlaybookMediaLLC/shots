@@ -7,7 +7,8 @@ A changelog entry is a release note. It says what Typefully shipped. It does not
 | File | Content |
 |---|---|
 | [implementation-evidence.md](implementation-evidence.md) | Integration-branch implementation and verification evidence |
-| [coverage.md](coverage.md) | Current 109-entry implementation and verification matrix |
+| [2025–2026 coverage](2025-2026-coverage.md) | All 47 releases from January 2025 through 18 November 2026, with local checks and provider limits |
+| [coverage.md](coverage.md) | Earlier 109-entry implementation and verification matrix through 12 October 2026 |
 | [execution.md](execution.md) | Executed checks, failures repaired, and release blockers |
 | [triage.md](triage.md) | Historical October 19 baseline; current status is in coverage.md |
 | [polls.md](polls.md) | POLL: cross-channel native polls |

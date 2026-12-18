@@ -28,7 +28,7 @@ func TestSocialAnalyticsTemporalSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := w.repo.defaultSocialSet(w.ctx, w.org)
+	set, err := w.repo.defaultSocialSet(testFixtureCtx(w.ctx), w.org)
 	if err != nil {
 		t.Fatal(err)
 	}

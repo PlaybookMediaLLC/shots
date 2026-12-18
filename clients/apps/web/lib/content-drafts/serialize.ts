@@ -131,6 +131,7 @@ function socialMentionText(node: PlateNode, channel: DraftChannel): string {
 
 /** How a caption is limited and numbered for one account. */
 export type SerializeOptions = {
+  xMixedMedia?: boolean
   /** The account's caption limit; the channel's standard limit when unset. */
   limit?: number
   /** Thread numbering, added to each post and counted in its length. */
@@ -195,6 +196,7 @@ export function channelForPlatform(platform: string): DraftChannel | null {
 
 /** A connection's platform as people write it: "Instagram", never "instagram-standalone". */
 export function platformLabel(platform: string): string {
+  if (platform === 'substack') return 'Substack'
   const channel = channelForPlatform(platform)
   return channel ? LABELS[channel] : platform
 }
@@ -799,7 +801,7 @@ export function serializeDraft(
         media.mimeType ??
         (media.kind === 'gif' ? 'image/gif' : media.kind === 'video' ? 'video/*' : 'image/*'),
     }))
-    for (const problem of mediaProblems(channel, facts, options.story ? 'story' : undefined))
+    for (const problem of mediaProblems(channel, facts, options.story ? 'story' : undefined, options.xMixedMedia))
       errors.push(posts.length > 1 ? `Post ${index + 1}: ${problem}` : problem)
   })
   // An empty story still says what it needs, as Go does.

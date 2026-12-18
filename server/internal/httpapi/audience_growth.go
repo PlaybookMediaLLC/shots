@@ -37,6 +37,9 @@ type AudienceGrowthStore interface {
 	ListSocialInboxReplies(context.Context, product.Actor, string, int) ([]product.SocialInboxReplyRecord, error)
 	UpdateSocialInboxReplyStatus(context.Context, product.Actor, string, string) (*product.SocialInboxReplyRecord, error)
 
+	ListDraftQuotes(context.Context, product.Actor, string) ([]product.CrossAccountQuoteRecord, error)
+	CreateDraftQuote(context.Context, product.Actor, string, product.CrossAccountQuoteInput) (*product.CrossAccountQuoteRecord, error)
+	DeleteDraftQuote(context.Context, product.Actor, string, string) error
 	ListCrossAccountQuotes(context.Context, product.Actor, string) ([]product.CrossAccountQuoteRecord, error)
 	CreateCrossAccountQuote(context.Context, product.Actor, string, product.CrossAccountQuoteInput) (*product.CrossAccountQuoteRecord, error)
 	DeleteCrossAccountQuote(context.Context, product.Actor, string, string) error
@@ -85,6 +88,9 @@ func (s *Server) registerAudienceGrowth(mux *http.ServeMux) {
 	mux.Handle("GET /v1/engage/inbox", s.authenticateProduct(http.HandlerFunc(s.listSocialInboxReplies)))
 	mux.Handle("PATCH /v1/engage/inbox/{itemId}", s.authenticateProduct(http.HandlerFunc(s.updateSocialInboxReply)))
 
+	mux.Handle("GET /v1/content-drafts/{id}/cross-quotes", s.authenticateProduct(http.HandlerFunc(s.listDraftQuotes)))
+	mux.Handle("POST /v1/content-drafts/{id}/cross-quotes", s.authenticateProduct(http.HandlerFunc(s.createDraftQuote)))
+	mux.Handle("DELETE /v1/content-drafts/{id}/cross-quotes/{quoteId}", s.authenticateProduct(http.HandlerFunc(s.deleteDraftQuote)))
 	mux.Handle("GET /v1/scheduled-posts/{id}/cross-quotes", s.authenticateProduct(http.HandlerFunc(s.listCrossAccountQuotes)))
 	mux.Handle("POST /v1/scheduled-posts/{id}/cross-quotes", s.authenticateProduct(http.HandlerFunc(s.createCrossAccountQuote)))
 	mux.Handle("DELETE /v1/scheduled-posts/{id}/cross-quotes/{quoteId}", s.authenticateProduct(http.HandlerFunc(s.deleteCrossAccountQuote)))
@@ -280,6 +286,26 @@ func (s *Server) updateSocialInboxReply(w http.ResponseWriter, r *http.Request) 
 	}
 	item, err := s.configuration.UpdateSocialInboxReplyStatus(r.Context(), workspaceActor(r), r.PathValue("itemId"), body.Status)
 	respond(w, http.StatusOK, item, err)
+}
+
+func (s *Server) listDraftQuotes(w http.ResponseWriter, r *http.Request) {
+	items, err := s.configuration.ListDraftQuotes(r.Context(), workspaceActor(r), r.PathValue("id"))
+	respond(w, http.StatusOK, map[string]any{"items": items}, err)
+}
+
+func (s *Server) createDraftQuote(w http.ResponseWriter, r *http.Request) {
+	var input product.CrossAccountQuoteInput
+	if err := decodeJSON(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid cross-account quote")
+		return
+	}
+	item, err := s.configuration.CreateDraftQuote(r.Context(), workspaceActor(r), r.PathValue("id"), input)
+	respond(w, http.StatusCreated, item, err)
+}
+
+func (s *Server) deleteDraftQuote(w http.ResponseWriter, r *http.Request) {
+	err := s.configuration.DeleteDraftQuote(r.Context(), workspaceActor(r), r.PathValue("id"), r.PathValue("quoteId"))
+	respond(w, http.StatusOK, map[string]bool{"deleted": true}, err)
 }
 
 func (s *Server) listCrossAccountQuotes(w http.ResponseWriter, r *http.Request) {

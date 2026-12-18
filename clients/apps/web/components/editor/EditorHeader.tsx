@@ -48,6 +48,7 @@ import { type SafeZone, safeZoneSchema, useCanvasGuides } from '@/lib/store/canv
 import { useEditorPanels } from '@/lib/store/editor-panels'
 import { SAFE_ZONES } from '@/lib/editor/snapping'
 import { useShallow } from 'zustand/react/shallow'
+import { readEditorReturn } from '@/lib/platform/editor-handoff'
 import { useExport } from '@/hooks/useExport'
 import { shouldIgnoreEditorShortcut } from '@/lib/editor-shortcuts'
 import { KeyboardShortcutsDialog } from '@/components/canvas/dialogs/KeyboardShortcutsDialog'
@@ -58,9 +59,13 @@ import dynamic from 'next/dynamic'
 import { CopyProgressDialog } from '@/components/canvas/dialogs/CopyProgressDialog'
 import { useExportSettings } from '@/lib/export/use-export-settings'
 import { formatHasControl } from '@/lib/export/formats'
-import { ExportPanel } from '@/components/export/ExportPanel'
+import { ExportPanel, type PostExport } from '@/components/export/ExportPanel'
 import { useLibraryStyleSources } from '@/components/export/batch/use-library-styles'
 
+const PrepareScreenshotPost = dynamic(
+  () => import('@/components/workspace/PrepareScreenshotPost').then((m) => m.PrepareScreenshotPost),
+  { ssr: false }
+)
 const BatchWorkspace = dynamic(
   () => import('@/components/export/batch/BatchWorkspace').then((m) => m.BatchWorkspace),
   { ssr: false }
@@ -180,6 +185,8 @@ export function EditorHeader() {
   )
   const preferAnimatedExport = showTimeline || isPreviewing || activeMotionTab
   const publishRef = React.useRef<PublishButtonHandle>(null)
+  const pendingPublish = React.useRef<PostExport | null>(null)
+  const [releaseExport, setReleaseExport] = React.useState<PostExport | null>(null)
   const [aspectRatioOpen, setAspectRatioOpen] = React.useState(false)
   const [exportOpen, setExportOpen] = React.useState(false)
   const [exportBusy, setExportBusy] = React.useState(false)
@@ -561,6 +568,19 @@ export function EditorHeader() {
                 align="end"
                 className="w-[340px] p-0"
                 collisionPadding={16}
+                onCloseAutoFocus={(event) => {
+                  // Let Export finish closing before Publish takes focus.
+                  const output = pendingPublish.current
+                  if (!output) return
+                  event.preventDefault()
+                  pendingPublish.current = null
+                  const origin = readEditorReturn(window.location.search)
+                  if (output.kind === 'image' && origin.releaseId && !origin.draftId) {
+                    setReleaseExport(output)
+                  } else {
+                    publishRef.current?.open(output.kind)
+                  }
+                }}
                 onPointerDownOutside={exportBusy ? (e) => e.preventDefault() : undefined}
                 sideOffset={10}
               >
@@ -571,9 +591,9 @@ export function EditorHeader() {
                     setExportOpen(false)
                     setBatchOpen(true)
                   }}
-                  onUseInPost={(kind) => {
+                  onUseInPost={(output) => {
+                    pendingPublish.current = output
                     setExportOpen(false)
-                    publishRef.current?.open(kind)
                   }}
                   preferAnimated={preferAnimatedExport}
                 />
@@ -651,6 +671,16 @@ export function EditorHeader() {
           </span>
         </div>
       </header>
+      {releaseExport ? (
+        <PrepareScreenshotPost
+          createExport={releaseExport.createExport}
+          mediaType={releaseExport.mediaType}
+          onOpenChange={(open) => {
+            if (!open) setReleaseExport(null)
+          }}
+          open
+        />
+      ) : null}
 
       <AlertDialog onOpenChange={setResetOpen} open={resetOpen}>
         <AlertDialogContent className="sm:max-w-[420px]">

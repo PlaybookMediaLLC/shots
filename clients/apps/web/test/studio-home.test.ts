@@ -935,8 +935,7 @@ test('SettingsNav queries /api/founder-hub/devices when userId is provided and f
   dom.window.document.body.appendChild(container)
   const root = createRootFn(container)
   roots.push({ container, root })
-  const connectedClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const errorClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
   try {
     act(() => {
@@ -962,12 +961,18 @@ test('SettingsNav queries /api/founder-hub/devices when userId is provided and f
             messages,
             timeZone: 'UTC',
           }),
-          client: connectedClient,
+          client: queryClient,
         })
       )
     })
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      const devices = queryClient.getQueryCache().find({
+        queryKey: ['founder-hub-devices', 'user_connected'],
+      })?.promise
+      assert.ok(devices)
+      await devices
+      // Flush the observer notification queued by React Query.
+      await new Promise((resolve) => setTimeout(resolve, 0))
     })
     assert.deepEqual(requestedUrls, ['/api/founder-hub/devices'])
     assert.equal(container.querySelectorAll('[data-testid="settings-nav"] a').length, 29)
@@ -996,19 +1001,24 @@ test('SettingsNav queries /api/founder-hub/devices when userId is provided and f
             messages,
             timeZone: 'UTC',
           }),
-          client: errorClient,
+          client: queryClient,
         })
       )
     })
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      const devices = queryClient.getQueryCache().find({
+        queryKey: ['founder-hub-devices', 'user_error'],
+      })?.promise
+      assert.ok(devices)
+      await assert.rejects(devices)
+      // Flush the observer notification queued by React Query.
+      await new Promise((resolve) => setTimeout(resolve, 0))
     })
     assert.equal(requestedUrls.length, 2)
     assert.equal(container.querySelectorAll('[data-testid="settings-nav"] a').length, 28)
   } finally {
     globalThis.fetch = originalFetch
-    connectedClient.clear()
-    errorClient.clear()
+    queryClient.clear()
   }
 })
 

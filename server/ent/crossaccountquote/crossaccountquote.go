@@ -21,6 +21,12 @@ const (
 	FieldOrganizationID = "organizationId"
 	// FieldRootScheduledPostID holds the string denoting the root_scheduled_post_id field in the database.
 	FieldRootScheduledPostID = "rootScheduledPostId"
+	// FieldRootDraftID holds the string denoting the root_draft_id field in the database.
+	FieldRootDraftID = "rootDraftId"
+	// FieldRootChannelConnectionID holds the string denoting the root_channel_connection_id field in the database.
+	FieldRootChannelConnectionID = "rootChannelConnectionId"
+	// FieldConfirmedByUserID holds the string denoting the confirmed_by_user_id field in the database.
+	FieldConfirmedByUserID = "confirmedByUserId"
 	// FieldQuoteSocialSetID holds the string denoting the quote_social_set_id field in the database.
 	FieldQuoteSocialSetID = "quoteSocialSetId"
 	// FieldQuoteChannelConnectionID holds the string denoting the quote_channel_connection_id field in the database.
@@ -50,6 +56,9 @@ var Columns = []string{
 	FieldID,
 	FieldOrganizationID,
 	FieldRootScheduledPostID,
+	FieldRootDraftID,
+	FieldRootChannelConnectionID,
+	FieldConfirmedByUserID,
 	FieldQuoteSocialSetID,
 	FieldQuoteChannelConnectionID,
 	FieldPlatform,
@@ -95,12 +104,12 @@ var (
 // Status defines the type for the "status" enum field.
 type Status string
 
-// StatusPENDING is the default value of the Status enum.
-const DefaultStatus = StatusPENDING
+// StatusWAITING is the default value of the Status enum.
+const DefaultStatus = StatusWAITING
 
 // Status values.
 const (
-	StatusPENDING   Status = "PENDING"
+	StatusWAITING   Status = "WAITING"
 	StatusSCHEDULED Status = "SCHEDULED"
 	StatusPUBLISHED Status = "PUBLISHED"
 	StatusCANCELLED Status = "CANCELLED"
@@ -114,7 +123,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusPENDING, StatusSCHEDULED, StatusPUBLISHED, StatusCANCELLED, StatusFAILED:
+	case StatusWAITING, StatusSCHEDULED, StatusPUBLISHED, StatusCANCELLED, StatusFAILED:
 		return nil
 	default:
 		return fmt.Errorf("crossaccountquote: invalid enum value for status field: %q", s)
@@ -137,6 +146,21 @@ func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 // ByRootScheduledPostID orders the results by the root_scheduled_post_id field.
 func ByRootScheduledPostID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRootScheduledPostID, opts...).ToFunc()
+}
+
+// ByRootDraftID orders the results by the root_draft_id field.
+func ByRootDraftID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRootDraftID, opts...).ToFunc()
+}
+
+// ByRootChannelConnectionID orders the results by the root_channel_connection_id field.
+func ByRootChannelConnectionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRootChannelConnectionID, opts...).ToFunc()
+}
+
+// ByConfirmedByUserID orders the results by the confirmed_by_user_id field.
+func ByConfirmedByUserID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldConfirmedByUserID, opts...).ToFunc()
 }
 
 // ByQuoteSocialSetID orders the results by the quote_social_set_id field.

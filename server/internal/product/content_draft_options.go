@@ -21,7 +21,6 @@ var (
 	xReplySettings     = []string{"following", "mentionedUsers", "subscribers", "verified"}
 	linkedInVisibility = []string{"PUBLIC", "CONNECTIONS"}
 	numericID          = regexp.MustCompile(`^[0-9]{1,30}$`)
-	linkedInPostID     = regexp.MustCompile(`^urn:li:(?:share|ugcPost|activity):[0-9]{1,30}$`)
 	// firstCommentChannels post a comment under a live post as a follow-up.
 	firstCommentChannels = map[string]bool{"linkedin": true, "instagram": true, "facebook": true}
 )
@@ -90,8 +89,8 @@ func checkPostOptions(channel string, options *postoptions.PublishOptions, first
 		return invalid("Bluesky caption tracks belong on the first Bluesky post.")
 	case o.FirstComment != "" && !firstCommentChannels[channel]:
 		return invalid("First comments are for LinkedIn, Instagram and Facebook posts.")
-	case (o.QuoteRemoteID != "" || o.QuoteFirstPost) && channel != "x" && channel != "linkedin" && channel != "bluesky" && channel != "mastodon":
-		return invalid("Quotes are for X, LinkedIn, Bluesky and supported Mastodon servers.")
+	case (o.QuoteRemoteID != "" || o.QuoteFirstPost) && channel != "x" && channel != "linkedin" && channel != "threads" && channel != "bluesky" && channel != "mastodon":
+		return invalid("Quotes are for X, LinkedIn, Threads, Bluesky and supported Mastodon servers.")
 	}
 	if o.VideoCaptionLanguage != "" && o.VideoCaptionAssetID == "" {
 		return invalid("Choose an SRT caption file for LinkedIn captions.")
@@ -111,7 +110,7 @@ func checkPostOptions(channel string, options *postoptions.PublishOptions, first
 		if !first || o.QuoteFirstPost {
 			return invalid("Only the first post quotes another post; a later post may quote the first.")
 		}
-		if channel == "x" && !numericID.MatchString(o.QuoteRemoteID) || channel == "linkedin" && !linkedInPostID.MatchString(o.QuoteRemoteID) {
+		if (channel == "x" || channel == "linkedin" || channel == "threads") && !socialidentity.ValidQuoteTarget(channel, o.QuoteRemoteID) {
 			return invalid("The quoted post's id is not valid for " + channel + ".")
 		}
 	}
@@ -122,6 +121,9 @@ func checkPostOptions(channel string, options *postoptions.PublishOptions, first
 	}
 	if o.QuoteRemoteID != "" && channel == "mastodon" && !socialidentity.MastodonStatusURL(o.QuoteRemoteID) {
 		return invalid("Choose a native Mastodon status URL.")
+	}
+	if o.QuoteFirstPost && channel == "threads" {
+		return invalid("Threads can only quote a published post.")
 	}
 	if o.QuoteFirstPost && channel == "linkedin" {
 		return invalid("LinkedIn does not support thread finishers.")

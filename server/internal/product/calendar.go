@@ -138,6 +138,10 @@ func ensureDraftCanPlan(ctx context.Context, client *ent.Client, id string) erro
 }
 
 func ensurePlanningDestinations(ctx context.Context, client *ent.Client, draft *ent.ContentDraft) error {
+	if draft.Kind == contentdraft.KindSubstack {
+		// A date is only a reminder for a native handoff.
+		return nil
+	}
 	if len(draft.ChannelConnectionIds) == 0 {
 		return conflict("Select a connected destination in the editor before planning.")
 	}
@@ -373,6 +377,9 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 						return e
 					}
 					next.Cancelled = append(next.Cancelled, p.ID)
+				}
+				if e := unbindDraftQuotes(ctx, tx, actor.OrganizationID, d.ID, next.Cancelled); e != nil {
+					return e
 				}
 				published, e := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftID(d.ID), scheduledpost.RemotePostIDNotNil()).Exist(ctx)
 				if e != nil {

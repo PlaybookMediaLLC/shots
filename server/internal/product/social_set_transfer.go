@@ -219,7 +219,7 @@ func transferBlocked(ctx context.Context, tx *ent.Tx, org string, set *ent.Socia
 	if err != nil {
 		return "", err
 	}
-	busy, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), setPosts(set.ID, connections, drafts),
+	busy, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), setPosts(org, set.ID, connections, drafts),
 		scheduledpost.StatusIn(scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).Exist(ctx)
 	if err != nil {
 		return "", err
@@ -252,8 +252,8 @@ func transferBlockedWithBusy(ctx context.Context, tx *ent.Tx, org string, set *e
 }
 
 // setPosts matches a set's posts: by the set, its accounts or its drafts.
-func setPosts(setID string, connections, drafts []string) predicate.ScheduledPost {
-	return scheduledpost.Or(scheduledpost.SocialSetID(setID), scheduledpost.ChannelConnectionIDIn(connections...),
+func setPosts(org, setID string, connections, drafts []string) predicate.ScheduledPost {
+	return scheduledpost.Or(scheduledpost.SocialSetID(setID), accountPosts(org, connections),
 		scheduledpost.ContentDraftIDIn(drafts...))
 }
 
@@ -562,8 +562,14 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	if err != nil {
 		return nil, err
 	}
-	cancelled, err := cancelQueued(ctx, tx, actor, setPosts(set.ID, connections, drafts), "set_moved", "")
+	if err := lockQuoteSources(ctx, tx, source, connections); err != nil {
+		return nil, err
+	}
+	cancelled, err := cancelQueued(ctx, tx, actor, setPosts(source, set.ID, connections, drafts), "set_moved", "")
 	if err != nil {
+		return nil, err
+	}
+	if err := revokeAccountQuotes(ctx, tx, source, connections, false); err != nil {
 		return nil, err
 	}
 	// A post claimed between the first check and the cancellation is publishing now.
@@ -586,6 +592,7 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	for _, statement := range []string{
 		`UPDATE channel_connection SET "socialSetId"=$3, status=CASE WHEN status='ACTIVE' THEN 'DISABLED' ELSE status END, "updatedAt"=now() WHERE "organizationId"=$1 AND "socialSetId"=$2`,
 		`UPDATE scheduled_post SET "socialSetId"=$3 WHERE "organizationId"=$1 AND "socialSetId"=$2`,
+		`UPDATE cross_account_quote SET "quoteSocialSetId"=$3 WHERE "organizationId"=$1 AND "quoteSocialSetId"=$2`,
 		`UPDATE platform_social_mention SET "socialSetId"=$3 WHERE "organizationId"=$1 AND "socialSetId"=$2`,
 		`UPDATE platform_social_observation SET "socialSetId"=$3 WHERE "organizationId"=$1 AND "socialSetId"=$2`,
 	} {
@@ -596,7 +603,8 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	// A draft's published, failed and cancelled posts stay in the source;
 	// they keep a copy of the draft there, in the deleted set.
 	var history []string
-	if err := tx.PlatformQuery(ctx, `SELECT DISTINCT "contentDraftId" FROM scheduled_post WHERE "organizationId"=$1 AND "contentDraftId"=ANY($2) ORDER BY 1`,
+	if err := tx.PlatformQuery(ctx, `SELECT "contentDraftId" FROM scheduled_post WHERE "organizationId"=$1 AND "contentDraftId"=ANY($2)
+        UNION SELECT "rootDraftId" FROM cross_account_quote WHERE "organizationId"=$1 AND "rootDraftId"=ANY($2) ORDER BY 1`,
 		[]any{source, drafts}, func(row entsql.ColumnScanner) error {
 			var draft string
 			if err := row.Scan(&draft); err != nil {
@@ -630,6 +638,11 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 			FROM unnest($2::text[], $3::text[]) AS v(old_id, new_id)
 			WHERE sp."organizationId" = $1 AND sp."contentDraftId" = v.old_id`,
 			source, history, snapshots); err != nil {
+			return nil, err
+		}
+		if _, err := tx.PlatformExec(ctx, `UPDATE cross_account_quote AS q SET "rootDraftId"=v.new_id
+            FROM unnest($2::text[], $3::text[]) AS v(old_id, new_id)
+            WHERE q."organizationId"=$1 AND q."rootDraftId"=v.old_id`, source, history, snapshots); err != nil {
 			return nil, err
 		}
 	}

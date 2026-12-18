@@ -474,7 +474,14 @@ export function rankCommands(
       .slice(0, 5)
       .map((id) => commands.find((command) => command.id === id))
       .filter((command): command is Command => Boolean(command))
-    return [...first, ...commands.filter((command) => !first.includes(command))]
+    // Keep the initial list short. Individual editor tools remain available by
+    // name, through Editor tools, and in Recent after a person uses them.
+    const defaults = commands.filter(
+      (command) =>
+        !first.includes(command) &&
+        (!command.id.startsWith('editor-') || command.id === 'editor-tools')
+    )
+    return [...first, ...defaults].slice(0, 24)
   }
   return (
     commands

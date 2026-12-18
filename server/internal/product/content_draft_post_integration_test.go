@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -468,5 +470,105 @@ func TestKeyQueuedPostRechecksItsKeyWhenDue(t *testing.T) {
 	f.exec(t, `UPDATE apikey SET enabled=false WHERE id=$1`, f.key.KeyID)
 	if got := reason(); got != publishing.FailureSchedulerUnauthorized {
 		t.Fatalf("a disabled key's post=%q", got)
+	}
+}
+
+func TestCreatePostMediaLimitAppliesPerPost(t *testing.T) {
+	f := newPostFixture(t)
+	ids := make([]string, 21)
+	for i := range ids {
+		ids[i] = cuid.New()
+		f.exec(t, `INSERT INTO asset (id,"organizationId","objectKey","mediaType",bytes,status,width,height,"createdAt","updatedAt")
+			VALUES ($1,$2,$3,'image/png',1,'UPLOADED',1,1,now(),now())`, ids[i], f.org, f.org+"/"+ids[i]+".png")
+	}
+	tooMany := f.input("Too many", f.x)
+	tooMany.Posts[0].AssetIDs = ids
+	if _, err := f.repo.CreatePost(f.ctx, f.key, tooMany); err == nil || f.drafts(t) != 0 {
+		t.Fatal("a single 21-file post must fail before saving anything")
+	}
+	input := f.input("Gallery", f.x)
+	input.Posts = []PostPart{{Text: "Gallery", AssetIDs: ids[:20]}, {Text: "Behind the scenes", AssetIDs: ids[20:]}}
+	result, err := f.repo.CreatePost(f.ctx, f.key, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Scheduled) != 1 || !slices.Equal(result.Draft.AssetIDs, ids) || !slices.Equal(result.Scheduled[0].AssetIds, ids[:20]) ||
+		len(result.Scheduled[0].Replies) != 1 || !slices.Equal(result.Scheduled[0].Replies[0].AssetIDs, ids[20:]) {
+		t.Fatalf("thread selection lost: %+v", result)
+	}
+	saved, err := f.repo.UpdateContentDraft(f.ctx, f.owner, result.Draft.ID, ContentDraftUpdate{
+		BaseVersion: result.Draft.Version, AssetIDs: &ids,
+	})
+	if err != nil || !slices.Equal(saved.AssetIDs, ids) {
+		t.Fatalf("thread did not survive editor save: %+v %v", saved, err)
+	}
+	// Omitting assetIds must not let a body-only edit turn two posts into one
+	// oversized post. Keep the original split and optimistic version on refusal.
+	merged := slices.DeleteFunc(slices.Clone(saved.Body), func(node any) bool {
+		block, _ := node.(map[string]any)
+		return block["type"] == "post_break"
+	})
+	if len(merged) == len(saved.Body) {
+		t.Fatal("fixture did not contain a post break")
+	}
+	if _, err := f.repo.UpdateContentDraft(f.ctx, f.owner, saved.ID, ContentDraftUpdate{
+		BaseVersion: saved.Version, Body: &merged,
+	}); err == nil {
+		t.Fatal("body-only merge accepted 21 attachments on one post")
+	}
+	unchanged, err := f.repo.GetContentDraft(f.ctx, f.owner, saved.ID)
+	if err != nil || unchanged.Version != saved.Version || !sameJSON(saved.Body, unchanged.Body) || !slices.Equal(unchanged.AssetIDs, ids) {
+		t.Fatalf("rejected edit changed the draft: %v", err)
+	}
+}
+
+func TestNativeSubstackCalendarDraft(t *testing.T) {
+	f := newPostFixture(t)
+	const original = "https://substack.com/@cori/note/c-123"
+	input := ContentDraftInput{
+		Kind: "substack", PlainText: "A manual restack", RequestKey: cuid.New(),
+		Target: &draftdoc.Target{Kind: "substack", URL: original},
+	}
+	draft, err := f.repo.CreateContentDraft(f.ctx, f.owner, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if draft.Kind != "substack" || draft.Target == nil || draft.Target.URL != original || len(draft.ChannelConnectionIDs) != 0 {
+		t.Fatalf("manual draft took the set defaults: %+v", draft)
+	}
+	again, err := f.repo.CreateContentDraft(f.ctx, f.owner, input)
+	if err != nil || again.ID != draft.ID {
+		t.Fatalf("replayed handoff created a second draft: %+v %v", again, err)
+	}
+	planned, err := f.repo.PlanContentDraft(f.ctx, f.owner, draft.ID, ContentDraftPlanInput{
+		BaseCalendarVersion: draft.CalendarVersion, PlannedFor: &f.future, TimeZone: "America/New_York",
+	})
+	if err != nil || planned.PlannedFor == nil || !planned.PlannedFor.Equal(f.future) || planned.Status != "draft" {
+		t.Fatalf("manual draft was not planned: %+v %v", planned, err)
+	}
+	rows, err := f.repo.ListPlannedContentDrafts(f.ctx, f.owner, f.future.Add(-time.Hour), f.future.Add(time.Hour), "")
+	if err != nil || len(rows) != 1 || rows[0].ID != draft.ID || rows[0].Kind != "substack" {
+		t.Fatalf("calendar lost the native Note: %+v %v", rows, err)
+	}
+	accounts := []string{f.x}
+	if _, err := f.repo.UpdateContentDraft(f.ctx, f.owner, draft.ID, ContentDraftUpdate{
+		BaseVersion: planned.Version, ChannelConnectionIDs: &accounts,
+	}); err == nil {
+		t.Fatal("a native handoff acquired an automatic destination")
+	}
+	if _, err := f.repo.ScheduleContentDraft(f.ctx, f.owner, draft.ID, ScheduleContentDraftInput{
+		BaseCalendarVersion: planned.CalendarVersion, ScheduledFor: f.future, Version: planned.Version,
+		Targets: []ContentDraftScheduleTarget{{ChannelConnectionID: f.x, Caption: draft.PlainText}},
+	}); err == nil {
+		t.Fatal("scheduled a manual Note against a connected account")
+	}
+	var count int
+	if err := f.db.SQL.QueryRowContext(f.ctx, `SELECT count(*) FROM scheduled_post WHERE "organizationId"=$1 AND "contentDraftId"=$2`, f.org, draft.ID).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("planning wrote a publishing commitment: %d %v", count, err)
+	}
+	input.RequestKey = cuid.New()
+	input.Target.URL = "https://substack.com.other.example/@cori/note/c-123"
+	if _, err := f.repo.CreateContentDraft(f.ctx, f.owner, input); err == nil {
+		t.Fatal("an untrusted restack URL was accepted")
 	}
 }

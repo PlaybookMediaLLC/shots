@@ -9,7 +9,7 @@ import { LocalTime } from '@/components/drafts/local-time'
 import type { DraftWire } from '@/lib/content-drafts/client'
 import { readDiscussions } from '@/lib/content-drafts/discussions'
 import type { PlateBody, PlatformVersions } from '@/lib/write/document'
-import { commentAnchorExists } from '@/lib/write/comment-anchors'
+import { commentAnchorExists, commentText } from '@/lib/write/comment-anchors'
 import { commentThreads } from '@/lib/write/versions'
 import { useKeys } from '../shortcuts'
 
@@ -17,23 +17,6 @@ type Thread = TDiscussion & {
   scope?: 'draft' | 'post' | 'text'
   platform?: string
   postId?: string
-}
-
-/** A comment's text from its rich content. */
-function commentText(value: unknown): string {
-  const parts: string[] = []
-  const visit = (node: unknown) => {
-    if (Array.isArray(node)) return node.forEach(visit)
-    if (node && typeof node === 'object') {
-      const record = node as Record<string, unknown>
-      if (typeof record.text === 'string') parts.push(record.text)
-      if (record.type === 'mention' && typeof record.value === 'string')
-        parts.push(`@${record.value}`)
-      visit(record.children)
-    }
-  }
-  visit(value)
-  return parts.join('').trim()
 }
 
 /**
@@ -47,12 +30,14 @@ const EMPTY_THREADS: Thread[] = []
 export function CommentsPanel({
   draft,
   editor,
+  onReview,
   primary,
   users,
   versions,
 }: {
   draft: DraftWire
   editor: PlateEditor | null
+  onReview?: () => void
   primary: PlateBody
   users: Record<string, string>
   versions: PlatformVersions
@@ -119,6 +104,9 @@ export function CommentsPanel({
         Select text and press {mod}⇧M to comment on it. Mention a teammate with @. You can edit and
         delete only your own comments.
       </p>
+      {onReview && open.length > 0 ? (
+        <Button type="button" variant="outline" size="sm" onClick={onReview}>Address comments</Button>
+      ) : null}
       <ThreadList
         anchored={anchored}
         onAction={resolve}
@@ -203,7 +191,7 @@ function ThreadList({
                   text.
                 </p>
               ) : null}
-              <p className="text-sm text-foreground">{commentText(first?.contentRich) || ' '}</p>
+              <p className="text-sm text-foreground">{commentText(first?.contentRich).trim() || ' '}</p>
               <p className="mt-1 flex items-center justify-between text-label text-muted-foreground">
                 <span>
                   {users[first?.userId ?? ''] ?? 'Member'}
@@ -230,7 +218,7 @@ function ThreadList({
                             <span className="text-muted-foreground">
                               {users[comment.userId] ?? 'Member'}:
                             </span>{' '}
-                            {commentText(comment.contentRich)}
+                            {commentText(comment.contentRich).trim()}
                           </p>
                         ))}
                       </PopoverContent>

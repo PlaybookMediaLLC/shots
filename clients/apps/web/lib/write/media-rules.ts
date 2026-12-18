@@ -48,6 +48,8 @@ const videoProfileSchema = z.strictObject({
 
 const rulesSchema = z.object({
   maxMedia: z.number().int().positive(),
+  maxGifs: z.number().int().positive().optional(),
+  maxVideos: z.number().int().positive().optional(),
   requiresMedia: z.boolean().optional(),
   mixed: z.boolean(),
   images: z.array(z.string()),
@@ -173,7 +175,8 @@ function storyLabel(channel: DraftChannel): string {
 export function mediaProblems(
   channel: DraftChannel,
   media: MediaFacts[],
-  placement?: 'story'
+  placement?: 'story',
+  xMixedMedia = false
 ): string[] {
   const story = DESTINATION_MEDIA[channel].story
   if (placement === 'story' && !story) return [`${LABELS[channel]} takes no stories.`]
@@ -266,11 +269,24 @@ export function mediaProblems(
       return [`${label} can't publish ${item.mimeType} files.`]
     }
   }
-  if (media.length > 1 && ((gifs > 0 && rules.gif?.alone) || (videos > 0 && rules.video?.alone)))
+  const mixed = channel === 'x' && xMixedMedia
+  if (
+    !mixed &&
+    media.length > 1 &&
+    ((gifs > 0 && rules.gif?.alone) || (videos > 0 && rules.video?.alone))
+  )
     return [
       `${label} posts a video or GIF on its own. Move the other attachments to a separate post.`,
     ]
-  if (!rules.mixed && videos > 0 && images + gifs > 0)
+  if (rules.maxGifs && gifs > rules.maxGifs)
+    return [
+      `${label} takes at most ${rules.maxGifs} GIF${rules.maxGifs === 1 ? '' : 's'} per post.`,
+    ]
+  if (rules.maxVideos && videos > rules.maxVideos)
+    return [
+      `${label} takes at most ${rules.maxVideos} video${rules.maxVideos === 1 ? '' : 's'} per post.`,
+    ]
+  if (!mixed && !rules.mixed && videos > 0 && images + gifs > 0)
     return [`${label} can't mix images and video in one post.`]
   return []
 }

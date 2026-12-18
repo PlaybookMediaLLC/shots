@@ -142,31 +142,23 @@ func (c *Configuration) prepareDraftImages(ctx context.Context, actor Actor, tar
 		}
 	}
 
-	assetsByID := make(map[string]*ent.Asset, len(assetIDs))
-	if len(assetIDs) > 0 {
-		rows, err := c.client.Asset.Query().
-			Where(asset.IDIn(assetIDs...), asset.OrganizationID(actor.OrganizationID), asset.StatusEQ(asset.StatusUPLOADED)).
-			All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			assetsByID[row.ID] = row
-		}
+	assetsByID, err := loadDraftAssetsMap(ctx, c.client, actor.OrganizationID, assetIDs)
+	if err != nil {
+		return err
 	}
 
-	// Preload existing provider derivatives in one query so repeated targets
-	// never execute per-asset derivative lookups.
+	// Preload provider derivatives in pages so repeated targets never
+	// execute per-asset derivative lookups.
 	prefix := providerImagePrefix(actor.OrganizationID)
 	existingDerivatives := map[string]*ent.Asset{}
 	if len(assetIDs) > 0 {
-		derivRows, err := c.client.Asset.Query().
+		derivRows, err := readMediaAssets(ctx, c.client.Asset.Query().
 			Where(
 				asset.ParentAssetIDIn(assetIDs...),
 				asset.OrganizationID(actor.OrganizationID),
 				asset.StatusEQ(asset.StatusUPLOADED),
 				asset.ObjectKeyHasPrefix(prefix),
-			).All(ctx)
+			))
 		if err != nil {
 			return err
 		}

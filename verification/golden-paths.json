@@ -557,7 +557,10 @@
       "entryPoints": [
         "clients/apps/web/app/api/v1/content-drafts/route.ts",
         "clients/apps/web/app/api/v1/posts/route.ts",
-        "server/internal/httpapi/content_drafts.go"
+        "server/internal/httpapi/content_drafts.go",
+        "clients/apps/web/app/api/v1/content-drafts/[id]/cross-quotes/route.ts",
+        "clients/apps/web/app/api/v1/content-drafts/[id]/cross-quotes/[quoteId]/route.ts",
+        "server/internal/httpapi/audience_growth.go"
       ],
       "canonicalImplementation": [
         "clients/apps/web/lib/tenant/content-drafts.ts",
@@ -566,7 +569,14 @@
         "server/internal/product/content_draft_platform.go",
         "server/internal/product/content_draft_schedule.go",
         "server/internal/product/content_draft_recovery.go",
-        "server/internal/product/calendar.go"
+        "server/internal/product/calendar.go",
+        "server/internal/product/draft_quotes.go",
+        "server/internal/product/content_draft_post.go",
+        "server/internal/product/content_draft_move.go",
+        "server/internal/product/content_draft_repurpose.go",
+        "clients/apps/web/lib/write/linked-quotes.ts",
+        "clients/apps/web/lib/write/substack-note.ts",
+        "clients/apps/web/components/write/composer/useExclusiveEditing.ts"
       ],
       "protectedFiles": [
         "clients/apps/web/lib/tenant/content-drafts.ts",
@@ -576,7 +586,21 @@
         "server/internal/product/content_draft_platform.go",
         "server/internal/product/content_draft_schedule.go",
         "server/internal/product/content_draft_recovery.go",
-        "server/internal/product/calendar.go"
+        "server/internal/product/calendar.go",
+        "server/internal/product/draft_quotes.go",
+        "server/internal/product/content_draft_post.go",
+        "server/internal/product/content_draft_move.go",
+        "server/internal/product/content_draft_repurpose.go",
+        "clients/apps/web/lib/write/linked-quotes.ts",
+        "clients/apps/web/lib/write/substack-note.ts",
+        "clients/apps/web/components/write/composer/useExclusiveEditing.ts",
+        "clients/apps/web/lib/api/contracts/draft-quotes.ts",
+        "clients/apps/web/components/write/composer/linked-quotes.tsx",
+        "clients/apps/web/components/write/composer/substack-note.tsx",
+        "clients/apps/web/components/write/composer/substack-plan.tsx",
+        "clients/apps/web/components/plan/TimeFields.tsx",
+        "clients/apps/web/components/drafts/media-upload.ts",
+        "clients/apps/web/components/drafts/DraftEditor.tsx"
       ],
       "transitiveDependencies": [
         "server/internal/product/quota.go",
@@ -586,21 +610,28 @@
       "databaseModels": [
         "server/ent/schema/content_draft.go",
         "server/ent/schema/content_draft_revision.go",
-        "server/ent/schema/scheduledpost.go"
+        "server/ent/schema/scheduledpost.go",
+        "server/ent/schema/audience_growth.go"
       ],
       "invariants": ["INV-01", "INV-05", "INV-07"],
-      "specifications": ["verification/specs/ScheduledPostLifecycle.tla"],
+      "specifications": ["verification/specs/ScheduledPostLifecycle.tla", "verification/specs/LinkedQuoteLifecycle.tla"],
       "tests": {
         "unit": [
           "clients/apps/web/test/write-publication.test.ts",
           "clients/apps/web/test/write-autosave.test.ts",
           "clients/apps/web/test/write-calendar.test.ts",
-          "clients/apps/web/test/write-zoned-time.test.ts"
+          "clients/apps/web/test/write-zoned-time.test.ts",
+          "clients/apps/web/test/write-linked-quotes.test.ts",
+          "clients/apps/web/test/write-substack-note.test.ts",
+          "clients/apps/web/test/write-media-rules.test.ts",
+          "clients/apps/web/test/content-draft-serialize.test.ts"
         ],
         "integration": [
           "server/internal/product/content_drafts_integration_test.go",
           "server/internal/product/content_draft_schedule_integration_test.go",
-          "server/internal/product/content_draft_schedule_reliability_integration_test.go"
+          "server/internal/product/content_draft_schedule_reliability_integration_test.go",
+          "server/internal/product/audience_growth_integration_test.go",
+          "server/internal/product/content_draft_post_integration_test.go"
         ],
         "contract": [
           "clients/apps/web/test/openapi-contracts.test.ts"
@@ -608,7 +639,9 @@
         "e2e": [
           "clients/apps/web/test/e2e/write.spec.ts",
           "clients/apps/web/test/e2e/write-media.spec.ts",
-          "clients/apps/web/test/e2e/publish-editor.spec.ts"
+          "clients/apps/web/test/e2e/publish-editor.spec.ts",
+          "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+          "clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"
         ],
         "security": [
           "clients/apps/web/test/adversarial-security.test.ts"
@@ -636,7 +669,10 @@
         "clients/apps/web/app/[locale]/integrations/social/[provider]/route.ts",
         "clients/apps/web/app/api/webhooks/meta/[provider]/route.ts",
         "server/internal/httpapi/oauth.go",
-        "server/internal/httpapi/meta_callbacks.go"
+        "server/internal/httpapi/meta_callbacks.go",
+        "clients/apps/web/app/[locale]/integrations/social/bluesky/route.ts",
+        "clients/apps/web/app/oauth-client-metadata.json/route.ts",
+        "server/internal/httpapi/bluesky.go"
       ],
       "canonicalImplementation": [
         "clients/apps/web/lib/tenant/social-oauth-start.ts",
@@ -645,7 +681,12 @@
         "server/internal/socialconnect/meta_callbacks.go",
         "server/internal/publishing/oauth.go",
         "server/internal/publishing/oauth_receipts.go",
-        "server/internal/social/tenantpublishing/refresh.go"
+        "server/internal/social/tenantpublishing/refresh.go",
+        "server/internal/social/integrations/social/bluesky/oauth.go",
+        "server/internal/social/integrations/social/bluesky/dpop.go",
+        "server/internal/social/integrations/social/bluesky/connection.go",
+        "server/internal/social/integrations/social/bluesky/connection_http.go",
+        "server/internal/social/integrations/social/bluesky/provider.go"
       ],
       "protectedFiles": [
         "clients/apps/web/lib/tenant/social-oauth-start.ts",
@@ -656,7 +697,14 @@
         "server/internal/publishing/oauth.go",
         "server/internal/publishing/oauth_receipts.go",
         "server/internal/social/tenantpublishing/refresh.go",
-        "server/internal/social/credentialcipher/cipher.go"
+        "server/internal/social/credentialcipher/cipher.go",
+        "server/internal/social/integrations/social/bluesky/oauth.go",
+        "server/internal/social/integrations/social/bluesky/dpop.go",
+        "server/internal/social/integrations/social/bluesky/connection.go",
+        "server/internal/social/integrations/social/bluesky/connection_http.go",
+        "server/internal/social/integrations/social/bluesky/provider.go",
+        "server/internal/httpapi/bluesky.go",
+        "clients/apps/web/lib/api/contracts/bluesky-connections.ts"
       ],
       "transitiveDependencies": [
         "server/internal/workspaceplan/capacity.go",
@@ -680,14 +728,18 @@
         "integration": [
           "server/internal/publishing/oauth_integration_test.go",
           "server/internal/publishing/oauth_receipts_integration_test.go",
-          "server/internal/social/database/integration/refresh_state_test.go"
+          "server/internal/social/database/integration/refresh_state_test.go",
+          "server/internal/httpapi/bluesky_test.go",
+          "server/internal/social/integrations/social/bluesky/oauth_test.go"
         ],
         "contract": [
-          "clients/apps/web/test/social-oauth-contract.test.ts"
+          "clients/apps/web/test/social-oauth-contract.test.ts",
+          "clients/apps/web/test/bluesky-connection-contract.test.ts"
         ],
         "e2e": [
           "clients/apps/web/test/e2e/social-connection-identity.spec.ts",
-          "clients/apps/web/test/e2e/mastodon-connection.spec.ts"
+          "clients/apps/web/test/e2e/mastodon-connection.spec.ts",
+          "clients/apps/web/test/e2e/bluesky-connection.spec.ts"
         ],
         "security": [
           "server/internal/socialconnect/meta_callbacks_test.go"
@@ -732,7 +784,11 @@
         "server/internal/graphql/tx.go",
         "server/internal/graphql/limits.go",
         "server/internal/graphql/errors.go",
-        "server/internal/graphql/nodes.go"
+        "server/internal/graphql/nodes.go",
+        "server/internal/social/integrations/social/threads/provider.go",
+        "server/internal/social/integrations/social/x/publishing_limits.go",
+        "server/internal/socialidentity/quote.go",
+        "server/internal/socialidentity/x_content.go"
       ],
       "protectedFiles": [
         "server/internal/temporalpublishing/workflow_v2.go",
@@ -753,7 +809,12 @@
         "server/internal/graphql/errors.go",
         "server/internal/graphql/nodes.go",
         "server/internal/graphql/ent.graphql",
-        "server/internal/graphql/shots.graphql"
+        "server/internal/graphql/shots.graphql",
+        "server/internal/social/integrations/social/threads/provider.go",
+        "server/internal/social/integrations/social/x/publishing_limits.go",
+        "server/internal/socialidentity/quote.go",
+        "server/internal/socialidentity/x_content.go",
+        "server/internal/medialimits/limits.json"
       ],
       "transitiveDependencies": [
         "server/internal/publishing/auth.go",
@@ -764,10 +825,11 @@
         "server/ent/schema/scheduledpost.go",
         "server/ent/schema/publicationattempt.go",
         "server/ent/schema/post_automation_run.go",
-        "server/ent/schema/post_deletion.go"
+        "server/ent/schema/post_deletion.go",
+        "server/ent/schema/audience_growth.go"
       ],
       "invariants": ["INV-07", "INV-08", "INV-10"],
-      "specifications": ["verification/specs/ScheduledPostLifecycle.tla"],
+      "specifications": ["verification/specs/ScheduledPostLifecycle.tla", "verification/specs/LinkedQuoteLifecycle.tla"],
       "tests": {
         "unit": [
           "server/internal/temporalpublishing/workflow_v2_test.go",
@@ -778,13 +840,19 @@
           "server/internal/media/delivery_test.go",
           "server/internal/graphql/graphql_test.go",
           "server/internal/graphql/schema_test.go",
-          "server/internal/httpapi/graphql_test.go"
+          "server/internal/httpapi/graphql_test.go",
+          "server/internal/social/integrations/social/threads/provider_test.go",
+          "server/internal/social/integrations/social/x/media_source_test.go",
+          "server/internal/socialidentity/quote_test.go",
+          "server/internal/socialidentity/x_content_test.go"
         ],
         "integration": [
           "server/internal/publishing/recovery_integration_test.go",
           "server/internal/social/tenantpublishing/provider_integration_test.go",
           "server/internal/social/tenantpublishing/reconnect_integration_test.go",
-          "server/internal/graphql/integration_test.go"
+          "server/internal/graphql/integration_test.go",
+          "server/internal/product/audience_growth_integration_test.go",
+          "server/internal/product/content_draft_schedule_integration_test.go"
         ],
         "contract": [
           "server/internal/temporalpublishing/workflow_v2_replay_test.go",
@@ -1253,7 +1321,8 @@
         "clients/apps/web/app/api/ai/document/route.ts",
         "clients/apps/web/app/api/ai/document/copilot/route.ts",
         "clients/apps/web/app/api/ai/openui/email/route.ts",
-        "clients/apps/web/lib/openui/gateway.ts"
+        "clients/apps/web/lib/openui/gateway.ts",
+        "clients/apps/web/app/api/v1/content-drafts/assistant/route.ts"
       ],
       "canonicalImplementation": [
         "clients/apps/web/lib/ai/models/catalog.ts",
@@ -1266,7 +1335,10 @@
         "clients/apps/web/lib/openui/detect.ts",
         "clients/apps/web/lib/ai/assistant/turn.ts",
         "server/internal/platformai/platformai.go",
-        "server/internal/product/agent.go"
+        "server/internal/product/agent.go",
+        "clients/apps/web/lib/write/refine.ts",
+        "clients/apps/web/lib/write/review-feedback.ts",
+        "clients/apps/web/components/write/composer/review-dialog.tsx"
       ],
       "protectedFiles": [
         "clients/apps/web/app/api/ai/assistant/route.ts",
@@ -1298,7 +1370,10 @@
         "server/internal/product/assistant_threads.go",
         "server/internal/product/social_sets.go",
         "server/internal/product/voice_commands.go",
-        "server/internal/product/voice_drafts.go"
+        "server/internal/product/voice_drafts.go",
+        "clients/apps/web/lib/write/refine.ts",
+        "clients/apps/web/lib/write/review-feedback.ts",
+        "clients/apps/web/components/write/composer/review-dialog.tsx"
       ],
       "transitiveDependencies": [
         "clients/apps/web/lib/auth/access.ts",
@@ -1324,7 +1399,8 @@
           "clients/apps/web/test/assistant-stream.test.ts",
           "clients/apps/web/test/assistant-budget.test.ts",
           "clients/apps/web/test/launch-sources.test.ts",
-          "server/internal/platformai/platformai_test.go"
+          "server/internal/platformai/platformai_test.go",
+          "clients/apps/web/test/write-feedback.test.ts"
         ],
         "integration": [
           "clients/apps/web/test/openui-gateway.server.ts",
@@ -1340,7 +1416,8 @@
         "e2e": [
           "clients/apps/web/test/e2e/ai-features.spec.ts",
           "clients/apps/web/test/e2e/assistant-surfaces.spec.ts",
-          "clients/apps/web/test/e2e/ai-agents.spec.ts"
+          "clients/apps/web/test/e2e/ai-agents.spec.ts",
+          "clients/apps/web/test/e2e/typefully-preview.spec.ts"
         ],
         "security": [
           "clients/apps/web/test/adversarial-security.test.ts",

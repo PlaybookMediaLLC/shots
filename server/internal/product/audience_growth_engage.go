@@ -92,21 +92,36 @@ type SocialInboxReplyRecord struct {
 // CrossAccountQuoteRecord links a scheduled root post to a delayed quote post from
 // another account/SocialSet in the same workspace.
 type CrossAccountQuoteRecord struct {
-	ID                       string    `json:"id"`
-	RootScheduledPostID      string    `json:"rootScheduledPostId"`
-	QuoteSocialSetID         string    `json:"quoteSocialSetId"`
-	QuoteChannelConnectionID string    `json:"quoteChannelConnectionId"`
-	Platform                 string    `json:"platform"`
-	Caption                  string    `json:"caption"`
-	DelayMinutes             int       `json:"delayMinutes"`
-	Status                   string    `json:"status"`
-	ChildScheduledPostID     *string   `json:"childScheduledPostId,omitempty"`
-	FailureMessage           *string   `json:"failureMessage,omitempty"`
-	CreatedAt                time.Time `json:"createdAt"`
+	Reconfirmation           *QuoteReconfirmation `json:"reconfirmation,omitempty"`
+	ID                       string               `json:"id"`
+	RootDraftID              *string              `json:"rootDraftId,omitempty"`
+	RootChannelConnectionID  *string              `json:"rootChannelConnectionId,omitempty"`
+	RootScheduledPostID      string               `json:"rootScheduledPostId"`
+	QuoteSocialSetID         string               `json:"quoteSocialSetId"`
+	QuoteChannelConnectionID string               `json:"quoteChannelConnectionId"`
+	Platform                 string               `json:"platform"`
+	Caption                  string               `json:"caption"`
+	DelayMinutes             int                  `json:"delayMinutes"`
+	Status                   string               `json:"status"`
+	ChildScheduledPostID     *string              `json:"childScheduledPostId,omitempty"`
+	FailureMessage           *string              `json:"failureMessage,omitempty"`
+	CreatedAt                time.Time            `json:"createdAt"`
+}
+
+// QuoteReconfirmation is present when dispatch is on hold for a publisher.
+// A published post without a valid reference cannot be quoted.
+type QuoteReconfirmation struct {
+	Published bool   `json:"published"`
+	Target    string `json:"target"`
+	URL       string `json:"url,omitempty"`
 }
 
 // CrossAccountQuoteInput creates a linked pre-launch quote chain item.
 type CrossAccountQuoteInput struct {
+	ReconfirmQuoteID         string `json:"reconfirmQuoteId,omitempty"`
+	ConfirmedTarget          string `json:"confirmedTarget,omitempty"`
+	RootChannelConnectionID  string `json:"rootChannelConnectionId,omitempty"`
+	RequestKey               string `json:"requestKey,omitempty"`
 	QuoteSocialSetID         string `json:"quoteSocialSetId"`
 	QuoteChannelConnectionID string `json:"quoteChannelConnectionId"`
 	Caption                  string `json:"caption"`
@@ -1081,15 +1096,19 @@ func (c *Configuration) UpdateSocialInboxReplyStatus(ctx context.Context, actor 
 }
 
 func crossAccountQuoteRecord(row *ent.CrossAccountQuote) CrossAccountQuoteRecord {
+	status := string(row.Status)
+	if row.Status == crossaccountquote.StatusWAITING {
+		status = "PENDING"
+	}
 	return CrossAccountQuoteRecord{
-		ID:                       row.ID,
-		RootScheduledPostID:      row.RootScheduledPostID,
+		ID:                  row.ID,
+		RootScheduledPostID: row.RootScheduledPostID, RootDraftID: row.RootDraftID, RootChannelConnectionID: row.RootChannelConnectionID,
 		QuoteSocialSetID:         row.QuoteSocialSetID,
 		QuoteChannelConnectionID: row.QuoteChannelConnectionID,
 		Platform:                 row.Platform,
 		Caption:                  row.Caption,
 		DelayMinutes:             row.DelayMinutes,
-		Status:                   string(row.Status),
+		Status:                   status,
 		ChildScheduledPostID:     row.ChildScheduledPostID,
 		FailureMessage:           row.FailureMessage,
 		CreatedAt:                row.CreatedAt,
@@ -1131,174 +1150,27 @@ func (c *Configuration) ListCrossAccountQuotes(ctx context.Context, actor Actor,
 	q := c.client.CrossAccountQuote.Query().Where(
 		crossaccountquote.OrganizationID(actor.OrganizationID),
 		crossaccountquote.RootScheduledPostID(rootPostID),
+		crossaccountquote.StatusNEQ(crossaccountquote.StatusCANCELLED),
 	)
 	if len(hidden) > 0 {
 		q = q.Where(crossaccountquote.QuoteSocialSetIDNotIn(hidden...))
 	}
-	rows, err := q.Order(ent.Asc(crossaccountquote.FieldDelayMinutes), ent.Asc(crossaccountquote.FieldCreatedAt)).All(ctx)
+	rows, err := orderedQuotes(ctx, q, true)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]CrossAccountQuoteRecord, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, crossAccountQuoteRecord(r))
-	}
-	return out, nil
+	return quoteRecords(ctx, c.client, actor.OrganizationID, rows)
 }
 
 // CreateCrossAccountQuote attaches a pre-launch delayed quote post from another account
 // in the same workspace (e.g. Founder quotes Brand announcement +20 min after launch).
 func (c *Configuration) CreateCrossAccountQuote(ctx context.Context, actor Actor, rootPostID string, input CrossAccountQuoteInput) (*CrossAccountQuoteRecord, error) {
-	ctx = ensureActorViewer(ctx, actor)
-	if err := c.authorizeScheduling(ctx, actor); err != nil {
-		return nil, err
-	}
-	rootPost, err := c.visibleRootScheduledPost(ctx, actor, rootPostID)
-	if err != nil {
-		return nil, err
-	}
-	if rootPost.Status != scheduledpost.StatusDRAFT && rootPost.Status != scheduledpost.StatusSCHEDULED {
-		return nil, conflict("Cross-account quote chains can only be attached to draft or scheduled posts.")
-	}
-	quoteSet, err := visibleSocialSet(ctx, c.client, actor, input.QuoteSocialSetID)
-	if err != nil {
-		return nil, err
-	}
-	conn, err := c.client.ChannelConnection.Query().Where(
-		channelconnection.ID(input.QuoteChannelConnectionID),
-		channelconnection.OrganizationID(actor.OrganizationID),
-		channelconnection.SocialSetID(quoteSet.ID),
-		channelconnection.StatusEQ(channelconnection.StatusACTIVE),
-	).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, notFound("Target quote account not found in the selected social set.")
-	}
-	if err != nil {
-		return nil, err
-	}
-	rootPlatform := ""
-	if rootPost.Edges.ChannelConnection != nil {
-		rootPlatform = rootPost.Edges.ChannelConnection.Platform
-	}
-	rootChan := draftPlatformChannels[rootPlatform]
-	quoteChan := draftPlatformChannels[conn.Platform]
-	if rootChan == "" || quoteChan != rootChan || (quoteChan != "x" && quoteChan != "linkedin" && quoteChan != "bluesky" && quoteChan != "mastodon") {
-		return nil, invalid("Cross-account quote chains require matching accounts on X, LinkedIn, Bluesky, or Mastodon.")
-	}
-	quoteCaptionLimit := 2500
-	switch quoteChan {
-	case "x":
-		quoteCaptionLimit = 250 // reserves room for appended t.co URL (23 chars + spacing)
-	case "bluesky":
-		quoteCaptionLimit = 270
-	case "mastodon":
-		quoteCaptionLimit = 440
-	}
-	caption, err := trimText(input.Caption, quoteCaptionLimit, "quote caption")
-	if err != nil || caption == "" {
-		return nil, invalid(fmt.Sprintf("Write a quote caption under %d characters.", quoteCaptionLimit))
-	}
-	delay := input.DelayMinutes
-	if delay < 1 || delay > 10_080 {
-		return nil, invalid("Delay must be between 1 minute and 7 days.")
-	}
-	refund, err := c.ChargeMonthlyQuota(ctx, actor.OrganizationID, QuotaPosts, 1)
-	if err != nil {
-		return nil, err
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			refund()
-		}
-	}()
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	// Lock root ScheduledPost row to prevent TOCTOU race with concurrent Complete/CancelScheduledPost.
-	var lockedStatus string
-	err = tx.PlatformQuery(ctx,
-		`SELECT status FROM scheduled_post WHERE id = $1 AND "organizationId" = $2 FOR UPDATE`,
-		[]any{rootPost.ID, actor.OrganizationID},
-		func(r entsql.ColumnScanner) error { return r.Scan(&lockedStatus) },
-	)
-	if err != nil {
-		return nil, err
-	}
-	if lockedStatus != string(scheduledpost.StatusDRAFT) && lockedStatus != string(scheduledpost.StatusSCHEDULED) {
-		return nil, conflict("Cross-account quote chains can only be attached to draft or scheduled posts.")
-	}
-	row, err := tx.CrossAccountQuote.Create().
-		SetID(cuid.New()).
-		SetOrganizationID(actor.OrganizationID).
-		SetRootScheduledPostID(rootPost.ID).
-		SetQuoteSocialSetID(quoteSet.ID).
-		SetQuoteChannelConnectionID(conn.ID).
-		SetPlatform(conn.Platform).
-		SetCaption(caption).
-		SetDelayMinutes(delay).
-		SetStatus(crossaccountquote.StatusPENDING).
-		Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	committed = true
-	rec := crossAccountQuoteRecord(row)
-	return &rec, nil
+	return c.createLinkedQuote(ctx, actor, "", rootPostID, input)
 }
 
-// DeleteCrossAccountQuote cancels any materialized scheduled child post and
-// deletes a visible cross-account quote atomically.
+// DeleteCrossAccountQuote removes a quote only while the child can still be stopped.
 func (c *Configuration) DeleteCrossAccountQuote(ctx context.Context, actor Actor, rootPostID, quoteID string) error {
-	ctx = ensureActorViewer(ctx, actor)
-	if err := c.authorizeScheduling(ctx, actor); err != nil {
-		return err
-	}
-	if _, err := c.visibleRootScheduledPost(ctx, actor, rootPostID); err != nil {
-		return err
-	}
-	hidden, err := hiddenPrivateSocialSetIDs(ctx, c.client, actor)
-	if err != nil {
-		return err
-	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	q := tx.CrossAccountQuote.Query().Where(
-		crossaccountquote.ID(quoteID),
-		crossaccountquote.RootScheduledPostID(rootPostID),
-		crossaccountquote.OrganizationID(actor.OrganizationID),
-	)
-	if len(hidden) > 0 {
-		q = q.Where(crossaccountquote.QuoteSocialSetIDNotIn(hidden...))
-	}
-	row, err := q.Only(ctx)
-	if ent.IsNotFound(err) {
-		return notFound("Cross-account quote not found.")
-	}
-	if err != nil {
-		return err
-	}
-	if row.ChildScheduledPostID != nil && *row.ChildScheduledPostID != "" {
-		if _, err := tx.ScheduledPost.Update().Where(
-			scheduledpost.ID(*row.ChildScheduledPostID),
-			scheduledpost.OrganizationID(actor.OrganizationID),
-			scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED),
-		).SetStatus(scheduledpost.StatusCANCELLED).Save(ctx); err != nil {
-			return err
-		}
-	}
-	if err := tx.CrossAccountQuote.DeleteOneID(row.ID).Exec(ctx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return c.deleteLinkedQuote(ctx, actor, "", rootPostID, quoteID)
 }
 
 // ListEvergreenWinners returns top-performing published posts (>30 days old by default)

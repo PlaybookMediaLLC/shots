@@ -809,7 +809,8 @@ export function BatchWorkspace({
           staged: posts.map((post, index) => {
             const checked = intakeChecks(
               destinationsOf(sharedAccounts).map((account) => account.channel),
-              post.files
+              post.files,
+              accounts.some((account) => sharedAccounts.includes(account.id) && account.xMixedMedia)
             )
             const baseCaption = expandSpintax(sharedCaption)
             const autoCaption = post.files.reduce<string | null>(
@@ -898,7 +899,8 @@ export function BatchWorkspace({
           : sharedAccounts
         const checked = intakeChecks(
           destinationsOf(chosenAccounts).map((account) => account.channel),
-          rowFiles
+          rowFiles,
+          accounts.some((account) => chosenAccounts.includes(account.id) && account.xMixedMedia)
         )
         const baseCaption = row.caption || expandSpintax(sharedCaption)
         const autoCaption = rowFiles.reduce<string | null>(

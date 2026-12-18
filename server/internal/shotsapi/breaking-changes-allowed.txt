@@ -233,3 +233,33 @@ GET /api/v1/release-sources for the `query` request parameter `cursor`, the minL
 # and persists new workspace assets, so it requires write scope `asset:write` (and
 # `artifact:edit`) rather than read-only `artifact:read`.
 POST /api/v1/code-projects/{projectId}/render the security scope `asset:write` was added to the endpoint's security scheme `workspaceApiKey`
+
+# TF-103 and TF-112 extend the RFC 025 draft model for manual Substack Notes.
+# Clients matching every kind must handle "substack" on the draft and target.
+# All previous kinds remain valid. These entries cover response additions only.
+POST /api/v1/calendar/mutations added the new `substack` enum value to the `drafts/items/kind` response property for the response status `200`
+POST /api/v1/calendar/mutations added the new `substack` enum value to the `drafts/items/target/anyOf[subschema #1]/kind` response property for the response status `200`
+GET /api/v1/content-drafts added the new `substack` enum value to the `items/items/kind` response property for the response status `200`
+GET /api/v1/content-drafts added the new `substack` enum value to the `items/items/target/anyOf[subschema #1]/kind` response property for the response status `200`
+GET /api/v1/content-drafts added the new `substack` enum value to the `pinned/items/kind` response property for the response status `200`
+GET /api/v1/content-drafts added the new `substack` enum value to the `pinned/items/target/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /api/v1/content-drafts added the new `substack` enum value to the `kind` response property for the response status `201`
+POST /api/v1/content-drafts added the new `substack` enum value to the `target/anyOf[subschema #1]/kind` response property for the response status `201`
+GET /api/v1/content-drafts/{id} added the new `substack` enum value to the `kind` response property for the response status `200`
+GET /api/v1/content-drafts/{id} added the new `substack` enum value to the `target/anyOf[subschema #1]/kind` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id} added the new `substack` enum value to the `kind` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id} added the new `substack` enum value to the `target/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /api/v1/content-drafts/{id}/copy added the new `substack` enum value to the `draft/kind` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/copy added the new `substack` enum value to the `draft/target/anyOf[subschema #1]/kind` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/duplicate added the new `substack` enum value to the `draft/kind` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/duplicate added the new `substack` enum value to the `draft/target/anyOf[subschema #1]/kind` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/plan added the new `substack` enum value to the `kind` response property for the response status `200`
+POST /api/v1/content-drafts/{id}/plan added the new `substack` enum value to the `target/anyOf[subschema #1]/kind` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id}/properties added the new `substack` enum value to the `kind` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id}/properties added the new `substack` enum value to the `target/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /api/v1/content-drafts/{id}/revisions/{revisionId}/recover added the new `substack` enum value to the `draft/kind` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/revisions/{revisionId}/recover added the new `substack` enum value to the `draft/target/anyOf[subschema #1]/kind` response property for the response status `201`
+POST /api/v1/posts added the new `substack` enum value to the `draft/kind` response property for the response status `200`
+POST /api/v1/posts added the new `substack` enum value to the `draft/kind` response property for the response status `201`
+POST /api/v1/posts added the new `substack` enum value to the `draft/target/anyOf[subschema #1]/kind` response property for the response status `200`
+POST /api/v1/posts added the new `substack` enum value to the `draft/target/anyOf[subschema #1]/kind` response property for the response status `201`

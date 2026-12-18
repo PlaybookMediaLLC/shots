@@ -90,6 +90,21 @@ export const assistantMessageSchema = z.strictObject({
   role: z.enum(['user', 'assistant']),
 })
 
+export const MAX_REVIEW_THREADS = 20
+export const MAX_REVIEW_TEXT = 1_000
+
+/** Zero-based indices in the exact list of comments sent for review. */
+export const addressedCommentsSchema = z
+  .array(
+    z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_REVIEW_THREADS - 1)
+  )
+  .max(MAX_REVIEW_THREADS)
+  .optional()
+
 /** A writing assistant request: the conversation and the draft it is about. */
 export const assistantInputSchema = z.strictObject({
   channel: draftChannelSchema,
@@ -110,10 +125,12 @@ export const assistantInputSchema = z.strictObject({
     .refine(
       (items) =>
         items.reduce((sum, item) => sum + item.content.length, 0) <= MAX_ASSISTANT_MESSAGES_CHARS,
-      { message: `Conversation history must stay within ${MAX_ASSISTANT_MESSAGES_CHARS} characters.` }
+      {
+        message: `Conversation history must stay within ${MAX_ASSISTANT_MESSAGES_CHARS} characters.`,
+      }
     ),
   /** Open review comments the writer asked the assistant to address. */
-  openComments: z.array(z.string().max(1_000)).max(20).optional(),
+  openComments: z.array(z.string().max(MAX_REVIEW_TEXT)).max(MAX_REVIEW_THREADS).optional(),
 })
 
 /** One of {@link assistantInputSchema}. */

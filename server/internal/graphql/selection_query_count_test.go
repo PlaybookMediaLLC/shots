@@ -23,17 +23,19 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 
 	// 1. CreateCampaign selecting ONLY `{ created }` skips the post-mutation Campaign SELECT completely.
 	rec.Reset()
-	resp := doGraphQL(t, h, &tenant.owner, `mutation($input: CreateCampaignInput!) {
+	const createdOnly = `mutation($input: CreateCampaignInput!) {
 		createCampaign(input: $input) {
 			created
 		}
-	}`, map[string]any{
+	}`
+	variables := map[string]any{
 		"input": map[string]any{
 			"name":           "Skip Campaign Fetch",
 			"objective":      "Verify selection set skip",
 			"idempotencyKey": "sel-skip-1",
 		},
-	})
+	}
+	resp := doGraphQL(t, h, &tenant.owner, createdOnly, variables)
 	if len(resp.Errors) != 0 {
 		t.Fatalf("createCampaign(created only) errors: %+v", resp.Errors)
 	}
@@ -63,6 +65,28 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 	}
 	if postInsertCampaignSelects != 0 {
 		t.Fatalf("expected 0 post-insert campaign SELECTs when campaign field not selected, got %d", postInsertCampaignSelects)
+	}
+
+	// A replay needs just the workspace-scoped idempotency lookup.
+	rec.Reset()
+	replay := doGraphQL(t, h, &tenant.owner, createdOnly, variables)
+	if err := json.Unmarshal(replay.Data, &skipOut); err != nil || len(replay.Errors) != 0 || skipOut.CreateCampaign.Created {
+		t.Fatalf("expected created=false on replay: %s (%v, %v)", replay.Data, replay.Errors, err)
+	}
+	lookups := 0
+	for _, r := range rec.Snapshot() {
+		if strings.Contains(r.Query, `INSERT INTO "campaign"`) {
+			t.Fatal("replay attempted to insert a second campaign")
+		}
+		if strings.HasPrefix(r.Query, "SELECT") && strings.Contains(r.Query, `FROM "campaign"`) {
+			lookups++
+			if strings.Contains(r.Query, `"name"`) || strings.Contains(r.Query, `"objective"`) {
+				t.Fatalf("replay loaded unrequested campaign fields: %s", r.Query)
+			}
+		}
+	}
+	if lookups != 1 {
+		t.Fatalf("expected a single campaign ID lookup on replay, got %d", lookups)
 	}
 
 	// 2. CreateCampaign selecting `{ created campaign { id name release { id title } } }` projects only requested columns and eager-loads release.
@@ -110,7 +134,8 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 	if err := json.Unmarshal(resp.Data, &projOut); err != nil {
 		t.Fatalf("unmarshal projected campaign: %v", err)
 	}
-	if !projOut.CreateCampaign.Created || projOut.CreateCampaign.Campaign.Name != "Projected Campaign" || projOut.CreateCampaign.Campaign.Release.ID == "" {
+	if !projOut.CreateCampaign.Created || projOut.CreateCampaign.Campaign.Name != "Projected Campaign" || projOut.CreateCampaign.Campaign.Release.ID != internalgraphql.EncodeGlobalID(internalgraphql.NodeRelease, tenant.releaseID) ||
+		projOut.CreateCampaign.Campaign.Release.Title != "Release selset" {
 		t.Fatalf("unexpected projected campaign: %+v", projOut)
 	}
 	insertedCampaign = false
@@ -121,8 +146,10 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 			continue
 		}
 		if insertedCampaign && strings.HasPrefix(r.Query, "SELECT") && strings.Contains(r.Query, `FROM "campaign"`) {
+			if campaignSelect != "" {
+				t.Fatal("expected a single projected campaign query after creation")
+			}
 			campaignSelect = r.Query
-			break
 		}
 	}
 	if campaignSelect == "" {
@@ -207,5 +234,78 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 	}
 	if variantSelect == "" || strings.Contains(variantSelect, `"content"`) {
 		t.Fatalf("expected projected creative_variant SELECT without unselected content column, got: %s", variantSelect)
+	}
+}
+
+func TestCampaignReleaseStaysInWorkspace(t *testing.T) {
+	db := requireTestDB(t)
+	own := seedTenant(t, db, "source", 1)
+	other := seedTenant(t, db, "foreign", 1)
+	// The FK checks the release ID alone. A stale link must not expose another workspace's release.
+	db.Client.Campaign.UpdateOneID(own.campaignID).SetReleaseID(other.releaseID).ExecX(gqlTestSystemCtx())
+	srv, err := internalgraphql.NewServer(internalgraphql.Config{SQL: db.SQL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := internalgraphql.EncodeGlobalID(internalgraphql.NodeCampaign, own.campaignID)
+	resp := doGraphQL(t, srv, &own.owner, `query($id: ID!) {
+		node(id: $id) { id ... on Campaign { release { id title } } }
+	}`, map[string]any{"id": id})
+	if len(resp.Errors) != 0 {
+		t.Fatalf("campaign release lookup: %+v", resp.Errors)
+	}
+	var result struct {
+		Node struct {
+			ID      string
+			Release json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(resp.Data, &result); err != nil || result.Node.ID != id || string(result.Node.Release) != "null" {
+		t.Fatalf("expected the local campaign without a foreign release: %s (%v)", resp.Data, err)
+	}
+}
+
+func TestCampaignReleaseAliasesShareOneProjection(t *testing.T) {
+	db := requireTestDB(t)
+	tenant := seedTenant(t, db, "alias", 1)
+	drv, rec := dbtest.NewRecordingDriver(entsql.OpenDB(dialect.Postgres, db.SQL))
+	srv, err := internalgraphql.NewServer(internalgraphql.Config{Driver: drv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	campaignID := internalgraphql.EncodeGlobalID(internalgraphql.NodeCampaign, tenant.campaignID)
+	releaseID := internalgraphql.EncodeGlobalID(internalgraphql.NodeRelease, tenant.releaseID)
+	for _, tc := range []struct {
+		name, query string
+		vars        map[string]any
+	}{
+		{"node", `query($id:ID!) { node(id:$id) { ... on Campaign { FIELDS } } }`, map[string]any{"id": campaignID}},
+		{"batch", `query($ids:[ID!]!) { nodes(ids:$ids) { ... on Campaign { FIELDS } } }`, map[string]any{"ids": []string{campaignID, releaseID}}},
+		{"page", `{ campaigns(first:10) { edges { node { FIELDS } } } }`, nil},
+		{"create", `mutation($input:CreateCampaignInput!) { createCampaign(input:$input) { campaign { FIELDS } } }`,
+			map[string]any{"input": map[string]any{"name": "Alias campaign", "objective": "Projection", "releaseId": releaseID, "idempotencyKey": "alias-replay"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, fields := range []string{`named: release { title } ref: release { id }`, `ref: release { id } ... on Campaign { named: release { title } }`} {
+				rec.Reset()
+				resp := doGraphQL(t, srv, &tenant.owner, strings.Replace(tc.query, "FIELDS", fields, 1), tc.vars)
+				data := string(resp.Data)
+				if len(resp.Errors) > 0 || !strings.Contains(data, `"named":{"title":"Release alias"}`) || !strings.Contains(data, `"ref":{"id":"`+releaseID+`"}`) {
+					t.Errorf("lost release fields for %q: %s %v", fields, data, resp.Errors)
+				}
+				reads := 0
+				for _, r := range rec.Snapshot() {
+					if strings.Contains(r.Query, `FROM "release"`) && strings.Contains(r.Query, `"title"`) {
+						reads++
+						if strings.Contains(r.Query, `"benefitStatement"`) {
+							t.Errorf("unrequested release fields: %s", r.Query)
+						}
+					}
+				}
+				if reads != 1 {
+					t.Errorf("expected one projected release read per operation, got %d", reads)
+				}
+			}
+		})
 	}
 }

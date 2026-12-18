@@ -132,13 +132,21 @@ const nextConfig: NextConfig = {
             // Next.js hydration and dev HMR rely on inline scripts without per-request nonces,
             // so script-src is intentionally omitted; worker-src restricts Web Workers to
             // same-origin and blob: (used by background removal, FFmpeg, and Tesseract workers).
-            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; worker-src 'self' blob:",
+            value:
+              "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; worker-src 'self' blob:",
           },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
         ],
       },
+      // Preserve the callback's no-referrer policy through next-intl's locale rewrite.
+      ...['/integrations/social/:provider', '/:locale/integrations/social/:provider'].map(
+        (source) => ({
+          source,
+          headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+        })
+      ),
       // Share embeds exist to be framed by other sites (blogs, docs). The
       // catch-all above forbids framing, so these routes override it.
       ...['/s/:token/embed', '/:locale/s/:token/embed'].map((source) => ({

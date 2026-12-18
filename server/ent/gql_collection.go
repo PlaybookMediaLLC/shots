@@ -344,6 +344,21 @@ func (_q *CampaignQuery) collectField(ctx context.Context, oneNode bool, opCtx *
 	)
 	for _, field := range graphql.CollectFields(opCtx, collected.Selections, satisfies) {
 		switch field.Name {
+
+		case "release":
+			var (
+				alias = field.Alias
+				path  = append(path, alias)
+				query = (&ReleaseClient{config: _q.config}).Query()
+			)
+			if err := query.collectField(ctx, oneNode, opCtx, field, path, mayAddCondition(satisfies, releaseImplementors)...); err != nil {
+				return err
+			}
+			_q.withRelease = query
+			if _, ok := fieldSeen[campaign.FieldReleaseID]; !ok {
+				selectedFields = append(selectedFields, campaign.FieldReleaseID)
+				fieldSeen[campaign.FieldReleaseID] = struct{}{}
+			}
 		case "organizationID":
 			if _, ok := fieldSeen[campaign.FieldOrganizationID]; !ok {
 				selectedFields = append(selectedFields, campaign.FieldOrganizationID)

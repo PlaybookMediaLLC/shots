@@ -51,7 +51,8 @@ func (Campaign) Fields() []ent.Field {
 
 func (Campaign) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("release", Release.Type).Ref("campaigns").Field("release_id").Unique().Annotations(entgql.Skip(entgql.SkipAll)),
+		// Allow a release selection without adding filters, mutation inputs or the reverse edge.
+		edge.From("release", Release.Type).Ref("campaigns").Field("release_id").Unique().Annotations(entgql.Skip(^entgql.SkipType)),
 		edge.From("product_surface", ProductSurface.Type).Ref("campaigns").Field("product_surface_id").Unique(),
 		edge.To("angles", ContentAngle.Type),
 		edge.To("posts", CampaignPost.Type),

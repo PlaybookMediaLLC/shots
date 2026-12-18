@@ -8,6 +8,8 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
@@ -199,4 +201,65 @@ func draftMediaKinds(ctx context.Context, assets *ent.AssetClient, organizationI
 // draftMediaBlock is the body block that attaches an asset to a post.
 func draftMediaBlock(kind, id string) map[string]any {
 	return map[string]any{"type": kind, "assetId": id, "url": "/api/v1/assets/" + id + "/content", "children": []any{map[string]any{"text": ""}}}
+}
+
+// DraftTargetPreview is computed for one authenticated viewer. It never enters
+// the editable target, draft revisions, or a shared draft's public response.
+type DraftTargetPreview struct {
+	RemoteID string                  `json:"remoteId"`
+	Text     string                  `json:"text"`
+	Media    []DraftTargetAttachment `json:"media"`
+}
+
+type DraftTargetAttachment struct {
+	AssetID   string `json:"assetId"`
+	MediaType string `json:"mediaType"`
+	Alt       string `json:"alt"`
+}
+
+func (c *Configuration) draftTargetPreview(ctx context.Context, actor Actor, row *ent.ContentDraft) (*DraftTargetPreview, error) {
+	target := row.Target
+	if row.Kind != contentdraft.KindQuote && row.Kind != contentdraft.KindReply || target == nil || target.Platform != "x" || target.RemoteID == "" {
+		return nil, nil
+	}
+	sets, err := c.visibleSocialSetIDs(ctx, actor)
+	if err != nil || len(sets) == 0 {
+		return nil, err
+	}
+	org := actor.OrganizationID
+	post, err := c.client.ScheduledPost.Query().Where(
+		scheduledpost.OrganizationID(org), scheduledpost.SocialSetIDIn(sets...),
+		scheduledpost.HasContentDraftWith(contentdraft.OrganizationID(org), contentdraft.SocialSetIDIn(sets...)),
+		scheduledpost.HasChannelConnectionWith(channelconnection.OrganizationID(org), channelconnection.SocialSetIDIn(sets...), channelconnection.PlatformIn("x", "twitter")),
+		scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED), scheduledpost.DeletedAtIsNil(), scheduledpost.RemotePostID(target.RemoteID),
+	).Select(scheduledpost.FieldAssetIds, scheduledpost.FieldAssetID, scheduledpost.FieldCaption).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := &DraftTargetPreview{RemoteID: target.RemoteID, Text: post.Caption, Media: []DraftTargetAttachment{}}
+	ids := post.AssetIds
+	if len(ids) == 0 && post.AssetID != nil {
+		ids = []string{*post.AssetID}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	assets, err := c.client.Asset.Query().Where(asset.OrganizationID(org), asset.IDIn(ids...), asset.StatusEQ(asset.StatusUPLOADED)).
+		Select(asset.FieldID, asset.FieldMediaType, asset.FieldAltText).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]*ent.Asset, len(assets))
+	for _, a := range assets {
+		byID[a.ID] = a
+	}
+	for _, id := range ids {
+		if a := byID[id]; a != nil {
+			out.Media = append(out.Media, DraftTargetAttachment{AssetID: a.ID, MediaType: a.MediaType, Alt: optionalText(a.AltText)})
+		}
+	}
+	return out, nil
 }

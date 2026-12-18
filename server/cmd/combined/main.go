@@ -31,10 +31,11 @@ const (
 	cgroupUnlimitedV1 = int64(1) << 60
 )
 
-// socialCredentialKeys let the worker open sealed channel tokens and refresh
-// them. Production sets them without a TENANT_ twin; see
+// Share the origin and app grants used for refresh and publishing, along with
+// channel credentials. Production can set them without a TENANT_ twin. See
 // infra/digitalocean/consolidate-live-spec.py.
-var socialCredentialKeys = []string{
+var socialWorkerKeys = []string{
+	"FRONTEND_URL", "PLATFORM_X_ENTERPRISE_QUOTES_ENABLED", "PLATFORM_X_MIXED_MEDIA_ENABLED", "PLATFORM_THREADS_QUOTES_ENABLED",
 	"PLATFORM_SOCIAL_ENCRYPTION_KEY", "PLATFORM_SOCIAL_ENCRYPTION_PREVIOUS_KEY",
 	"LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET", "PLATFORM_LINKEDIN_PAGE_CLIENT_ID", "PLATFORM_LINKEDIN_PAGE_CLIENT_SECRET",
 	"X_API_KEY", "X_API_SECRET", "TIKTOK_CLIENT_ID", "TIKTOK_CLIENT_SECRET", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET",
@@ -153,7 +154,7 @@ func publishingEnv(environ []string) ([]string, error) {
 	// GOMEMLIMIT overrides, and the social credentials; a TENANT_ twin still wins.
 	for _, item := range environ {
 		key, _, _ := strings.Cut(item, "=")
-		if (strings.HasPrefix(key, "OTEL_") || key == "SERVICE_VERSION" || key == "GOMEMLIMIT" || slices.Contains(socialCredentialKeys, key)) && !hasEnv(result, key) {
+		if (strings.HasPrefix(key, "OTEL_") || key == "SERVICE_VERSION" || key == "GOMEMLIMIT" || slices.Contains(socialWorkerKeys, key)) && !hasEnv(result, key) {
 			result = append(result, item)
 		}
 	}

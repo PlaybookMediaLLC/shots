@@ -38,6 +38,9 @@ func (c *Configuration) SwapContentDraftPosts(ctx context.Context, actor Actor, 
 	// All overlapping swaps claim rows in the same order to avoid deadlocks.
 	ids := []string{firstID, secondID}
 	sort.Strings(ids)
+	if err := publishing.LockPostDrafts(ctx, tx, actor.OrganizationID, ids); err != nil {
+		return nil, err
+	}
 	posts, err := tx.ScheduledPost.Query().
 		Where(
 			scheduledpost.IDIn(ids...),
@@ -153,6 +156,9 @@ func replaceQueuedDraftPostAt(ctx context.Context, tx *ent.Tx, actor Actor, post
 	}
 	moved, err := create.Save(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := bindDraftQuotes(ctx, tx, moved, []string{post.ID}); err != nil {
 		return nil, err
 	}
 	if err := recordProductActivity(ctx, tx, actor, kind, action, "scheduled_post", moved.ID,

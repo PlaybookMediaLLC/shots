@@ -13,6 +13,7 @@ import {
   enableTwoFactor,
   expect,
   expectSaved,
+  galleryFiles,
   getActiveOrganizationId,
   png,
   test,
@@ -336,6 +337,10 @@ test('the backend worker publishes draft photos, video, and ordered images once 
     const clip = await upload(mp4, 'video/mp4', 'clip.mp4')
     const first = await upload(red, 'image/png', 'red.png')
     const last = await upload(blue, 'image/png', 'blue.png')
+    const gallery: (typeof photo)[] = []
+    for (const file of await galleryFiles()) {
+      gallery.push(await upload(file.buffer, file.mimeType, file.name))
+    }
     const tiktokConnection = await connect(page, bootstrap.tiktokDestinationId, 'tiktok')
     const youtubeConnection = await connect(page, bootstrap.youtubeDestinationId, 'youtube')
     const drafts = [
@@ -375,6 +380,7 @@ test('the backend worker publishes draft photos, video, and ordered images once 
       },
       // Not the upload order, so the post's order is the draft's.
       { caption: 'Three images, in order.', media: [first, photo, last] },
+      { caption: 'Twenty photos in reverse upload order.', media: gallery.reverse() },
     ]
 
     const postIds: string[] = []

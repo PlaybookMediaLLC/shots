@@ -741,3 +741,134 @@ test('a successful response must acknowledge the saved body, revision and audien
   assert.equal(editor.state.saveState, 'saved')
   await editor.unmount()
 })
+
+test('live autosave keeps a newer reply when a save races with local resolution', async (t) => {
+  const editor = await mount(true)
+  const thread = {
+    id: 'review-thread',
+    createdAt: new Date(),
+    userId: 'writer',
+    isResolved: false,
+    comments: [{ id: 'first', createdAt: new Date(), userId: 'writer', text: 'Tighten this' }],
+  }
+  const baseline = { ...draft, version: 2, discussions: { threads: [thread], users: {} } }
+  const latest = {
+    ...baseline,
+    version: 3,
+    discussions: {
+      threads: [
+        {
+          ...thread,
+          comments: [
+            ...thread.comments,
+            { id: 'newer', createdAt: new Date(), userId: 'peer', text: 'Keep this sentence.' },
+          ],
+        },
+      ],
+      users: {},
+    },
+  }
+  const save = t.mock.method(draftsApi, 'save', async (_id: string, input: DraftSave) => {
+    if (input.baseVersion === 2) throw new DraftRequestError('Conflict', 409)
+    return { ...latest, ...input, version: 4 }
+  })
+  t.mock.method(draftsApi, 'get', async () => latest)
+  await act(async () => editor.state.setServer(baseline))
+  await act(async () => {
+    editor.state.onDiscussionsChange({ threads: [{ ...thread, isResolved: true }], users: {} })
+    await assert.rejects(editor.state.flush(), /conflicts/)
+  })
+  assert.equal(save.mock.callCount(), 1)
+  assert.equal(editor.state.discussions.current.threads[0].isResolved, false)
+  assert.deepEqual(
+    editor.state.discussions.current.threads[0].comments.map((c) => c.id),
+    ['first', 'newer']
+  )
+  await act(async () => editor.state.discardConflict())
+  await editor.unmount()
+})
+
+// Two tabs save from the same revision with independent feedback and platform changes.
+for (const change of ['reply', 'version', 'edit'] as const) {
+  test(`live autosave reconciles a remote reply with a local ${change}`, async (t) => {
+    const createdAt = new Date()
+    const first = { id: 'first', createdAt, userId: 'writer', text: 'Which day?' }
+    const thread = {
+      id: 'question',
+      createdAt,
+      userId: 'writer',
+      isResolved: false,
+      comments: [first],
+    }
+    const baseline = { ...draft, version: 2, discussions: { threads: [thread], users: {} } }
+    const remote = {
+      ...thread,
+      comments: [
+        { ...first, text: change === 'edit' ? 'Remote wording' : first.text },
+        { ...first, id: 'peer', userId: 'reviewer', text: 'Thursday' },
+      ],
+    }
+    let stored = {
+      ...baseline,
+      version: 3,
+      discussions: { threads: [remote], users: {} },
+    } as DraftWire
+    t.mock.method(draftsApi, 'save', async (_id: string, input: DraftSave) => {
+      if (input.baseVersion !== stored.version) throw new DraftRequestError('Conflict', 409)
+      stored = { ...stored, ...input, version: stored.version + 1 } as DraftWire
+      return stored
+    })
+    t.mock.method(draftsApi, 'get', async () => stored)
+    const editor = await mount(true)
+    try {
+      await act(async () => editor.state.setServer(baseline))
+      await act(async () => {
+        if (change === 'version')
+          editor.state.update({
+            versions: {
+              schemaVersion: 1,
+              versions: [
+                { channel: 'linkedin', mode: 'manual', body: paragraph('Keep my LinkedIn edit') },
+              ],
+            },
+          })
+        else
+          editor.state.onDiscussionsChange({
+            threads: [
+              {
+                ...thread,
+                comments:
+                  change === 'edit'
+                    ? [{ ...first, text: 'My unsaved wording' }]
+                    : [first, { ...first, id: 'mine', text: 'Friday' }],
+              },
+            ],
+            users: {},
+          })
+        if (change === 'edit') await assert.rejects(editor.state.flush(), /conflicts/)
+        else await editor.state.flush()
+      })
+      const text = JSON.stringify(stored.discussions)
+      assert.match(text, /Thursday/)
+      if (change === 'edit') {
+        assert.equal(stored.version, 3)
+        assert.match(text, /Remote wording/)
+        assert.match(JSON.stringify(editor.state.conflict), /My unsaved wording/)
+        await act(async () => editor.state.discardConflict())
+      } else {
+        assert.equal(stored.version, 4)
+        assert.equal(editor.state.conflict, null)
+        if (change === 'version')
+          assert.match(JSON.stringify(stored.platformVersions), /Keep my LinkedIn edit/)
+        else
+          assert.deepEqual(
+            editor.state.discussions.current.threads[0].comments.map((c) => c.id),
+            ['first', 'peer', 'mine']
+          )
+      }
+    } finally {
+      if (editor.state.conflict) await act(async () => editor.state.discardConflict())
+      await editor.unmount()
+    }
+  })
+}

@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 
-	gql "github.com/99designs/gqlgen/graphql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
@@ -18,7 +17,6 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/graphql/generated"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/graphql/model"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
-	"github.com/vektah/gqlparser/v2/ast"
 )
 
 // CancelScheduledPost is the resolver for the cancelScheduledPost field.
@@ -112,7 +110,7 @@ func (r *mutationResolver) CreateCampaign(ctx context.Context, input model.Creat
 	}
 
 	cfg := product.NewConfiguration(txClient)
-	detail, err := cfg.CreateCampaign(ctx, actor, prodInput)
+	result, err := cfg.CreateCampaignRecord(ctx, actor, prodInput)
 	if err != nil {
 		return nil, err
 	}
@@ -120,8 +118,8 @@ func (r *mutationResolver) CreateCampaign(ctx context.Context, input model.Creat
 	if campaignCtx, selected := payloadSubFieldContext(ctx, "CreateCampaignPayload", "campaign"); selected {
 		q, qErr := txClient.Campaign.Query().
 			ForOrganization(actor.OrganizationID).
-			Where(campaign.ID(detail.ID)).
-			CollectFields(campaignCtx, "Campaign", "Node")
+			Where(campaign.ID(result.ID)).
+			CollectFields(campaignProjection(campaignCtx), "Campaign", "Node")
 		if qErr != nil {
 			return nil, qErr
 		}
@@ -132,7 +130,7 @@ func (r *mutationResolver) CreateCampaign(ctx context.Context, input model.Creat
 	}
 	return &model.CreateCampaignPayload{
 		Campaign: row,
-		Created:  detail.Created != nil && *detail.Created,
+		Created:  result.Created,
 	}, nil
 }
 
@@ -197,43 +195,3 @@ func (r *mutationResolver) DecideCreativeVariant(ctx context.Context, id string,
 func (r *Resolver) Mutation() generated.MutationResolver { return &mutationResolver{r} }
 
 type mutationResolver struct{ *Resolver }
-
-// payloadSubFieldContext builds a child gqlgen FieldContext for a named field
-// on a mutation payload type so Ent's CollectFields projects only requested
-// columns and eager-loads requested edges. When running inside GraphQL and
-// fieldName is absent from the selection set, selected is false so the caller
-// can skip the query completely. Outside GraphQL execution (fc == nil),
-// selected is true with ctx unchanged.
-func payloadSubFieldContext(ctx context.Context, payloadType, fieldName string) (context.Context, bool) {
-	fc := gql.GetFieldContext(ctx)
-	if fc == nil {
-		return ctx, true
-	}
-	opCtx := gql.GetOperationContext(ctx)
-	if opCtx == nil {
-		return ctx, true
-	}
-	var (
-		matched    *gql.CollectedField
-		selections ast.SelectionSet
-	)
-	for _, f := range gql.CollectFields(opCtx, fc.Field.Selections, []string{payloadType}) {
-		if f.Name != fieldName {
-			continue
-		}
-		if matched == nil {
-			cp := f
-			matched = &cp
-		}
-		selections = append(selections, f.Selections...)
-	}
-	if matched == nil {
-		return nil, false
-	}
-	matched.Selections = selections
-	subFC := &gql.FieldContext{
-		Parent: fc,
-		Field:  *matched,
-	}
-	return gql.WithFieldContext(ctx, subFC), true
-}

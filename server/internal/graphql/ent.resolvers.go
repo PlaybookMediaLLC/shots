@@ -51,9 +51,12 @@ func (r *queryResolver) Node(ctx context.Context, id string) (ent.Noder, error) 
 	if err != nil {
 		return nil, err
 	}
-	_, table, rawID, err := DecodeGlobalID(id)
+	nodeType, table, rawID, err := DecodeGlobalID(id)
 	if err != nil {
 		return nil, err
+	}
+	if nodeType == NodeCampaign {
+		ctx = campaignProjection(ctx)
 	}
 	node, err := r.readClient.Noder(ctx, rawID, ent.WithFixedNodeType(table))
 	if ent.IsNotFound(err) {
@@ -182,7 +185,7 @@ func (r *queryResolver) Campaigns(ctx context.Context, after *entgql.Cursor[stri
 	}
 	return r.readClient.Campaign.Query().
 		ForOrganization(actor.OrganizationID).
-		Paginate(ctx, after, first, before, last,
+		Paginate(campaignProjection(ctx, "edges", "node"), after, first, before, last,
 			ent.WithCampaignOrder(orderBy),
 			ent.WithCampaignFilter(where.Filter),
 		)

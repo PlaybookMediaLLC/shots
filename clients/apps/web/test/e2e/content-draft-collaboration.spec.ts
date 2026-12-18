@@ -2,6 +2,7 @@ import { HocuspocusProvider, MessageType } from '@hocuspocus/provider'
 import {
   acceptInvitation,
   apiRequest,
+  chooseOption,
   createWorkspace,
   db,
   draftEditor,
@@ -606,3 +607,405 @@ test(
     await expect(draftEditor(page)).toContainText('Shared draft.')
   }
 )
+
+test('TF-086: exclusive editing follows the tab and releases on leaving the live draft', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+    platformVersions: {
+      schemaVersion: 1,
+      versions: [
+        {
+          channel: 'linkedin',
+          mode: 'manual',
+          body: [
+            { type: 'post_break', id: 'li_intro', children: [{ text: '' }] },
+            { type: 'p', children: [{ text: 'LinkedIn version.' }] },
+          ],
+        },
+      ],
+    },
+  })
+  await draftEditor(page).click()
+  await page.keyboard.insertText('First paragraph.')
+  await expectSaved(page)
+  const other = await page.context().newPage()
+  const claim = async (tab: Page) => {
+    await tab.getByRole('button', { name: 'More draft actions' }).click()
+    await tab.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    await expect(tab.getByTestId('editing-reservation')).toContainText('editing on your own')
+  }
+  const body = (tab: Page) => tab.locator('[contenteditable="true"][aria-label="Draft body"]')
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(body(other)).toContainText('First paragraph.')
+    await claim(page)
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(body(other)).toHaveCount(0)
+    await endOfText(page, 'First paragraph.')
+    await page.keyboard.insertText(' From one tab.')
+    await expect(
+      other.getByText('First paragraph. From one tab.', { exact: true }).first()
+    ).toBeVisible()
+    await expectSaved(page)
+    await other.getByTestId('platform-tab-linkedin').click()
+    await expect(other.getByText('LinkedIn version.', { exact: true }).first()).toBeVisible()
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(body(other)).toHaveCount(0)
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeDisabled()
+    await expect(
+      other
+        .getByRole('button', { name: /Publish now/ })
+        .filter({ visible: true })
+        .and(other.locator(':enabled'))
+    ).toHaveCount(0)
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    await expect(body(other)).toHaveCount(1)
+    await expect(body(other)).toContainText('LinkedIn version.')
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeEnabled()
+    await other.getByRole('button', { name: /Resync with X/ }).click()
+    const replace = other.getByRole('button', { name: /Replace with X/ })
+    await expect(replace).toBeVisible()
+    await claim(page)
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(replace).toHaveCount(0)
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    await expect(body(other)).toContainText('LinkedIn version.')
+    await expect(replace).toHaveCount(0)
+    await other.reload()
+    await other.getByTestId('platform-tab-linkedin').click()
+    await expect(body(other)).toContainText('LinkedIn version.')
+    await claim(other)
+    await other.getByTestId('platform-tab-x').click()
+    await expect(other.getByTestId('editing-reservation')).toContainText('editing on your own')
+    await expect(body(page)).toHaveCount(0)
+  } finally {
+    await other.close()
+  }
+  await expect(body(page)).toHaveCount(1, { timeout: 40000 })
+  await expect(body(page)).toContainText('First paragraph. From one tab.')
+})
+
+for (const kind of ['poll', 'paste', 'audience', 'numbering'] as const) {
+  test(`TF-086: a reservation closes an open ${kind} edit and keeps both versions unchanged`, async ({
+    page,
+    startWorkspace,
+  }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const id = await openNewDraft(page, {
+      primaryPlatform: 'x',
+      channelConnectionIds: [channels.x, channels.linkedin],
+    })
+    await draftEditor(page).click()
+    await page.keyboard.insertText('Choose a release date.')
+    if (kind === 'poll') {
+      await page
+        .getByRole('toolbar', { name: 'Post 1 tools', exact: true })
+        .getByRole('button', { name: 'Add a poll', exact: true })
+        .click()
+      await page.getByRole('button', { name: 'Add poll', exact: true }).click()
+      await page.getByLabel('Poll option 1').fill('Friday')
+      await page.getByLabel('Poll option 2').fill('Monday')
+      await page.keyboard.press('Escape')
+    }
+    await expectSaved(page)
+    const stored = async () =>
+      z
+        .object({
+          body: z.array(z.unknown()),
+          platformVersions: z.unknown(),
+          plainText: z.string(),
+        })
+        .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+    const before = await stored()
+    const other = await page.context().newPage()
+    try {
+      await other.goto(`/publish/${id}`)
+      await expect(draftEditor(other)).toContainText('Choose a release date.')
+      const edit = await (async () => {
+        if (kind === 'audience' || kind === 'numbering') {
+          await other.getByTestId('options-chip').click()
+          if (kind === 'numbering') {
+            await other.getByRole('button', { name: /Auto-numbering/ }).click()
+            return other.getByLabel('Enable auto-numbering')
+          }
+          await other.getByRole('button', { name: 'Audience: everyone', exact: true }).click()
+          await other.getByLabel('Community URL or id').fill('42')
+          return other.getByRole('button', { name: 'Post to this community' })
+        }
+        await other.getByRole('button', { name: 'More draft actions' }).click()
+        await other
+          .getByRole('menuitem', {
+            name: kind === 'paste' ? 'Paste as thread…' : 'Copy poll to channel…',
+          })
+          .click()
+        if (kind === 'paste') {
+          await other.getByLabel('Thread text').fill('Unapproved text.')
+        } else {
+          await chooseOption(other.getByLabel('Poll destination'), 'linkedin')
+          await other.getByLabel('Poll question').fill('Which date?')
+        }
+        return other.getByRole('button', {
+          name: kind === 'paste' ? /Append 1 post/ : 'Review destination version',
+        })
+      })()
+      await expect(edit).toBeEnabled()
+      await page.getByRole('button', { name: 'More draft actions' }).click()
+      await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+      await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+      await expect(edit).toHaveCount(0)
+      await page.getByRole('button', { name: 'Allow shared editing' }).click()
+      await expect(draftEditor(other)).toContainText('Choose a release date.')
+      await expect(edit).toHaveCount(0)
+      expect(await stored()).toEqual(before)
+    } finally {
+      await other.close()
+    }
+  })
+}
+
+// Keep the original provider response, controlling only when the editor receives it.
+for (const state of ['open', 'pending'] as const) {
+  test(`TF-086: reserving a draft retires the ${state} LinkedIn rewrite`, async ({
+    page,
+    startWorkspace,
+  }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const id = await openNewDraft(page, {
+      primaryPlatform: 'x',
+      channelConnectionIds: [channels.x, channels.linkedin],
+    })
+    await draftEditor(page).click()
+    await page.keyboard.insertText('Ship on Friday.')
+    await expectSaved(page)
+    const stored = async () =>
+      z
+        .object({
+          body: z.array(z.unknown()),
+          plainText: z.string(),
+          platformVersions: z.unknown(),
+        })
+        .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+    const before = await stored()
+    const other = await page.context().newPage()
+    const release = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<void>()
+    try {
+      await other.goto(`/publish/${id}`)
+      await expect(draftEditor(other)).toContainText('Ship on Friday.')
+      await draftEditor(other).click()
+      await settleSelection(other)
+      if (state === 'pending') {
+        await other.route('**/api/v1/content-drafts/refine', async (route) => {
+          const response = await route.fetch()
+          started.resolve()
+          await release.promise
+          await route.fulfill({ response })
+        })
+      }
+      const result = other.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/v1/content-drafts/refine') &&
+          response.request().method() === 'POST',
+        { timeout: 60_000 }
+      )
+      await other.getByRole('button', { name: 'Ask AI', exact: true }).click()
+      await other.getByRole('option', { name: 'Rewrite for LinkedIn', exact: true }).click()
+      const review = other.getByTestId('refine-review')
+      if (state === 'pending') await started.promise
+      else await expect(review).toContainText('(refined)', { timeout: 60_000 })
+      await page.getByRole('button', { name: 'More draft actions' }).click()
+      await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+      await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+      await expect(review).toHaveCount(0)
+      await page.getByRole('button', { name: 'Allow shared editing' }).click()
+      await expect(other.getByTestId('editing-reservation')).toHaveCount(0)
+      release.resolve()
+      expect((await result).ok()).toBeTruthy()
+      await expect(other.getByText('Rewriting…', { exact: true })).toHaveCount(0)
+      await expect(review).toHaveCount(0)
+      expect(await stored()).toEqual(before)
+    } finally {
+      release.resolve()
+      await other.close()
+    }
+  })
+}
+
+test('TF-086: a merged manual version stays current through the next keystroke', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+    platformVersions: {
+      schemaVersion: 1,
+      versions: [
+        {
+          channel: 'linkedin',
+          mode: 'manual',
+          body: [
+            { type: 'post_break', id: 'manual_rebase', children: [{ text: '' }] },
+            { type: 'p', children: [{ text: 'First version.' }] },
+          ],
+        },
+      ],
+    },
+  })
+  const other = await page.context().newPage()
+  const stored = async () =>
+    z
+      .object({ title: z.string(), platformVersions: z.unknown() })
+      .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+  try {
+    await other.goto(`/publish/${id}`)
+    for (const tab of [page, other]) {
+      await tab.getByTestId('platform-tab-linkedin').click()
+      await expect(draftEditor(tab)).toContainText('First version.')
+    }
+    await endOfText(page, 'First version.')
+    await page.keyboard.insertText(' Added by the first writer.')
+    await expect
+      .poll(async () => JSON.stringify((await stored()).platformVersions))
+      .toContain('Added by the first writer.')
+    await other.getByLabel('Draft title', { exact: true }).fill('Title from the second writer')
+    await expect.poll(async () => (await stored()).title).toBe('Title from the second writer')
+    await expectSaved(other)
+    const text = 'First version. Added by the first writer.'
+    await expect(draftEditor(other)).toContainText(text)
+    await endOfText(other, text)
+    await other.keyboard.insertText(' And by the second.')
+    await expect
+      .poll(async () => JSON.stringify((await stored()).platformVersions))
+      .toContain(text + ' And by the second.')
+    await page.reload()
+    await page.getByTestId('platform-tab-linkedin').click()
+    await expect(draftEditor(page)).toContainText(text + ' And by the second.')
+  } finally {
+    await other.close()
+  }
+})
+
+test('TF-086: the reservation owner can accept and undo a LinkedIn rewrite without releasing the room', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+  })
+  await draftEditor(page).click()
+  await page.keyboard.insertText('Ship tomorrow.')
+  await expectSaved(page)
+  const stored = async () =>
+    z
+      .object({ plainText: z.string(), platformVersions: z.unknown() })
+      .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+  const other = await page.context().newPage()
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(draftEditor(other)).toContainText('Ship tomorrow.')
+    await page.getByRole('button', { name: 'More draft actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    const checkReservation = async () => {
+      await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+      await expect(other.getByLabel('Draft title', { exact: true })).toBeDisabled()
+      await expect(page.getByTestId('editing-reservation')).toContainText('editing on your own')
+    }
+    await checkReservation()
+    await draftEditor(page).click()
+    await settleSelection(page)
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
+    await page.getByRole('option', { name: 'Rewrite for LinkedIn', exact: true }).click()
+    const review = page.getByTestId('refine-review')
+    await expect(review).toContainText('(refined)', { timeout: 60_000 })
+    await review.getByRole('button', { name: 'Accept' }).click()
+    await expect(draftEditor(page)).toContainText('(refined)')
+    const undo = page
+      .getByRole('button', { name: 'Undo', exact: true })
+      .filter({ visible: true })
+      .last()
+    await undo.hover()
+    await expect
+      .poll(async () => JSON.stringify((await stored()).platformVersions))
+      .toContain('(refined)')
+    await checkReservation()
+    await undo.click()
+    await expect
+      .poll(async () => JSON.stringify((await stored()).platformVersions))
+      .not.toContain('(refined)')
+    expect((await stored()).plainText).toBe('Ship tomorrow.')
+    await checkReservation()
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeEnabled()
+  } finally {
+    await other.close()
+  }
+})
+
+test('TF-086: a pending rewrite cannot overwrite a merged LinkedIn version', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+  })
+  await draftEditor(page).click()
+  await page.keyboard.insertText('Ship on Friday.')
+  await expectSaved(page)
+  const stored = async () =>
+    z
+      .object({ title: z.string(), platformVersions: z.unknown() })
+      .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+  const other = await page.context().newPage()
+  const release = Promise.withResolvers<void>()
+  const pending = Promise.withResolvers<void>()
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(draftEditor(other)).toContainText('Ship on Friday.')
+    await other.route('**/api/v1/content-drafts/refine', async (route) => {
+      const response = await route.fetch()
+      pending.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    })
+    await draftEditor(other).click()
+    await settleSelection(other)
+    await other.getByRole('button', { name: 'Ask AI', exact: true }).click()
+    await other.getByRole('option', { name: 'Rewrite for LinkedIn', exact: true }).click()
+    await pending.promise
+    await page.getByTestId('platform-tab-linkedin').click()
+    await page.getByRole('button', { name: 'Edit for LinkedIn independently' }).click()
+    await endOfText(page, 'Ship on Friday.')
+    await page.keyboard.insertText(' Approved by the first writer.')
+    await expect
+      .poll(async () => JSON.stringify((await stored()).platformVersions))
+      .toContain('Approved by the first writer.')
+    await other.getByLabel('Draft title', { exact: true }).fill('Waiting for LinkedIn')
+    await expect.poll(async () => (await stored()).title).toBe('Waiting for LinkedIn')
+    await expectSaved(other)
+    const before = (await stored()).platformVersions
+    release.resolve()
+    const review = other.getByTestId('refine-review')
+    await expect(review).toContainText('(refined)', { timeout: 60000 })
+    await review.getByRole('button', { name: 'Accept' }).click()
+    await expect(
+      other.getByText('The destination changed. Review it before rewriting again.')
+    ).toBeVisible()
+    await other.getByTestId('platform-tab-linkedin').click()
+    await expect(draftEditor(other)).toContainText('Approved by the first writer.')
+    expect((await stored()).platformVersions).toEqual(before)
+  } finally {
+    release.resolve()
+    await other.close()
+  }
+})

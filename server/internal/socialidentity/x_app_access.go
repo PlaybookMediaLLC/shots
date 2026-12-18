@@ -11,3 +11,9 @@ import "os"
 func XEnterpriseQuotesEnabled() bool {
 	return os.Getenv("PLATFORM_X_ENTERPRISE_QUOTES_ENABLED") == "true"
 }
+
+// XMixedMediaEnabled requires a verified application grant for combinations
+// outside the standard create-post contract. Never infer it from Premium.
+func XMixedMediaEnabled() bool {
+	return os.Getenv("PLATFORM_X_MIXED_MEDIA_ENABLED") == "true"
+}

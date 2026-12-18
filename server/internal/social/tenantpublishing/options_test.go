@@ -223,3 +223,19 @@ func TestNativeFinisherTargetsUsePublishedRoot(t *testing.T) {
 		}
 	}
 }
+
+func TestThreadsQuoteRequiresCompatibleWorkers(t *testing.T) {
+	options := &postoptions.PublishOptions{QuoteRemoteID: "12345"}
+	t.Setenv("PLATFORM_THREADS_QUOTES_ENABLED", "false")
+	if _, err := postSettings("threads", nil, options, ""); err == nil {
+		t.Fatal("Threads quote admitted before old workers drained")
+	}
+	if _, err := postSettings("threads", nil, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PLATFORM_THREADS_QUOTES_ENABLED", "true")
+	raw, err := postSettings("threads", nil, options, "")
+	if err != nil || decode(t, raw)["quote_post_id"] != "12345" {
+		t.Fatalf("missing native Threads target: %s %v", raw, err)
+	}
+}

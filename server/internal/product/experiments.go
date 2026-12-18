@@ -44,7 +44,7 @@ var experimentRegistry = []Experiment{
 	{ID: "substack-notes", Name: "Substack Notes",
 		Description: "Publish drafts as Substack Notes.",
 		Status:      "unavailable",
-		Enforcement: "Screenshot Studio has no Substack channel, so drafts cannot be sent there."},
+		Enforcement: "Prepare a Substack Note from the draft menu. Plan it on the Shots calendar and finish on Substack. Automatic delivery needs partner access."},
 	{ID: ExperimentDraftPlanning, Name: "Plan drafts on the calendar",
 		Description: "Put a draft on a day of the calendar without scheduling it.",
 		Status:      "promoted", Entitlement: contentDraftFeature, MinAppVersion: "2.25.0",

@@ -45,6 +45,7 @@ const (
 	contentDraftBodyLimit     = 1 << 20
 	contentDraftTextLimit     = 100_000
 	contentDraftAssetLimit    = 20
+	contentDraftIndexLimit    = (1 + contentDraftReplyLimit) * contentDraftAssetLimit
 	contentDraftChannelLimit  = 10
 	contentDraftThreadsLimit  = 256 << 10
 	contentDraftUntitledTitle = "Untitled draft"
@@ -126,9 +127,11 @@ type ContentDraftRecord struct {
 	SourceDraftID    *string                   `json:"sourceDraftId"`
 	// SourceVoiceRevisionID is the voice transcript revision the draft was
 	// made from; the revision may since have been redacted or deleted.
-	SourceVoiceRevisionID *string          `json:"sourceVoiceRevisionId"`
-	TagIDs                []string         `json:"tagIds"`
-	Target                *draftdoc.Target `json:"target"`
+	SourceVoiceRevisionID *string             `json:"sourceVoiceRevisionId"`
+	TagIDs                []string            `json:"tagIds"`
+	Target                *draftdoc.Target    `json:"target"`
+	LinkedQuotes          []CalendarQuote     `json:"linkedQuotes,omitempty"`
+	TargetPreview         *DraftTargetPreview `json:"targetPreview,omitempty"`
 	// SourceVoiceRemoved is set when that voice revision is gone, redacted or
 	// on a deleted note, for "source removed" (reads only).
 	SourceVoiceRemoved bool `json:"sourceVoiceRemoved"`
@@ -383,12 +386,73 @@ func uniqueIDs(ids []string, limit int, what string) ([]string, error) {
 	return out, nil
 }
 
-// contentDraftAssets checks that every asset is an uploaded asset of this
-// workspace, so a draft cannot point at another workspace's files.
+// A draft indexes media across posts and manual platform versions. Raw lists
+// without matching editor blocks still represent a single post.
+func indexedDraftAssets(ctx context.Context, tx *ent.Tx, org string, ids []string, body []any, versions draftdoc.PlatformVersions) ([]string, error) {
+	ids, err := uniqueIDs(ids, contentDraftIndexLimit, "asset")
+	if err != nil {
+		return nil, err
+	}
+	if err := validateDraftMediaPlacement(ids, body, versions); err != nil {
+		return nil, err
+	}
+	return uploadedDraftAssets(ctx, tx, org, ids)
+}
+
+// A sparse PATCH may change the post boundaries without changing the index.
+// Check the resulting document even when there are no new uploads to look up.
+func validateDraftMediaPlacement(ids []string, body []any, versions draftdoc.PlatformVersions) error {
+	placed := make(map[string]bool, len(ids))
+	check := func(blocks []any) error {
+		start := 0
+		for i := 0; i <= len(blocks); i++ {
+			if i < len(blocks) {
+				block, _ := blocks[i].(map[string]any)
+				if block["type"] != "post_break" {
+					continue
+				}
+			}
+			media := assetsInBody(blocks[start:i])
+			if len(media) > contentDraftAssetLimit {
+				return invalid(fmt.Sprintf("Attach at most %d assets to each post.", contentDraftAssetLimit))
+			}
+			for _, id := range media {
+				placed[id] = true
+			}
+			start = i + 1
+		}
+		return nil
+	}
+	if err := check(body); err != nil {
+		return err
+	}
+	for _, version := range versions.Versions {
+		if err := check(version.Body); err != nil {
+			return err
+		}
+	}
+	if len(ids) > contentDraftAssetLimit {
+		for _, id := range ids {
+			if !placed[id] {
+				return invalid(fmt.Sprintf("Attach at most %d assets to a post. Place additional assets in replies.", contentDraftAssetLimit))
+			}
+		}
+	}
+	return nil
+}
+
 func contentDraftAssets(ctx context.Context, tx *ent.Tx, organizationID string, ids []string) ([]string, error) {
 	ids, err := uniqueIDs(ids, contentDraftAssetLimit, "asset")
-	if err != nil || len(ids) == 0 {
-		return ids, err
+	if err != nil {
+		return nil, err
+	}
+	return uploadedDraftAssets(ctx, tx, organizationID, ids)
+}
+
+// uploadedDraftAssets checks unique IDs against the workspace's completed uploads.
+func uploadedDraftAssets(ctx context.Context, tx *ent.Tx, organizationID string, ids []string) ([]string, error) {
+	if len(ids) == 0 {
+		return ids, nil
 	}
 	count, err := tx.Asset.Query().Where(asset.IDIn(ids...), asset.OrganizationID(organizationID),
 		asset.StatusEQ(asset.StatusUPLOADED)).Count(ctx)
@@ -552,7 +616,11 @@ func (c *Configuration) draftVisibilityPredicate(ctx context.Context, actor Acto
 	if err != nil {
 		return nil, err
 	}
-	return contentdraft.Or(contentdraft.SocialSetIDIsNil(), contentdraft.SocialSetIDIn(ids...)), nil
+	return draftsVisibleIn(ids), nil
+}
+
+func draftsVisibleIn(ids []string) predicate.ContentDraft {
+	return contentdraft.Or(contentdraft.SocialSetIDIsNil(), contentdraft.SocialSetIDIn(ids...))
 }
 
 // draftDefaults resolves a new draft's set and the defaults it copies: its
@@ -831,15 +899,20 @@ func (c *Configuration) createContentDraft(ctx context.Context, tx *ent.Tx, acto
 	if versions, err = draftPlatformVersions(versions, primary); err != nil {
 		return nil, err
 	}
-	assets, err := contentDraftAssets(ctx, tx, actor.OrganizationID, append(append([]string{}, input.AssetIDs...), versionDocumentAssets(versions)...))
+	assets, err := indexedDraftAssets(ctx, tx, actor.OrganizationID, input.AssetIDs, body, versions)
 	if err != nil {
 		return nil, err
 	}
-	assets = slices.DeleteFunc(assets, func(id string) bool {
-		return slices.Contains(versionDocumentAssets(versions), id) && !slices.Contains(input.AssetIDs, id)
-	})
+	if _, err := contentDraftAssets(ctx, tx, actor.OrganizationID, versionDocumentAssets(versions)); err != nil {
+		return nil, err
+	}
 	channels := defaults
-	if input.ChannelConnectionIDs != nil {
+	if kind == "substack" {
+		if len(chosen) != 0 {
+			return nil, invalid("Publish Substack Notes manually on Substack.")
+		}
+		channels = []string{}
+	} else if input.ChannelConnectionIDs != nil {
 		channels = chosen
 	} else if kind == "article" || kind == "reply" || kind == "quote" {
 		// These kinds publish only on their primary platform.
@@ -866,11 +939,14 @@ func (c *Configuration) createContentDraft(ctx context.Context, tx *ent.Tx, acto
 	}
 	create := tx.ContentDraft.Create().SetID(draftID).SetOrganizationID(actor.OrganizationID).SetTitle(title).
 		SetBody(body).SetPlainText(text).SetAssetIds(assets).SetChannelConnectionIds(channels).SetDiscussions(discussions).SetChannelText(channelText).
-		SetSocialSetID(set.ID).SetPrimaryPlatform(primary).SetNaturalPostingTime(set.NaturalPostingTimes).
+		SetSocialSetID(set.ID).SetNaturalPostingTime(set.NaturalPostingTimes).
 		SetProcessVideosOnServer(processVideos).
 		SetEngagement(set.EngagementDefaults).
 		SetKind(contentdraft.Kind(kind)).SetPlatformVersions(versions).SetScratchpad(scratchpad).SetTagIds(tags).
 		SetNillableCreatedByUserID(projectActor(actor)).SetNillableUpdatedByUserID(projectActor(actor))
+	if kind != "substack" {
+		create.SetPrimaryPlatform(primary)
+	}
 	if input.campaignID != "" {
 		create.SetCampaignID(input.campaignID)
 	}
@@ -964,6 +1040,10 @@ func (c *Configuration) GetContentDraft(ctx context.Context, actor Actor, id str
 		return nil, err
 	}
 	result := contentDraftRecord(row)
+	result.TargetPreview, err = c.draftTargetPreview(ctx, actor, row)
+	if err != nil {
+		return nil, err
+	}
 	result.SourceVoiceRemoved = row.SourceVoiceRevisionID != nil && removed[*row.SourceVoiceRevisionID]
 	return &result, nil
 }
@@ -1686,11 +1766,13 @@ func (c *Configuration) applyContentDraftUpdate(ctx context.Context, tx *ent.Tx,
 		}
 		update.SetTitle(title)
 	}
+	body := current.Body
 	if input.Body != nil {
-		body, err := contentDraftBody(*input.Body)
+		checked, err := contentDraftBody(*input.Body)
 		if err != nil {
 			return err
 		}
+		body = checked
 		if input.CollabGeneration != nil {
 			if *input.CollabGeneration != current.CollabGeneration {
 				return conflict("The draft body was replaced. Reload it before saving.")
@@ -1735,10 +1817,11 @@ func (c *Configuration) applyContentDraftUpdate(ctx context.Context, tx *ent.Tx,
 		if _, err := contentDraftAssets(ctx, tx, actor.OrganizationID, versionDocumentAssets(checked)); err != nil {
 			return err
 		}
-		update.SetPlatformVersions(checked)
+		versions = checked
+		update.SetPlatformVersions(versions)
 	}
 	if input.Target != nil {
-		target, err := draftTarget(string(current.Kind), input.Target)
+		target, err := draftUpdateTarget(string(current.Kind), current.Target, input.Target)
 		if err != nil {
 			return err
 		}
@@ -1764,13 +1847,20 @@ func (c *Configuration) applyContentDraftUpdate(ctx context.Context, tx *ent.Tx,
 		update.SetArticle(article)
 	}
 	if input.AssetIDs != nil {
-		assets, err := contentDraftAssets(ctx, tx, actor.OrganizationID, *input.AssetIDs)
+		assets, err := indexedDraftAssets(ctx, tx, actor.OrganizationID, *input.AssetIDs, body, versions)
 		if err != nil {
 			return err
 		}
 		update.SetAssetIds(assets)
+	} else if input.Body != nil || input.PlatformVersions != nil || input.PrimaryPlatform != nil {
+		if err := validateDraftMediaPlacement(current.AssetIds, body, versions); err != nil {
+			return err
+		}
 	}
 	if input.ChannelConnectionIDs != nil {
+		if current.Kind == contentdraft.KindSubstack && len(*input.ChannelConnectionIDs) != 0 {
+			return invalid("Publish Substack Notes manually on Substack.")
+		}
 		channels, err := contentDraftChannels(ctx, tx, actor.OrganizationID, current.SocialSetID, *input.ChannelConnectionIDs)
 		if err != nil {
 			return err
@@ -1970,6 +2060,9 @@ func (c *Configuration) DeleteContentDraftAtVersion(ctx context.Context, actor A
 		}
 		if version > 0 && (existing.Version != version || existing.CalendarVersion != calendarVersion) {
 			return conflict("This draft changed. Reload before deleting.")
+		}
+		if err := detachDraftQuotes(ctx, tx, actor, id); err != nil {
+			return err
 		}
 		count, err := tx.ContentDraft.Delete().Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).Exec(ctx)
 		if ent.IsConstraintError(err) {

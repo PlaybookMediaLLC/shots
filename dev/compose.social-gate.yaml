@@ -6,10 +6,16 @@ services:
       BETTER_AUTH_URL: http://localhost:3010
       BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3010
       NEXT_PUBLIC_APP_URL: http://localhost:3010
+      PLATFORM_COLLAB_URL: ws://localhost:1235
       # Drafts may target the fake destination under X's rules, as on publishing-backend.
       PLATFORM_E2E_DRAFT_PLATFORM: enabled
     ports: !override
       - '127.0.0.1:3010:3000'
+
+  # Editing a video draft waits for this project's collaboration backend.
+  collab:
+    ports: !override
+      - '127.0.0.1:1235:1234'
 
   postgres:
     ports: !override

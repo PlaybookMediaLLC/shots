@@ -3,6 +3,7 @@ package publishing
 import (
 	"context"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
@@ -25,7 +26,31 @@ type AuditInput struct {
 }
 
 func AppendAudit(ctx context.Context, tx *ent.Tx, input AuditInput) error {
+	return AppendEntityAudits(ctx, tx, input, []string{input.EntityID})
+}
+
+// AppendEntityAudits records the same action for a set of entities in one
+// workspace. Each entity keeps its own audit entry, outbox and deliveries.
+func AppendEntityAudits(ctx context.Context, tx *ent.Tx, input AuditInput, entityIDs []string) error {
 	ctx = ensureTenantViewer(ctx, input.Organization, &input.Actor, "")
+	for page := range slices.Chunk(entityIDs, 400) {
+		builders := make([]*ent.AuditLogCreate, 0, len(page))
+		for _, id := range page {
+			input.EntityID = id
+			builders = append(builders, auditLogCreate(tx, input))
+		}
+		logs, err := tx.AuditLog.CreateBulk(builders...).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := enqueueAuditDeliveries(ctx, tx, input.Organization, logs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func auditLogCreate(tx *ent.Tx, input AuditInput) *ent.AuditLogCreate {
 	actorType := auditlog.ActorTypeSERVICE
 	switch input.Actor.Type {
 	case "USER":
@@ -73,30 +98,47 @@ func AppendAudit(ctx context.Context, tx *ent.Tx, input AuditInput) error {
 	if input.UserAgentSummary != "" {
 		builder.SetUserAgentSummary(input.UserAgentSummary)
 	}
-	log, err := builder.Save(ctx)
-	if err != nil {
-		return err
+	return builder
+}
+
+func enqueueAuditDeliveries(ctx context.Context, tx *ent.Tx, org string, logs []*ent.AuditLog) error {
+	const size = 400
+	query := tx.AuditDrain.Query().Where(auditdrain.OrganizationID(org), auditdrain.Enabled(true)).
+		Order(ent.Asc(auditdrain.FieldID)).Limit(size)
+	var outboxes []*ent.AuditOutbox
+	var after string
+	for {
+		ids, err := query.Clone().Where(auditdrain.IDGT(after)).IDs(ctx)
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		if len(outboxes) == 0 {
+			builders := make([]*ent.AuditOutboxCreate, 0, len(logs))
+			for _, log := range logs {
+				builders = append(builders, tx.AuditOutbox.Create().SetID(cuid.New()).SetAuditLogID(log.ID))
+			}
+			outboxes, err = tx.AuditOutbox.CreateBulk(builders...).Save(ctx)
+			if err != nil {
+				return err
+			}
+		}
+		// Bound the number of SQL parameters even with many enabled drains.
+		for batch := range slices.Chunk(outboxes, 2000/len(ids)) {
+			deliveries := make([]*ent.AuditDrainDeliveryCreate, 0, len(batch)*len(ids))
+			for _, outbox := range batch {
+				for _, id := range ids {
+					deliveries = append(deliveries, tx.AuditDrainDelivery.Create().SetID(cuid.New()).SetDrainID(id).SetOutboxID(outbox.ID))
+				}
+			}
+			if err := tx.AuditDrainDelivery.CreateBulk(deliveries...).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if len(ids) < size {
+			return nil
+		}
+		after = ids[len(ids)-1]
 	}
-	drainIDs, err := tx.AuditDrain.Query().Where(
-		auditdrain.OrganizationID(input.Organization),
-		auditdrain.Enabled(true),
-	).Select(auditdrain.FieldID).Strings(ctx)
-	if err != nil || len(drainIDs) == 0 {
-		return err
-	}
-	outbox, err := tx.AuditOutbox.Create().SetID(cuid.New()).SetAuditLogID(log.ID).Save(ctx)
-	if err != nil {
-		return err
-	}
-	builders := make([]*ent.AuditDrainDeliveryCreate, 0, len(drainIDs))
-	for _, drainID := range drainIDs {
-		builders = append(builders, tx.AuditDrainDelivery.Create().
-			SetID(cuid.New()).
-			SetDrainID(drainID).
-			SetOutboxID(outbox.ID))
-	}
-	_, err = tx.AuditDrainDelivery.CreateBulk(builders...).Save(ctx)
-	return err
 }
 
 // Keep the existing publishing call sites while product domains adopt the
