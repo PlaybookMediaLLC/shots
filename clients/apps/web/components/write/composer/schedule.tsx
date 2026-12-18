@@ -964,7 +964,7 @@ export function ScheduleDialog({
                     </div>
                     {resolution.kind === 'ambiguous' ? (
                       <fieldset className="grid gap-2 text-xs" data-testid="ambiguous-time">
-                        <legend className="mb-2 text-amber-700 dark:text-amber-300">
+                        <legend className="mb-2 text-warning">
                           {time} happens twice that day. Which one?
                         </legend>
                         <RadioGroup
@@ -990,7 +990,7 @@ export function ScheduleDialog({
                       </fieldset>
                     ) : null}
                     {resolution.kind === 'gap' ? (
-                      <p className="text-xs text-red-700 dark:text-red-300" role="alert">
+                      <p className="text-xs text-danger" role="alert">
                         {time} does not exist on that day in {zone}: the clocks skip it. Pick
                         another time.
                       </p>
@@ -998,7 +998,7 @@ export function ScheduleDialog({
                   </div>
                 )}
                 {past && !queue ? (
-                  <div className="text-xs text-red-700 dark:text-red-300" role="alert">
+                  <div className="text-xs text-danger" role="alert">
                     Choose a future time.
                     <Button
                       variant="outline"
@@ -1011,7 +1011,7 @@ export function ScheduleDialog({
                 ) : null}
                 {slotNotice ? (
                   <p
-                    className="flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300"
+                    className="flex flex-wrap items-center gap-2 text-xs text-warning"
                     data-testid="queue-slot-notice"
                     role="alert"
                   >
@@ -1166,7 +1166,7 @@ export function ScheduleDialog({
             {/* What confirming does: the time, anything in the way, and where it goes. */}
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 @min-[46rem]:border-l @min-[46rem]:border-border @min-[46rem]:pl-8">
               <div
-                className="grid gap-1 rounded-xl border border-border bg-gradient-to-b from-foreground/[0.04] to-transparent p-4"
+                className="grid gap-1 rounded-card border border-border bg-gradient-to-b from-foreground/[0.04] to-transparent p-4"
                 data-testid="schedule-summary"
               >
                 {chosen ? (
@@ -1402,7 +1402,7 @@ function Destinations({ context }: { context: ScheduleContext }) {
                 <span className="ml-1.5 text-xs text-muted-foreground">@{account.handle}</span>
               ) : null}
               {account.health !== 'connected' ? (
-                <span className="ml-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <span className="ml-1.5 text-xs text-warning">
                   {healthLabel(account.health).toLowerCase()}
                 </span>
               ) : null}
@@ -1447,7 +1447,7 @@ function ReplacedPosts({
   )
   return (
     <div
-      className="grid gap-2 rounded-lg border border-amber-400/40 bg-amber-500/[0.04] px-4 py-3 text-xs"
+      className="grid gap-2 rounded-lg border border-warning/40 bg-warning/4 px-4 py-3 text-xs"
       data-testid="replaced-posts"
     >
       <p className="text-foreground">
@@ -1473,9 +1473,7 @@ function ReplacedPosts({
                   {publishNow ? '→ publishes now instead' : '→ moves to the new time'}
                 </span>
               ) : (
-                <span className="text-amber-700 dark:text-amber-300">
-                  → cancelled: not selected
-                </span>
+                <span className="text-warning">→ cancelled: not selected</span>
               )}
             </li>
           )
@@ -1505,7 +1503,7 @@ function DuplicateWarning({
   const accounts = new Map(context.items.map((item) => [item.account.id, item.account] as const))
   return (
     <div
-      className="grid gap-2 rounded-lg border border-amber-400/40 bg-amber-500/[0.04] px-4 py-3 text-xs"
+      className="grid gap-2 rounded-lg border border-warning/40 bg-warning/4 px-4 py-3 text-xs"
       data-testid="duplicate-warning"
       role="alert"
     >
@@ -1542,13 +1540,13 @@ function Problems({ context, problems }: { context: ScheduleContext; problems: s
   if (problems.length === 0) return null
   return (
     <div
-      className="grid gap-2 rounded-lg border border-red-500/30 bg-red-500/[0.04] px-4 py-3"
+      className="grid gap-2 rounded-lg border border-danger/30 bg-danger/4 px-4 py-3"
       data-testid="blocking-problems"
       role="alert"
     >
       <ul className="grid gap-1">
         {problems.map((problem) => (
-          <li className="text-xs text-red-700 dark:text-red-300" key={problem}>
+          <li className="text-xs text-danger" key={problem}>
             {problem}
           </li>
         ))}
@@ -1573,7 +1571,7 @@ function ActionError({ message }: { message: string }) {
   if (!message) return null
   return (
     <p
-      className="rounded-lg border border-red-500/30 bg-red-500/[0.04] px-4 py-3 text-xs text-red-700 dark:text-red-300"
+      className="rounded-lg border border-danger/30 bg-danger/4 px-4 py-3 text-xs text-danger"
       data-testid="action-error"
       role="alert"
     >
@@ -1789,7 +1787,7 @@ export function PublishReview({
                   {issues
                     .filter((issue) => issue.channel === account.channel)
                     .map(({ text: problem }) => (
-                      <p className="text-xs text-red-700 dark:text-red-300" key={problem}>
+                      <p className="text-xs text-danger" key={problem}>
                         {problem}
                       </p>
                     ))}

@@ -17,7 +17,7 @@ import {
   type ReleaseQualification,
   type DecideReleaseKitInput,
 } from 'screenshot-studio-backend-sdk'
-import { Section } from '@/components/platform-ui'
+import { RowsSkeleton, Section } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
@@ -59,11 +59,9 @@ function KitPreview({
         <DialogHeader>
           <DialogTitle>Prepared artifact preview</DialogTitle>
         </DialogHeader>
-        <p className="font-semibold text-amber-700 dark:text-amber-300">
-          Preview — not approved for distribution
-        </p>
+        <p className="font-semibold text-warning">Preview — not approved for distribution</p>
         {query.isPending ? (
-          <p role="status">Loading exact prepared output…</p>
+          <RowsSkeleton label="Loading exact prepared output…" />
         ) : query.isError ? (
           <div role="alert">
             <p>{settingsErrorMessage(query.error)}</p>
@@ -323,7 +321,7 @@ export function ReleaseKitReview({
           </div>
         ) : null}
         {query.isPending ? (
-          <p role="status">Loading kit…</p>
+          <RowsSkeleton label="Loading kit…" />
         ) : query.isError ? (
           <div role="alert">
             <p>{settingsErrorMessage(query.error)}</p>
@@ -379,7 +377,7 @@ export function ReleaseKitReview({
                 Preparing frozen content. You can leave this page; the job continues.
               </p>
             ) : null}
-            <ul className="divide-y rounded-xl border">
+            <ul className="divide-y rounded-card border">
               {kit.artifacts.map((artifact) => (
                 <li key={artifact.id} className="space-y-2 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -422,7 +420,7 @@ export function ReleaseKitReview({
               </ul>
             ) : null}
             {kit.readiness.blockers.length ? (
-              <div className="rounded-xl border p-4">
+              <div className="rounded-card border p-4">
                 <p className="mb-2 font-medium">Before this kit can be used</p>
                 <ul className="space-y-2 text-sm">
                   {kit.readiness.blockers.map((blocker, index) => (
@@ -477,7 +475,7 @@ export function ReleaseKitReview({
           </Button>
         ) : null}
         {assembling ? (
-          <div className="space-y-4 rounded-xl border p-4">
+          <div className="space-y-4 rounded-card border p-4">
             <p className="text-sm">
               Retain unchanged artifacts. Remove and add only the material you want to replace.
               Saving creates a new revision; previous approvals remain in history.
@@ -507,7 +505,7 @@ export function ReleaseKitReview({
               ))}
             </ul>
             {claims.isPending ? (
-              <p role="status">Loading verified claims…</p>
+              <RowsSkeleton label="Loading verified claims…" />
             ) : claims.isError ? (
               <div role="alert">
                 <p>Claims could not load.</p>
@@ -570,7 +568,7 @@ export function ReleaseKitReview({
         ['REVIEWABLE', 'APPROVED'].includes(kit.state) &&
         !historyId &&
         !assembling ? (
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-card border p-4">
             <p className="font-medium">Review this exact revision</p>
             {kit.state === 'REVIEWABLE'
               ? [
@@ -637,7 +635,7 @@ export function ReleaseKitReview({
           </div>
         ) : null}
         {kit?.state === 'APPROVED' && !historyId ? (
-          <div className="space-y-3 rounded-xl border p-4">
+          <div className="space-y-3 rounded-card border p-4">
             <p className="font-medium">Approved export</p>
             {(qualification.current?.facts.requirements ?? []).map((audience) => (
               <div key={audience.id} className="flex gap-2">
@@ -682,7 +680,7 @@ export function ReleaseKitReview({
               </Button>
             </div>
             {activeExport && exported.isPending ? (
-              <p role="status">Loading export…</p>
+              <RowsSkeleton label="Loading export…" />
             ) : exported.isError ? (
               <p role="alert">{settingsErrorMessage(exported.error)}</p>
             ) : exported.data ? (

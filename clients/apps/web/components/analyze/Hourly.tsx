@@ -59,9 +59,9 @@ export function Hourly({
     ...averages.map((c) => c.average ?? 0)
   )
   return (
-    <section aria-label="Hourly Engagement" className="rounded-xl border p-4">
+    <section aria-label="Hourly Engagement" className="rounded-card border p-4">
       <div className="flex items-center gap-1">
-        <h2 className="font-semibold">Hourly Engagement</h2>
+        <h2 className="text-body font-medium text-foreground">Hourly Engagement</h2>
         <InfoTip label="About Hourly Engagement">
           Lifetime engagements per post, by the time the post was published. This isn’t when the
           engagement happened, and a few posts aren’t enough to pick a best time.

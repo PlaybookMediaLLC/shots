@@ -115,7 +115,7 @@ const NEW_BATCH = 'new'
 
 /** A destination choice drawn as a card that shows when it is chosen. */
 const CHOICE_CARD =
-  'flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-ui font-normal leading-normal transition-colors hover:bg-foreground/[0.02] has-[[data-state=checked]]:border-foreground/40 has-[[data-state=checked]]:bg-foreground/[0.03]'
+  'flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 text-ui font-normal leading-normal transition-colors hover:bg-foreground/[0.02] has-[[data-state=checked]]:border-foreground/40 has-[[data-state=checked]]:bg-foreground/[0.03]'
 
 /** No calendar placement: the drafts wait in Publish. */
 const NO_TIME = 'none'
@@ -801,7 +801,7 @@ export function PrepareScreenshotPost({
               ) : null}
               {release ? (
                 <section
-                  className="grid gap-3 rounded-xl border border-border bg-gradient-to-b from-foreground/[0.035] to-transparent p-4"
+                  className="grid gap-3 rounded-card border border-border bg-gradient-to-b from-foreground/[0.035] to-transparent p-4"
                   data-testid="release-summary"
                 >
                   <p className="text-caption text-muted-foreground">
@@ -811,7 +811,7 @@ export function PrepareScreenshotPost({
                     {release.text}
                   </p>
                   {release.verified ? null : (
-                    <p className="text-caption text-amber-700 dark:text-amber-300" role="status">
+                    <p className="text-caption text-warning" role="status">
                       No person has verified this summary yet; the draft lists it to check.
                     </p>
                   )}
@@ -898,7 +898,7 @@ export function PrepareScreenshotPost({
                 )}
               </div>
               {!exports && versions.length > 0 ? (
-                <Label className="flex items-start gap-3 rounded-xl border border-border p-4 text-ui font-normal leading-normal">
+                <Label className="flex items-start gap-3 rounded-card border border-border p-4 text-ui font-normal leading-normal">
                   <Checkbox
                     checked={everyVersion}
                     className="mt-0.5"
@@ -913,7 +913,7 @@ export function PrepareScreenshotPost({
                   </span>
                 </Label>
               ) : null}
-              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+              <div className="divide-y divide-border overflow-hidden rounded-card border border-border">
                 <Disclosure className="px-4 py-3">
                   <DisclosureTrigger className="text-ui">
                     Turn a longer explanation into a thread
@@ -1045,7 +1045,7 @@ export function PrepareScreenshotPost({
               {accounts.length > 0 ? (
                 <fieldset className="grid gap-2">
                   <legend className="mb-2 text-ui-lg text-foreground">Post to</legend>
-                  <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                  <ul className="divide-y divide-border overflow-hidden rounded-card border border-border">
                     {accounts.map((account) => {
                       const on = selected.includes(account.id)
                       return (
@@ -1218,7 +1218,7 @@ export function PrepareScreenshotPost({
                 </p>
               ))}
               {destination === 'draft' && hasX ? (
-                <div className="grid gap-2 rounded-xl border border-border p-3">
+                <div className="grid gap-2 rounded-card border border-border p-3">
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0 text-ui">
                       X follow-ups

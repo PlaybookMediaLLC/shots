@@ -26,10 +26,10 @@ export function StorySetAccess() {
   return (
     <section
       aria-labelledby="story-set-access"
-      className="space-y-6 rounded-xl border bg-foreground/[0.02] p-5 sm:p-6"
+      className="space-y-6 rounded-card border bg-foreground/[0.02] p-5 sm:p-6"
     >
       <div className="max-w-2xl space-y-3">
-        <h2 id="story-set-access" className="text-xl font-semibold">
+        <h2 id="story-set-access" className="text-body font-medium text-foreground">
           One benefit. Three connected formats.
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -43,7 +43,12 @@ export function StorySetAccess() {
             </Link>
           </Button>
           <Button asChild variant="outline">
-            <Link prefetch={false} href="/design-partners" target="_blank" rel="noopener noreferrer">
+            <Link
+              prefetch={false}
+              href="/design-partners"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               About the program (opens a new tab)
             </Link>
           </Button>

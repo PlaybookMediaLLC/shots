@@ -157,7 +157,7 @@ export function StorySetEditor({
   if (!session && openError)
     return (
       <main className="space-y-4 p-8">
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-heading text-foreground">
           {openError === 'missing' ? 'Story Set not found' : 'Could not open this Story Set'}
         </h1>
         <p role="alert" className="text-sm text-muted-foreground">
@@ -456,7 +456,7 @@ function SetWorkspace({
             data-testid="set-save-status"
             role="status"
             aria-live="polite"
-            className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+            className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-label text-muted-foreground"
             title={`Revision ${state.revision}`}
           >
             {state.status === 'saved'
@@ -586,7 +586,7 @@ function SetWorkspace({
         </div>
       ) : null}
       {state.status === 'conflict' ? (
-        <div className="flex items-center gap-3 border-b bg-amber-500/10 p-3" role="alert">
+        <div className="flex items-center gap-3 border-b bg-warning-subtle p-3" role="alert">
           <p className="flex-1 text-sm">
             This set changed elsewhere. Your local work is preserved.
           </p>
@@ -999,7 +999,7 @@ function SetWorkspace({
               </span>
             </div>
             {active.review.source || active.review.redactions || active.review.wording ? (
-              <div className="mx-5 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+              <div className="mx-5 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-subtle p-3">
                 <p className="flex-1 text-xs">
                   {active.review.source ? 'Check the new screenshot, focus and crop. ' : ''}
                   {active.review.redactions ? 'Recheck every redaction before delivery. ' : ''}

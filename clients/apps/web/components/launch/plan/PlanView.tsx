@@ -10,7 +10,7 @@ import { toast } from 'sonner'
 import { ProduceControl } from '@/components/launch/assets/ProduceControl'
 import { RevisePanel } from '@/components/launch/RevisePanel'
 import { RunButton } from '@/components/launch/RunButton'
-import { EmptyState, Group, Pill, Row, Section } from '@/components/platform-ui'
+import { EmptyState, Group, InlineError, Pill, Row, Section } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import {
   type CampaignPlanContent,
@@ -60,7 +60,7 @@ function refLabel(ref: string): string {
 
 function KeyChip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex h-5 items-center rounded-md bg-foreground/[0.04] px-1.5 font-mono text-[0.6875rem] font-medium text-foreground/80 ring-1 ring-foreground/[0.1] ring-inset">
+    <span className="inline-flex h-5 items-center rounded-md bg-foreground/[0.04] px-1.5 font-mono text-label font-medium text-foreground/80 ring-1 ring-foreground/[0.1] ring-inset">
       {children}
     </span>
   )
@@ -269,17 +269,10 @@ export function PlanView({
           Save or reset your plan edits before approving.
         </p>
       ) : null}
-      {error ? (
-        <p
-          className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError>{error}</InlineError> : null}
 
       {!isLatest ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-foreground/[0.03] px-4 py-3 text-sm text-foreground/80 ring-1 ring-foreground/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-foreground/[0.03] px-4 py-3 text-sm text-foreground/80 ring-1 ring-foreground/[0.08]">
           <span>You are viewing v{current.version}, an earlier version. It is read-only.</span>
           <Link className="font-medium text-foreground hover:underline" href={pathname}>
             View the latest
@@ -356,7 +349,7 @@ export function PlanView({
         <ul className="grid gap-4 md:grid-cols-2">
           {content.angles.map((angle) => (
             <li
-              className="flex flex-col gap-3 rounded-2xl bg-foreground/[0.015] p-5 ring-1 ring-foreground/[0.08]"
+              className="flex flex-col gap-3 rounded-card bg-foreground/[0.015] p-5 ring-1 ring-foreground/[0.08]"
               id={`plan-${angle.key}`}
               key={angle.key}
             >
@@ -386,7 +379,7 @@ export function PlanView({
             const DeviceIcon = asset.captureHint.device === 'mobile' ? SmartPhone01Icon : LaptopIcon
             return (
               <li
-                className="flex flex-col gap-4 rounded-2xl bg-foreground/[0.015] p-5 ring-1 ring-foreground/[0.08]"
+                className="flex flex-col gap-4 rounded-card bg-foreground/[0.015] p-5 ring-1 ring-foreground/[0.08]"
                 key={asset.key}
               >
                 <div className="flex items-start gap-4">

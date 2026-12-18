@@ -86,10 +86,7 @@ export function SocialSetSwitcher({ className }: { className?: string } = {}) {
             </span>
           ) : null}
           {active?.needsAttention ? (
-            <span
-              className="text-xs text-amber-700 dark:text-amber-300"
-              title="An account needs attention"
-            >
+            <span className="text-xs text-warning" title="An account needs attention">
               <WarningIcon aria-label="An account needs attention" className="size-3.5" />
             </span>
           ) : null}
@@ -119,7 +116,7 @@ export function SocialSetSwitcher({ className }: { className?: string } = {}) {
             <SetDot color={set.color} />
             <span className="min-w-0 flex-1">
               <span className="block truncate">{set.name}</span>
-              <span className="block truncate text-[0.6875rem] text-muted-foreground">
+              <span className="block truncate text-label text-muted-foreground">
                 {set.accounts.length === 0
                   ? 'No accounts yet'
                   : set.accounts
@@ -128,7 +125,7 @@ export function SocialSetSwitcher({ className }: { className?: string } = {}) {
               </span>
             </span>
             {set.visibility === 'PRIVATE' ? (
-              <span className="text-[0.625rem] text-muted-foreground" title="Only its owner sees it">
+              <span className="text-label text-muted-foreground" title="Only its owner sees it">
                 private
               </span>
             ) : null}
@@ -141,7 +138,9 @@ export function SocialSetSwitcher({ className }: { className?: string } = {}) {
             {active ? (
               <DropdownMenuItem asChild>
                 <Link href={socialSetHref(active.id)}>
-                  {hasDefaultProfileName(active.name) ? 'Name this profile…' : `Edit ${active.name}…`}
+                  {hasDefaultProfileName(active.name)
+                    ? 'Name this profile…'
+                    : `Edit ${active.name}…`}
                 </Link>
               </DropdownMenuItem>
             ) : null}
@@ -161,7 +160,7 @@ export function SetAccounts({ set }: { set: WriteSet }) {
     <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
       {set.accounts.map((account) => (
         <span
-          className={cn(account.health !== 'connected' && 'text-amber-700 dark:text-amber-300')}
+          className={cn(account.health !== 'connected' && 'text-warning')}
           key={account.id}
           title={`${account.displayName ?? account.handle ?? platformLabel(account.platform)}${
             account.health === 'connected' ? '' : `: ${healthLabel(account.health).toLowerCase()}`

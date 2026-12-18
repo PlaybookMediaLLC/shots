@@ -159,7 +159,7 @@ export function NotificationCenter({
           side={side}
           sideOffset={12}
           collisionPadding={12}
-          className="platform-overlay flex h-[min(38rem,var(--radix-popover-content-available-height,calc(100dvh-6rem)))] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl p-0"
+          className="platform-overlay flex h-[min(38rem,var(--radix-popover-content-available-height,calc(100dvh-6rem)))] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-card p-0"
         >
           <Tabs value={view} onValueChange={selectTab} className="min-h-0 flex-1 gap-0">
             <div className="flex items-center justify-between gap-2 border-b p-3">

@@ -116,452 +116,428 @@ export function DraftPosts({
   // An earlier attempt is history: it shows what happened, with no action, so
   // it cannot be retried behind the post that replaced it.
   const row = (post: DraftPostWire, history = false) => {
-          const channel = channelForPlatform(post.platform)
-          const stopped =
-            post.status === 'PUBLISHED' &&
-            post.threadProgress.total > 0 &&
-            post.threadProgress.posted < post.threadProgress.total
-          const counts = METRICS.filter(([key]) => post.metrics?.[key] !== undefined)
-          const state = postState(post.status, post.scheduledFor)
-          const overdue = state === 'Overdue'
-          const reason = postFailureReason(post.failureCode)
-          const fix = postFailureFix(post.failureCode)
-          const label = channel ? CHANNEL_META[channel].label : post.platform
-          const support = `code ${post.failureCode} · post ${post.id} · ${post.platform}`
-          const needed = history ? null : (fixFor?.(post.platform) ?? null)
-          const sameFailures = earlier.filter(
-            (attempt) =>
-              attempt.channelConnectionId === post.channelConnectionId &&
-              attempt.failureCode === post.failureCode
-          ).length
-          return (
-            <li className="flex flex-col gap-2 px-4 py-3" data-testid="draft-post" key={post.id}>
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-sm text-foreground">
-                    {channel ? <ChannelIcon channel={channel} /> : null}
-                    {label} ·{' '}
-                    <LocalTime
-                      options={
-                        post.naturalOffsetSeconds ? { ...WHEN_STYLE, second: '2-digit' } : undefined
-                      }
-                      value={post.scheduledFor}
-                      zone={shownZone(post)}
-                    />
-                    {post.naturalOffsetSeconds ? (
-                      <span className="text-xs text-muted-foreground">
-                        (natural time; slot{' '}
-                        <LocalTime value={post.slotAt ?? post.scheduledFor} zone={shownZone(post)} />)
-                      </span>
-                    ) : null}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{post.caption}</p>
-                  {post.xLinksStrippedCount > 0 ? (
-                    <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                      {post.xLinksStrippedCount === 1
-                        ? '1 link was removed on X.'
-                        : `${post.xLinksStrippedCount} links were removed on X.`}{' '}
-                      <Link className="underline underline-offset-4" href="/settings/billing#x-links">
-                        Turn on Links in X posts
-                      </Link>
-                    </p>
-                  ) : null}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Pill tone={POST_STATE_TONE[state]}>{state}</Pill>
-                  {post.url && !post.deletedAt ? (
-                    <a
-                      className="text-xs text-sky-700 dark:text-sky-300 hover:text-sky-700 dark:hover:text-sky-200"
-                      href={post.url}
-                      rel="noreferrer"
-                      target="_blank"
-                    >
-                      View on {label}
-                    </a>
-                  ) : null}
-                  {canSchedule && (post.status === 'SCHEDULED' || post.status === 'DRAFT') ? (
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button aria-label={`Cancel the ${label} post`} size="sm" variant="outline">
-                          Cancel
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Cancel the {label} post?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            It will not publish at{' '}
-                            <LocalTime value={post.scheduledFor} zone={shownZone(post)} />. The
-                            draft&rsquo;s other destinations stay queued, and you can schedule
-                            this one again.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Keep it queued</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => void onCancel(post.id)}>
-                            Cancel this post
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  ) : null}
-                  {/* Publish now is irreversible, so it never sits beside Cancel as a peer
+    const channel = channelForPlatform(post.platform)
+    const stopped =
+      post.status === 'PUBLISHED' &&
+      post.threadProgress.total > 0 &&
+      post.threadProgress.posted < post.threadProgress.total
+    const counts = METRICS.filter(([key]) => post.metrics?.[key] !== undefined)
+    const state = postState(post.status, post.scheduledFor)
+    const overdue = state === 'Overdue'
+    const reason = postFailureReason(post.failureCode)
+    const fix = postFailureFix(post.failureCode)
+    const label = channel ? CHANNEL_META[channel].label : post.platform
+    const support = `code ${post.failureCode} · post ${post.id} · ${post.platform}`
+    const needed = history ? null : (fixFor?.(post.platform) ?? null)
+    const sameFailures = earlier.filter(
+      (attempt) =>
+        attempt.channelConnectionId === post.channelConnectionId &&
+        attempt.failureCode === post.failureCode
+    ).length
+    return (
+      <li className="flex flex-col gap-2 px-4 py-3" data-testid="draft-post" key={post.id}>
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-sm text-foreground">
+              {channel ? <ChannelIcon channel={channel} /> : null}
+              {label} ·{' '}
+              <LocalTime
+                options={
+                  post.naturalOffsetSeconds ? { ...WHEN_STYLE, second: '2-digit' } : undefined
+                }
+                value={post.scheduledFor}
+                zone={shownZone(post)}
+              />
+              {post.naturalOffsetSeconds ? (
+                <span className="text-xs text-muted-foreground">
+                  (natural time; slot{' '}
+                  <LocalTime value={post.slotAt ?? post.scheduledFor} zone={shownZone(post)} />)
+                </span>
+              ) : null}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{post.caption}</p>
+            {post.xLinksStrippedCount > 0 ? (
+              <p className="mt-1 text-xs text-warning">
+                {post.xLinksStrippedCount === 1
+                  ? '1 link was removed on X.'
+                  : `${post.xLinksStrippedCount} links were removed on X.`}{' '}
+                <Link className="underline underline-offset-4" href="/settings/billing#x-links">
+                  Turn on Links in X posts
+                </Link>
+              </p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Pill tone={POST_STATE_TONE[state]}>{state}</Pill>
+            {post.url && !post.deletedAt ? (
+              <a className="text-xs text-info" href={post.url} rel="noreferrer" target="_blank">
+                View on {label}
+              </a>
+            ) : null}
+            {canSchedule && (post.status === 'SCHEDULED' || post.status === 'DRAFT') ? (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button aria-label={`Cancel the ${label} post`} size="sm" variant="outline">
+                    Cancel
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Cancel the {label} post?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      It will not publish at{' '}
+                      <LocalTime value={post.scheduledFor} zone={shownZone(post)} />. The
+                      draft&rsquo;s other destinations stay queued, and you can schedule this one
+                      again.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Keep it queued</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => void onCancel(post.id)}>
+                      Cancel this post
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : null}
+            {/* Publish now is irreversible, so it never sits beside Cancel as a peer
                       button. The menu and its confirmation are siblings, as the library's
                       row menu does it, so closing the menu does not fight the dialog for
                       focus. */}
-                  {canSchedule && post.status === 'SCHEDULED' ? (
-                    <>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            aria-label={`More actions for the ${label} post`}
-                            className="size-8"
-                            disabled={busy !== null}
-                            size={null}
-                            variant="ghost"
-                          >
-                            <DotsThreeIcon aria-hidden className="size-4" weight="bold" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setPublishing(post.id)}>
-                            Publish now…
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <AlertDialog
-                        onOpenChange={(open) => !open && setPublishing(null)}
-                        open={publishing === post.id}
-                      >
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Publish this queued post now?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            It is queued for{' '}
-                            <LocalTime value={post.scheduledFor} zone={shownZone(post)} />.
-                            Publishing now sends the content saved when you scheduled this
-                            destination and replaces that timer. Later draft edits are not
-                            included. Approval and account access will be checked again.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm">
-                          {post.caption}
-                        </p>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Keep scheduled</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() =>
-                              void run(
-                                post.id,
-                                async () => {
-                                  const result = await draftsApi.publishQueuedPost(post.id)
-                                  onChange({ ...post, status: 'CANCELLED' })
-                                  return result
-                                },
-                                'Publishing this destination now.'
-                              )
-                            }
-                          >
-                            Confirm publish now
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                      </AlertDialog>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-              {post.status === 'SCHEDULED' && edited?.has(post.id) ? (
-                <p className="text-xs text-muted-foreground" data-testid="queued-snapshot">
-                  Queued with the text from when it was scheduled. Later edits are not in this post
-                  until you reschedule.
-                </p>
-              ) : null}
-              {overdue ? (
-                <p className="text-xs text-amber-700 dark:text-amber-300" role="status">
-                  Its time passed and publishing has not started yet. It still goes out if it starts
-                  within an hour of its time; after that it is not sent and shows as failed.
-                </p>
-              ) : null}
-              {post.status === 'PUBLISHED' && post.publishedAt ? (
-                <p className="text-xs text-muted-foreground">
-                  Confirmed live <LocalTime value={post.publishedAt} zone={shownZone(post)} />
-                </p>
-              ) : null}
-              {post.status === 'PUBLISHED' && post.deletedAt ? (
-                <p className="text-xs text-muted-foreground" role="status">
-                  Deleted from {label} <LocalTime value={post.deletedAt} zone={shownZone(post)} />
-                </p>
-              ) : null}
-              {post.deletions.length > 0 ? <DeleteParts post={post} /> : null}
-              {canSchedule &&
-              !history &&
-              post.status === 'PUBLISHED' &&
-              (!post.deletedAt || post.deletions.some((part) => part.status === 'failed')) ? (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
+            {canSchedule && post.status === 'SCHEDULED' ? (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <Button
-                      className="w-fit"
-                      disabled={busy === post.id}
-                      size="sm"
-                      variant="outline"
+                      aria-label={`More actions for the ${label} post`}
+                      className="size-8"
+                      disabled={busy !== null}
+                      size={null}
+                      variant="ghost"
                     >
-                      Delete from {label}…
+                      <DotsThreeIcon aria-hidden className="size-4" weight="bold" />
                     </Button>
-                  </AlertDialogTrigger>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setPublishing(post.id)}>
+                      Publish now…
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <AlertDialog
+                  onOpenChange={(open) => !open && setPublishing(null)}
+                  open={publishing === post.id}
+                >
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this post from {label}?</AlertDialogTitle>
+                      <AlertDialogTitle>Publish this queued post now?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Shots deletes the post, its thread parts and the replies Shots posted, and
-                        undoes its reposts. This cannot be undone on {label}. Shots keeps its record
-                        and a receipt for each part. A part that {label} cannot delete through its
-                        API stays up and is marked not supported.
+                        It is queued for{' '}
+                        <LocalTime value={post.scheduledFor} zone={shownZone(post)} />. Publishing
+                        now sends the content saved when you scheduled this destination and replaces
+                        that timer. Later draft edits are not included. Approval and account access
+                        will be checked again.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
+                    <p className="max-h-40 overflow-auto whitespace-pre-wrap text-sm">
+                      {post.caption}
+                    </p>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Keep it</AlertDialogCancel>
+                      <AlertDialogCancel>Keep scheduled</AlertDialogCancel>
                       <AlertDialogAction
-                        onClick={() => {
-                          setBusy(post.id)
-                          void writeApi
-                            .deletePost(post.id)
-                            .then(() =>
-                              toast.success(`Deleting from ${label}. Reload to see when it is done.`)
-                            )
-                            .catch((error: unknown) => toast.error(message(error)))
-                            .finally(() => setBusy(null))
-                        }}
+                        onClick={() =>
+                          void run(
+                            post.id,
+                            async () => {
+                              const result = await draftsApi.publishQueuedPost(post.id)
+                              onChange({ ...post, status: 'CANCELLED' })
+                              return result
+                            },
+                            'Publishing this destination now.'
+                          )
+                        }
                       >
-                        Delete from {label}
+                        Confirm publish now
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
-              ) : null}
-              {post.status === 'CANCELLED' && reason ? (
-                <p className="text-xs text-muted-foreground" role="status">
-                  Cancelled before sending. {reason}
-                </p>
-              ) : null}
-              {post.status === 'FAILED' ? (
-                <div className="grid gap-1.5 text-xs text-red-700 dark:text-red-300" role="status">
-                  <p>{reason ? `${reason} ` : ''}This destination did not publish.</p>
-                  {needed ? (
-                    <p data-testid="failure-needs">
-                      {label} still needs this: {needed.problems.join(' ')}
-                    </p>
-                  ) : null}
-                  {!history && sameFailures > 0 && retryCanHelp(post.failureCode) ? (
-                    <p className="text-muted-foreground">
-                      It failed the same way {sameFailures === 1 ? 'last time' : `${sameFailures} times before`},
-                      and nothing has changed since, so it may fail again.
-                    </p>
-                  ) : null}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {needed && fix !== 'reconnect' ? (
-                      <Button onClick={needed.open} size="sm" variant="outline">
-                        {needed.label}
-                      </Button>
-                    ) : null}
-                    {!history && fix === 'reconnect' && post.socialSetId ? (
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={socialSetHref(post.socialSetId)}>Reconnect the account</Link>
-                      </Button>
-                    ) : null}
-                    {!history && (fix === 'edit' || fix === 'edit-media') && onEdit ? (
-                      <Button onClick={() => onEdit(post.platform)} size="sm" variant="outline">
-                        {fix === 'edit-media' ? `Replace the ${label} media` : `Edit the ${label} post`}
-                      </Button>
-                    ) : null}
-                    {/* A retry resends what was scheduled, so it waits until it could work. */}
-                    {!history && canSchedule && !needed?.blocksRetry && retryCanHelp(post.failureCode) ? (
-                      <Button
-                        disabled={busy === post.id}
-                        onClick={() =>
-                          void run(
-                            post.id,
-                            () => writeApi.retryPost(post.id),
-                            'Retrying this destination now.'
-                          )
-                        }
-                        size="sm"
-                        variant="outline"
-                      >
-                        Retry this destination
-                      </Button>
-                    ) : null}
-                  </div>
-                  {!history && (needed || !retryCanHelp(post.failureCode)) ? (
-                    <p className="text-muted-foreground">
-                      {needed?.blocksRetry
-                        ? 'Fix this first: retrying now would fail the same way. Then schedule or publish the draft again.'
-                        : retryCanHelp(post.failureCode)
-                        ? 'A retry resends the version that was scheduled. To send your changes, schedule or publish the draft again.'
-                        : 'Once it is fixed, schedule or publish the draft again: a retry would resend the old version.'}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-              {post.status === 'SENT_TO_APP' ? (
-                <p className="text-xs text-muted-foreground" role="status">
-                  Sent to the {label} app as a draft. Finish and post it there: Shots does not see
-                  when it goes live.
-                </p>
-              ) : null}
-              {post.status === 'UNKNOWN_DELIVERY' ? (
-                <div
-                  className="flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300"
-                  role="status"
-                >
-                  The platform did not confirm whether this went out. Check the account before doing
-                  anything: retrying blindly could post twice.
-                  {canSchedule ? (
-                    <Reconcile
-                      busy={busy === post.id}
-                      onSettle={(live, url) =>
-                        void run(
-                          post.id,
-                          () => writeApi.reconcilePost(post.id, { live, url: url || undefined }),
-                          live
-                            ? 'Marked as published.'
-                            : 'Marked as not published; you can retry it now.'
-                        )
-                      }
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-              {post.failureCode ? (
-                // A popover, so opening it moves nothing under the pointer.
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      className="w-fit text-xs text-muted-foreground hover:text-foreground"
-                      size={null}
-                      variant="custom"
-                    >
-                      Details
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    className="grid w-80 gap-2 p-3 text-xs text-muted-foreground"
-                    data-testid="failure-details"
-                  >
-                    <p className="font-mono break-all">{support}</p>
-                    <Button
-                      className="w-fit"
-                      onClick={() =>
-                        void navigator.clipboard
-                          .writeText(`${support} · ${post.scheduledFor}`)
-                          .then(() => toast.success('Details copied for support.'))
-                          .catch(() => toast.error('The details could not be copied.'))
-                      }
-                      size="sm"
-                      variant="outline"
-                    >
-                      Copy for support
-                    </Button>
-                  </PopoverContent>
-                </Popover>
-              ) : null}
-              {post.replies > 0 && post.status !== 'PUBLISHED' ? (
-                <p className="text-xs text-muted-foreground">
-                  A thread: this post and {post.replies} {post.replies === 1 ? 'reply' : 'replies'}.
-                </p>
-              ) : null}
-              {post.status === 'PUBLISHED' && post.threadProgress.quotes?.map((quote) => (
-                <p key={quote.postId} className="text-xs text-muted-foreground" role="status">
-                  Native quote on post {quote.postId}: {quote.state} when published.
-                  {quote.state !== 'accepted' ? ' The post is live; check its Mastodon server for the current quote approval. Do not republish it to retry approval.' : ''}
-                </p>
-              ))}
-              {stopped ? (
-                <p
-                  className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300"
-                  role="status"
-                >
-                  {post.threadProgress.posted} of {post.threadProgress.total}{' '}
-                  {post.threadProgress.total === 1 ? 'reply' : 'replies'} went out.
-                  {canSchedule ? (
-                    <Button
-                      disabled={busy === post.id}
-                      onClick={() =>
-                        void run(
-                          post.id,
-                          () => draftsApi.resumeThread(post.id),
-                          'Posting the rest.'
-                        )
-                      }
-                      size="sm"
-                      variant="outline"
-                    >
-                      Post the rest
-                    </Button>
-                  ) : null}
-                </p>
-              ) : null}
-              {post.status === 'PUBLISHED' ? (
-                <div className="flex flex-wrap items-center gap-3 text-xs text-foreground/65">
-                  {counts.length > 0 ? (
-                    counts.map(([key, label]) => (
-                      <span data-testid={`metric-${key}`} key={key}>
-                        <span className="text-foreground">
-                          {post.metrics?.[key]?.toLocaleString()}
-                        </span>{' '}
-                        {label}
-                      </span>
-                    ))
-                  ) : (
-                    <span>No engagement read yet.</span>
-                  )}
-                  <Button
-                    variant="custom"
-                    size={null}
-                    className="text-muted-foreground hover:text-foreground disabled:opacity-50"
-                    disabled={busy === post.id}
-                    onClick={() =>
-                      void run(
-                        post.id,
-                        () => draftsApi.refreshMetrics(post.id),
-                        'Engagement updated.'
+              </>
+            ) : null}
+          </div>
+        </div>
+        {post.status === 'SCHEDULED' && edited?.has(post.id) ? (
+          <p className="text-xs text-muted-foreground" data-testid="queued-snapshot">
+            Queued with the text from when it was scheduled. Later edits are not in this post until
+            you reschedule.
+          </p>
+        ) : null}
+        {overdue ? (
+          <p className="text-xs text-warning" role="status">
+            Its time passed and publishing has not started yet. It still goes out if it starts
+            within an hour of its time; after that it is not sent and shows as failed.
+          </p>
+        ) : null}
+        {post.status === 'PUBLISHED' && post.publishedAt ? (
+          <p className="text-xs text-muted-foreground">
+            Confirmed live <LocalTime value={post.publishedAt} zone={shownZone(post)} />
+          </p>
+        ) : null}
+        {post.status === 'PUBLISHED' && post.deletedAt ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            Deleted from {label} <LocalTime value={post.deletedAt} zone={shownZone(post)} />
+          </p>
+        ) : null}
+        {post.deletions.length > 0 ? <DeleteParts post={post} /> : null}
+        {canSchedule &&
+        !history &&
+        post.status === 'PUBLISHED' &&
+        (!post.deletedAt || post.deletions.some((part) => part.status === 'failed')) ? (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button className="w-fit" disabled={busy === post.id} size="sm" variant="outline">
+                Delete from {label}…
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this post from {label}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Shots deletes the post, its thread parts and the replies Shots posted, and undoes
+                  its reposts. This cannot be undone on {label}. Shots keeps its record and a
+                  receipt for each part. A part that {label} cannot delete through its API stays up
+                  and is marked not supported.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep it</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    setBusy(post.id)
+                    void writeApi
+                      .deletePost(post.id)
+                      .then(() =>
+                        toast.success(`Deleting from ${label}. Reload to see when it is done.`)
                       )
-                    }
-                    type="button"
-                  >
-                    {post.metricsAt ? (
-                      <>
-                        Updated <LocalTime value={post.metricsAt} zone={shownZone(post)} /> · Refresh
-                      </>
-                    ) : (
-                      'Read engagement'
-                    )}
-                  </Button>
-                </div>
+                      .catch((error: unknown) => toast.error(message(error)))
+                      .finally(() => setBusy(null))
+                  }}
+                >
+                  Delete from {label}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
+        {post.status === 'CANCELLED' && reason ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            Cancelled before sending. {reason}
+          </p>
+        ) : null}
+        {post.status === 'FAILED' ? (
+          <div className="grid gap-1.5 text-xs text-danger" role="status">
+            <p>{reason ? `${reason} ` : ''}This destination did not publish.</p>
+            {needed ? (
+              <p data-testid="failure-needs">
+                {label} still needs this: {needed.problems.join(' ')}
+              </p>
+            ) : null}
+            {!history && sameFailures > 0 && retryCanHelp(post.failureCode) ? (
+              <p className="text-muted-foreground">
+                It failed the same way{' '}
+                {sameFailures === 1 ? 'last time' : `${sameFailures} times before`}, and nothing has
+                changed since, so it may fail again.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {needed && fix !== 'reconnect' ? (
+                <Button onClick={needed.open} size="sm" variant="outline">
+                  {needed.label}
+                </Button>
               ) : null}
-              {post.automations.length > 0 ? (
-                <FollowUps
-                  busy={busy === post.id}
-                  zone={shownZone(post)}
-                  onStop={
-                    canSchedule &&
-                    post.automations.some(
-                      (item) => item.status === 'pending' && item.kind !== 'unretweet'
+              {!history && fix === 'reconnect' && post.socialSetId ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={socialSetHref(post.socialSetId)}>Reconnect the account</Link>
+                </Button>
+              ) : null}
+              {!history && (fix === 'edit' || fix === 'edit-media') && onEdit ? (
+                <Button onClick={() => onEdit(post.platform)} size="sm" variant="outline">
+                  {fix === 'edit-media' ? `Replace the ${label} media` : `Edit the ${label} post`}
+                </Button>
+              ) : null}
+              {/* A retry resends what was scheduled, so it waits until it could work. */}
+              {!history && canSchedule && !needed?.blocksRetry && retryCanHelp(post.failureCode) ? (
+                <Button
+                  disabled={busy === post.id}
+                  onClick={() =>
+                    void run(
+                      post.id,
+                      () => writeApi.retryPost(post.id),
+                      'Retrying this destination now.'
                     )
-                      ? () =>
-                          void run(
-                            post.id,
-                            () => writeApi.cancelAutomations(post.id),
-                            'Follow-ups stopped. A repost already up is still removed on time.'
-                          )
-                      : undefined
                   }
-                  post={post}
-                />
+                  size="sm"
+                  variant="outline"
+                >
+                  Retry this destination
+                </Button>
               ) : null}
-            </li>
-          )
+            </div>
+            {!history && (needed || !retryCanHelp(post.failureCode)) ? (
+              <p className="text-muted-foreground">
+                {needed?.blocksRetry
+                  ? 'Fix this first: retrying now would fail the same way. Then schedule or publish the draft again.'
+                  : retryCanHelp(post.failureCode)
+                    ? 'A retry resends the version that was scheduled. To send your changes, schedule or publish the draft again.'
+                    : 'Once it is fixed, schedule or publish the draft again: a retry would resend the old version.'}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {post.status === 'SENT_TO_APP' ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            Sent to the {label} app as a draft. Finish and post it there: Shots does not see when it
+            goes live.
+          </p>
+        ) : null}
+        {post.status === 'UNKNOWN_DELIVERY' ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-warning" role="status">
+            The platform did not confirm whether this went out. Check the account before doing
+            anything: retrying blindly could post twice.
+            {canSchedule ? (
+              <Reconcile
+                busy={busy === post.id}
+                onSettle={(live, url) =>
+                  void run(
+                    post.id,
+                    () => writeApi.reconcilePost(post.id, { live, url: url || undefined }),
+                    live ? 'Marked as published.' : 'Marked as not published; you can retry it now.'
+                  )
+                }
+              />
+            ) : null}
+          </div>
+        ) : null}
+        {post.failureCode ? (
+          // A popover, so opening it moves nothing under the pointer.
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                className="w-fit text-xs text-muted-foreground hover:text-foreground"
+                size={null}
+                variant="custom"
+              >
+                Details
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="grid w-80 gap-2 p-3 text-xs text-muted-foreground"
+              data-testid="failure-details"
+            >
+              <p className="font-mono break-all">{support}</p>
+              <Button
+                className="w-fit"
+                onClick={() =>
+                  void navigator.clipboard
+                    .writeText(`${support} · ${post.scheduledFor}`)
+                    .then(() => toast.success('Details copied for support.'))
+                    .catch(() => toast.error('The details could not be copied.'))
+                }
+                size="sm"
+                variant="outline"
+              >
+                Copy for support
+              </Button>
+            </PopoverContent>
+          </Popover>
+        ) : null}
+        {post.replies > 0 && post.status !== 'PUBLISHED' ? (
+          <p className="text-xs text-muted-foreground">
+            A thread: this post and {post.replies} {post.replies === 1 ? 'reply' : 'replies'}.
+          </p>
+        ) : null}
+        {post.status === 'PUBLISHED' &&
+          post.threadProgress.quotes?.map((quote) => (
+            <p key={quote.postId} className="text-xs text-muted-foreground" role="status">
+              Native quote on post {quote.postId}: {quote.state} when published.
+              {quote.state !== 'accepted'
+                ? ' The post is live; check its Mastodon server for the current quote approval. Do not republish it to retry approval.'
+                : ''}
+            </p>
+          ))}
+        {stopped ? (
+          <p className="flex items-center gap-2 text-xs text-warning" role="status">
+            {post.threadProgress.posted} of {post.threadProgress.total}{' '}
+            {post.threadProgress.total === 1 ? 'reply' : 'replies'} went out.
+            {canSchedule ? (
+              <Button
+                disabled={busy === post.id}
+                onClick={() =>
+                  void run(post.id, () => draftsApi.resumeThread(post.id), 'Posting the rest.')
+                }
+                size="sm"
+                variant="outline"
+              >
+                Post the rest
+              </Button>
+            ) : null}
+          </p>
+        ) : null}
+        {post.status === 'PUBLISHED' ? (
+          <div className="flex flex-wrap items-center gap-3 text-xs text-foreground/65">
+            {counts.length > 0 ? (
+              counts.map(([key, label]) => (
+                <span data-testid={`metric-${key}`} key={key}>
+                  <span className="text-foreground">{post.metrics?.[key]?.toLocaleString()}</span>{' '}
+                  {label}
+                </span>
+              ))
+            ) : (
+              <span>No engagement read yet.</span>
+            )}
+            <Button
+              variant="custom"
+              size={null}
+              className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+              disabled={busy === post.id}
+              onClick={() =>
+                void run(post.id, () => draftsApi.refreshMetrics(post.id), 'Engagement updated.')
+              }
+              type="button"
+            >
+              {post.metricsAt ? (
+                <>
+                  Updated <LocalTime value={post.metricsAt} zone={shownZone(post)} /> · Refresh
+                </>
+              ) : (
+                'Read engagement'
+              )}
+            </Button>
+          </div>
+        ) : null}
+        {post.automations.length > 0 ? (
+          <FollowUps
+            busy={busy === post.id}
+            zone={shownZone(post)}
+            onStop={
+              canSchedule &&
+              post.automations.some(
+                (item) => item.status === 'pending' && item.kind !== 'unretweet'
+              )
+                ? () =>
+                    void run(
+                      post.id,
+                      () => writeApi.cancelAutomations(post.id),
+                      'Follow-ups stopped. A repost already up is still removed on time.'
+                    )
+                : undefined
+            }
+            post={post}
+          />
+        ) : null}
+      </li>
+    )
   }
   return (
     <section className={cn('mb-10', POST_COLUMN)}>
@@ -575,7 +551,7 @@ export function DraftPosts({
           </Button>
         ) : null}
       </div>
-      <ul className="divide-y divide-foreground/[0.05] rounded-xl border border-foreground/[0.06]">
+      <ul className="divide-y divide-foreground/[0.05] rounded-card border border-foreground/[0.06]">
         {latest.map((post) => row(post))}
         {notAttempted.map((destination) => (
           <li
@@ -603,7 +579,7 @@ export function DraftPosts({
             {earlier.length} earlier attempt{earlier.length === 1 ? '' : 's'}
           </DisclosureTrigger>
           <DisclosureContent>
-            <ul className="mt-2 divide-y divide-foreground/[0.05] rounded-xl border border-foreground/[0.06]">
+            <ul className="mt-2 divide-y divide-foreground/[0.05] rounded-card border border-foreground/[0.06]">
               {earlier.map((post) => row(post, true))}
             </ul>
           </DisclosureContent>
@@ -659,8 +635,8 @@ function DeleteParts({ post }: { post: DraftPostWire }) {
           <span className="text-foreground">{deletePartLabel(part.key)}</span>
           <span
             className={cn(
-              part.status === 'failed' && 'text-red-700 dark:text-red-300',
-              part.status === 'done' && 'text-emerald-700 dark:text-emerald-300'
+              part.status === 'failed' && 'text-danger',
+              part.status === 'done' && 'text-success'
             )}
           >
             {DELETE_PART_STATUS[part.status]}
@@ -705,8 +681,8 @@ function FollowUps({
             <LocalTime value={item.dueAt} zone={zone} />
             <span
               className={cn(
-                item.status === 'failed' && 'text-red-700 dark:text-red-300',
-                item.status === 'done' && 'text-emerald-700 dark:text-emerald-300'
+                item.status === 'failed' && 'text-danger',
+                item.status === 'done' && 'text-success'
               )}
             >
               {FOLLOW_UP_STATUS[item.status]}

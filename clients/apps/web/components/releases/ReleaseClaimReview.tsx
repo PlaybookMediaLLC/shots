@@ -18,7 +18,7 @@ import {
   type ReleaseQualification,
   type SetClaimSupportsInput,
 } from 'screenshot-studio-backend-sdk'
-import { Section, Pill } from '@/components/platform-ui'
+import { Pill, RowsSkeleton, Section } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
@@ -285,7 +285,7 @@ export function ReleaseClaimReview({
           ) : null}
         </div>
         {claims.isPending || evidence.isPending ? (
-          <p role="status">Loading claims and evidence…</p>
+          <RowsSkeleton label="Loading claims and evidence…" />
         ) : null}
         {claims.isError || evidence.isError ? (
           <div role="alert">
@@ -297,7 +297,7 @@ export function ReleaseClaimReview({
         ) : null}
         {mode === 'claim' ? (
           <form
-            className="grid gap-3 rounded-lg border p-4"
+            className="grid gap-3 rounded-card border p-4"
             onChange={() => setDirty(true)}
             onSubmit={(event) => {
               event.preventDefault()
@@ -394,7 +394,7 @@ export function ReleaseClaimReview({
         ) : null}
         <ul className="grid gap-3">
           {allClaims.map((claim) => (
-            <li className="grid gap-2 rounded-lg border p-4" key={claim.id}>
+            <li className="grid gap-2 rounded-card border p-4" key={claim.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <Pill
                   tone={
@@ -498,7 +498,7 @@ export function ReleaseClaimReview({
         <h3 className="font-medium">Retained evidence</h3>
         <ul className="grid gap-3">
           {allEvidence.map((item) => (
-            <li className="grid gap-2 rounded-lg border p-4" key={item.id}>
+            <li className="grid gap-2 rounded-card border p-4" key={item.id}>
               <EvidenceView item={item} />
               {(canEdit || reviewer) && item.available ? (
                 <form
@@ -697,7 +697,7 @@ function EvidenceForm({
   const sources = qualification.current?.sources ?? []
   return (
     <form
-      className="grid gap-3 rounded-lg border p-4"
+      className="grid gap-3 rounded-card border p-4"
       onChange={onDirty}
       onSubmit={(event) => {
         event.preventDefault()
@@ -988,7 +988,7 @@ function ClaimReviewForm({
     setQuote('')
   }
   return (
-    <div className="grid gap-4 rounded-lg border p-4">
+    <div className="grid gap-4 rounded-card border p-4">
       <h3 className="font-medium">Review this exact claim</h3>
       <p className="whitespace-pre-wrap">{claim.text}</p>
       <dl className="grid gap-2">

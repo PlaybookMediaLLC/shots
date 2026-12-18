@@ -165,7 +165,10 @@ export function CampaignSetupForm({
     return productSurface.id
   }
 
-  async function submitCampaign(mode: 'draft' | 'fast-launch', form: HTMLFormElement): Promise<void> {
+  async function submitCampaign(
+    mode: 'draft' | 'fast-launch',
+    form: HTMLFormElement
+  ): Promise<void> {
     if (isSaving) return
     setError(null)
     setIsSaving(true)
@@ -334,21 +337,17 @@ export function CampaignSetupForm({
   if (fastLaunchResult) {
     return (
       <div className="flex flex-col gap-6" data-testid="fast-launch-review">
-        <section className="rounded-xl border border-border bg-card p-5">
+        <section className="rounded-card border border-border bg-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <CheckCircleIcon
                 aria-hidden="true"
-                className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                className="size-5 shrink-0 text-success"
                 weight="fill"
               />
               <div>
-                <h2 className="text-base font-medium text-foreground">
-                  {fastLaunchResult.title}
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {fastLaunchResult.objective}
-                </p>
+                <h2 className="text-body font-medium text-foreground">{fastLaunchResult.title}</h2>
+                <p className="text-xs text-muted-foreground">{fastLaunchResult.objective}</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -366,7 +365,7 @@ export function CampaignSetupForm({
 
         {error ? (
           <Alert
-            className="rounded-xl border-0 bg-red-500/5 ring-1 ring-red-500/20"
+            className="rounded-card border-0 bg-danger/5 ring-1 ring-danger/20"
             variant="destructive"
           >
             <AlertDescription>{error}</AlertDescription>
@@ -380,12 +379,15 @@ export function CampaignSetupForm({
           <div className="grid gap-4">
             {fastLaunchResult.drafts.map((draft, index) => (
               <div
-                className="grid gap-3 rounded-xl border border-border bg-card p-4"
+                className="grid gap-3 rounded-card border border-border bg-card p-4"
                 data-testid={`fast-launch-draft-${draft.channel}`}
                 key={draft.channel}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label className="text-sm font-medium text-foreground" htmlFor={`fast-draft-${draft.channel}`}>
+                  <Label
+                    className="text-sm font-medium text-foreground"
+                    htmlFor={`fast-draft-${draft.channel}`}
+                  >
                     {draft.label}
                   </Label>
                   <span className="text-xs text-muted-foreground tabular-nums">
@@ -417,7 +419,9 @@ export function CampaignSetupForm({
                     size="sm"
                     type="button"
                   >
-                    {openingChannel === draft.channel ? 'Opening…' : `Open ${draft.label} in Publish`}
+                    {openingChannel === draft.channel
+                      ? 'Opening…'
+                      : `Open ${draft.label} in Publish`}
                   </Button>
                 </div>
               </div>
@@ -426,12 +430,7 @@ export function CampaignSetupForm({
         </Section>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <Button
-            onClick={() => setFastLaunchResult(null)}
-            size="sm"
-            type="button"
-            variant="ghost"
-          >
+          <Button onClick={() => setFastLaunchResult(null)} size="sm" type="button" variant="ghost">
             Start another campaign
           </Button>
           <div className="flex flex-wrap items-center gap-2">
@@ -460,7 +459,7 @@ export function CampaignSetupForm({
       ref={formRef}
     >
       <div
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.025] px-4 py-3"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-foreground/[0.025] px-4 py-3"
         data-testid="fast-launch-banner"
       >
         <div className="flex min-w-0 items-start gap-2.5">
@@ -719,7 +718,7 @@ export function CampaignSetupForm({
 
       {error ? (
         <Alert
-          className="rounded-xl border-0 bg-red-500/5 ring-1 ring-red-500/20"
+          className="rounded-card border-0 bg-danger/5 ring-1 ring-danger/20"
           variant="destructive"
         >
           <AlertDescription>{error}</AlertDescription>

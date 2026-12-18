@@ -300,14 +300,14 @@ export function CampaignBrief({
 
         {error ? (
           <Alert
-            className="rounded-xl border-0 bg-red-500/5 ring-1 ring-red-500/20"
+            className="rounded-card border-0 bg-danger/5 ring-1 ring-danger/20"
             variant="destructive"
           >
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
         {message ? (
-          <Alert className="rounded-xl border-0 bg-foreground/[0.02] ring-1 ring-foreground/[0.08]">
+          <Alert className="rounded-card border-0 bg-foreground/[0.02] ring-1 ring-foreground/[0.08]">
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         ) : null}

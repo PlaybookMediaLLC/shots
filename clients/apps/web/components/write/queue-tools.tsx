@@ -152,12 +152,12 @@ export function QueueBulkBar({
     <div
       aria-busy={busy}
       aria-label="Selected queued posts"
-      className="mx-3 mt-2 grid gap-2 rounded-lg border border-sky-400/30 bg-sky-400/[0.05] px-2 py-2 text-xs"
+      className="mx-3 mt-2 grid gap-2 rounded-lg border border-info/30 bg-info/5 px-2 py-2 text-xs"
       data-testid="queue-bulk-bar"
       role="toolbar"
     >
       <div className="flex flex-wrap items-center gap-1">
-        <span className="mr-auto text-sky-700 dark:text-sky-200">{rows.length} selected</span>
+        <span className="mr-auto text-info">{rows.length} selected</span>
         <Button onClick={onDone} size="sm" variant="ghost">
           Clear
         </Button>
@@ -260,8 +260,8 @@ export function QueueBulkBar({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Take {unschedule.affectedCount}{' '}
-                {unschedule.affectedCount === 1 ? 'post' : 'posts'} out of the queue?
+                Take {unschedule.affectedCount} {unschedule.affectedCount === 1 ? 'post' : 'posts'}{' '}
+                out of the queue?
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {unschedule.extraCount > 0
@@ -306,20 +306,20 @@ export function DraftPostLinks({ draftId }: { draftId: string }) {
   }, [draftId])
   if (error)
     return (
-      <p className="px-4 pb-2 text-[0.6875rem] text-red-700 dark:text-red-300" role="alert">
+      <p className="px-4 pb-2 text-label text-danger" role="alert">
         {error}
       </p>
     )
   if (!posts)
     return (
-      <p className="px-4 pb-2 text-[0.6875rem] text-muted-foreground" role="status">
+      <p className="px-4 pb-2 text-label text-muted-foreground" role="status">
         Reading its posts…
       </p>
     )
   const live = posts.filter((post) => post.url)
   if (!live.length)
     return (
-      <p className="px-4 pb-2 text-[0.6875rem] text-muted-foreground">
+      <p className="px-4 pb-2 text-label text-muted-foreground">
         No link yet: the platform has not reported one.
       </p>
     )
@@ -328,7 +328,7 @@ export function DraftPostLinks({ draftId }: { draftId: string }) {
       {live.map((post) => (
         <li key={post.id}>
           <a
-            className="text-[0.6875rem] text-sky-700 underline dark:text-sky-300"
+            className="text-label text-info underline"
             href={post.url ?? '#'}
             rel="noreferrer"
             target="_blank"
@@ -391,7 +391,7 @@ export function RetryAllFailed({ draftIds }: { draftIds: string[] }) {
   if (!draftIds.length) return null
   return (
     <Button
-      className="h-6 px-2 text-[0.6875rem]"
+      className="h-6 px-2 text-label"
       disabled={busy}
       onClick={() => void run()}
       size={null}
@@ -415,12 +415,12 @@ export function QueueWarnings({
     <ul className="mx-3 mt-2 grid gap-1" data-testid="queue-warnings">
       {warnings.map((warning) => (
         <li
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-400/[0.05] px-2 py-1.5 text-[0.6875rem] text-amber-800 dark:text-amber-200"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/5 px-2 py-1.5 text-label text-warning"
           key={warning.text}
         >
           <span className="flex-1">{warning.text}</span>
           <Button
-            className="h-6 px-2 text-[0.6875rem]"
+            className="h-6 px-2 text-label"
             onClick={() => onSelect(warning.ids)}
             size={null}
             variant="ghost"

@@ -132,7 +132,7 @@ export function BillingFooterActions({
           <span>Request Refund</span>
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         Access billing history, payment methods, and invoices
       </p>
 
@@ -185,7 +185,7 @@ export function BillingFooterActions({
               />
             </div>
             {error ? (
-              <p className="text-sm text-destructive" role="alert">
+              <p className="text-ui text-danger" role="alert">
                 {error}
               </p>
             ) : null}

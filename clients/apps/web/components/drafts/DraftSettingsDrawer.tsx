@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { useSocialSet } from '@/components/settings/social-sets/api'
 import { SchedulingPage } from '@/components/settings/social-sets/SchedulingPage'
+import { RowsSkeleton } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -14,10 +15,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import {
-  type SocialSetPage,
-  socialSetHref,
-} from '@/components/workspace/settings-sections'
+import { type SocialSetPage, socialSetHref } from '@/components/workspace/settings-sections'
 import { settingsErrorMessage } from '@/lib/settings/client'
 
 /**
@@ -106,9 +104,9 @@ export function DraftSettingsDrawer({
           <SheetDescription className="sr-only">Time zone and posting times</SheetDescription>
         </SheetHeader>
         <div className="grid gap-4 p-4">
-          {set.isPending ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+          {set.isPending ? <RowsSkeleton label="Loading…" /> : null}
           {set.isError ? (
-            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {settingsErrorMessage(set.error)}
             </p>
           ) : null}

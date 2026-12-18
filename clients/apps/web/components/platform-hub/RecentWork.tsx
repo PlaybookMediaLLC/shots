@@ -142,75 +142,75 @@ export function RecentWork({
           </p>
         ) : (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-            <h2 className="text-sm font-medium text-foreground">Recent</h2>
-            <div className="platform-tabs" role="group" aria-label="Show">
-              {filters.map((item) => (
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+              <h2 className="text-body font-medium text-foreground">Recent</h2>
+              <div className="platform-tabs" role="group" aria-label="Show">
+                {filters.map((item) => (
+                  <Button
+                    key={item.label}
+                    type="button"
+                    variant="custom"
+                    size={null}
+                    aria-pressed={active === item.type}
+                    className="platform-tab"
+                    onClick={() => setFilter(item.type)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {activeFilter && 'href' in activeFilter ? (
+                <>
+                  <SidebarLink
+                    href={activeFilter.href}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    View all {activeFilter.label.toLowerCase()}{' '}
+                    <ArrowRight size={12} aria-hidden="true" />
+                  </SidebarLink>
+                  {activeFilter.type === 'Screenshot' ? (
+                    <SidebarLink
+                      href={STORE_SCREENSHOTS.href}
+                      className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {STORE_SCREENSHOTS.label}
+                    </SidebarLink>
+                  ) : null}
+                </>
+              ) : paidPlan ? (
+                <SidebarLink
+                  href="/library"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  Open Library <ArrowRight size={12} aria-hidden="true" />
+                </SidebarLink>
+              ) : null}
+              <div className="home-view-toggle" role="group" aria-label="Layout">
                 <Button
-                  key={item.label}
                   type="button"
                   variant="custom"
                   size={null}
-                  aria-pressed={active === item.type}
-                  className="platform-tab"
-                  onClick={() => setFilter(item.type)}
+                  aria-label="Grid view"
+                  aria-pressed={view === 'grid'}
+                  onClick={() => choose('grid')}
                 >
-                  {item.label}
+                  <GridIcon size={16} aria-hidden="true" />
                 </Button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {activeFilter && 'href' in activeFilter ? (
-              <>
-                <SidebarLink
-                  href={activeFilter.href}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                <Button
+                  type="button"
+                  variant="custom"
+                  size={null}
+                  aria-label="List view"
+                  aria-pressed={view === 'list'}
+                  onClick={() => choose('list')}
                 >
-                  View all {activeFilter.label.toLowerCase()}{' '}
-                  <ArrowRight size={12} aria-hidden="true" />
-                </SidebarLink>
-                {activeFilter.type === 'Screenshot' ? (
-                  <SidebarLink
-                    href={STORE_SCREENSHOTS.href}
-                    className="text-xs text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {STORE_SCREENSHOTS.label}
-                  </SidebarLink>
-                ) : null}
-              </>
-            ) : paidPlan ? (
-              <SidebarLink
-                href="/library"
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Open Library <ArrowRight size={12} aria-hidden="true" />
-              </SidebarLink>
-            ) : null}
-            <div className="home-view-toggle" role="group" aria-label="Layout">
-              <Button
-                type="button"
-                variant="custom"
-                size={null}
-                aria-label="Grid view"
-                aria-pressed={view === 'grid'}
-                onClick={() => choose('grid')}
-              >
-                <GridIcon size={16} aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="custom"
-                size={null}
-                aria-label="List view"
-                aria-pressed={view === 'list'}
-                onClick={() => choose('list')}
-              >
-                <ListIcon size={16} aria-hidden="true" />
-              </Button>
+                  <ListIcon size={16} aria-hidden="true" />
+                </Button>
+              </div>
             </div>
-          </div>
           </div>
         )}
 
@@ -221,7 +221,7 @@ export function RecentWork({
               <div className="home-cards">
                 {[0, 1, 2, 3, 4].map((index) => (
                   <div className="flex flex-col gap-2" key={index}>
-                    <Skeleton className="aspect-[7/5] w-full rounded-2xl" />
+                    <Skeleton className="aspect-[7/5] w-full rounded-card" />
                     <Skeleton className="mx-auto h-3.5 w-2/3" />
                     <Skeleton className="mx-auto h-3 w-1/2" />
                   </div>
@@ -230,7 +230,7 @@ export function RecentWork({
             ) : (
               <div className="grid gap-2 py-2">
                 {[0, 1, 2, 3, 4].map((index) => (
-                  <Skeleton className="h-14 w-full rounded-xl" key={index} />
+                  <Skeleton className="h-14 w-full rounded-row" key={index} />
                 ))}
               </div>
             )}
@@ -260,10 +260,8 @@ export function RecentWork({
                     <Thumb item={item} size={view === 'list' ? 'row' : 'card'} />
                   </span>
                   <span className="home-item-text">
-                    <span className="block truncate text-[0.875rem] text-foreground">
-                      {item.title}
-                    </span>
-                    <span className="block truncate text-[0.75rem] text-muted-foreground">
+                    <span className="block truncate text-ui-lg text-foreground">{item.title}</span>
+                    <span className="block truncate text-caption text-muted-foreground">
                       <span className={view === 'list' ? 'sm:hidden' : undefined}>
                         {kindLabel(item)} ·{' '}
                       </span>

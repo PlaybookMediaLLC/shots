@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { RowsSkeleton } from '@/components/platform-ui'
 
 /** Evidence accepts every uploaded file type; the post attachment picker only accepts media. */
 export function ReleaseEvidencePicker({
@@ -46,7 +47,7 @@ export function ReleaseEvidencePicker({
           brief.
         </p>
         {query.isPending ? (
-          <p role="status">Loading files…</p>
+          <RowsSkeleton label="Loading files…" />
         ) : query.isError ? (
           <div role="alert">
             <p>Files could not load.</p>

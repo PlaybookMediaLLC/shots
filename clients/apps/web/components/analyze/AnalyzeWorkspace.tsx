@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { domToPng } from 'modern-screenshot'
 import { DAY_STYLE, LocalTime, useWhen } from '@/components/drafts/local-time'
-import { Group, Page, Row } from '@/components/platform-ui'
+import { Group, InlineError, Page, Row } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
@@ -319,7 +319,7 @@ export function AnalyzeWorkspace({
       )}
       <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
         <header className="flex flex-wrap items-center gap-3">
-          <h1 className="mr-auto text-2xl font-semibold">Analyze</h1>
+          <h1 className="mr-auto text-heading text-foreground">Analyze</h1>
           {!publicToken ? (
             <Label className="grid gap-1.5">
               Account{' '}
@@ -412,15 +412,19 @@ export function AnalyzeWorkspace({
         {brand ? (
           <BrandSummary accounts={brand.accounts} onOpen={select} query={query} refresh={refresh} />
         ) : error ? (
-          <div role="alert" className="rounded border p-6">
-            {error} <Button onClick={() => setRefresh((n) => n + 1)}>Retry analytics</Button>
-          </div>
+          <InlineError
+            action={<Button onClick={() => setRefresh((n) => n + 1)}>Retry analytics</Button>}
+          >
+            {error}
+          </InlineError>
         ) : !report ? (
           <div>
-            <p role="status">Loading analytics…</p>
+            <p className="sr-only" role="status">
+              Loading analytics…
+            </p>
             <div aria-hidden="true" className="grid grid-cols-2 gap-4">
               {Array.from({ length: 6 }, (_, i) => (
-                <div className="h-32 animate-pulse rounded-xl bg-muted" key={i} />
+                <div className="h-32 animate-pulse rounded-card bg-muted" key={i} />
               ))}
             </div>
           </div>
@@ -435,7 +439,7 @@ export function AnalyzeWorkspace({
             </p>
             {report.status === 'unsupported' || report.status === 'forbidden' ? (
               <aside role="status" className="rounded-lg border p-4">
-                <h2 className="font-semibold">
+                <h2 className="text-body font-medium text-foreground">
                   {report.status === 'unsupported'
                     ? 'Stats aren’t available for this account'
                     : 'Reconnect this account to see stats'}
@@ -448,12 +452,14 @@ export function AnalyzeWorkspace({
               </aside>
             ) : null}
             {metric ? (
-              <section className="rounded-xl border p-4">
+              <section className="rounded-card border p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="ghost" onClick={() => setMetric('')}>
                     ← Overview
                   </Button>
-                  <h2 className="mr-auto text-lg font-semibold">{METRICS[metric]}</h2>
+                  <h2 className="mr-auto text-body font-medium text-foreground">
+                    {METRICS[metric]}
+                  </h2>
                   {metric === 'followers' ? (
                     <Label>
                       <Checkbox
@@ -545,14 +551,14 @@ export function AnalyzeWorkspace({
                 {cards.map(([id, name]) => {
                   const m = report.metrics[id]
                   return (
-                    <section key={id} className="relative rounded-xl border p-4">
+                    <section key={id} className="relative rounded-card border p-4">
                       <Button
                         className="h-auto w-full flex-col items-start gap-0 p-0 text-left font-normal whitespace-normal"
                         onClick={() => setMetric(id)}
                         size={null}
                         variant="ghost"
                       >
-                        <h2 className="font-medium">{name}</h2>
+                        <h2 className="text-body font-medium text-foreground">{name}</h2>
                         <p
                           className="my-3 text-3xl"
                           aria-label={`${name}: ${formatValue(m?.value)}`}
@@ -589,14 +595,14 @@ export function AnalyzeWorkspace({
                 {statsPending(report) ? (
                   <p
                     role="status"
-                    className="flex items-center rounded-xl border border-dashed p-4 text-sm text-muted-foreground lg:col-span-2"
+                    className="flex items-center rounded-card border border-dashed p-4 text-sm text-muted-foreground lg:col-span-2"
                   >
                     {STATS_PENDING}
                   </p>
                 ) : null}
                 {!publicToken && (report.totalPosts > 0 || report.settings.goal) ? (
-                  <section className="relative rounded-xl border p-4">
-                    <h2 className="font-medium">Posting Streak</h2>
+                  <section className="relative rounded-card border p-4">
+                    <h2 className="text-body font-medium text-foreground">Posting Streak</h2>
                     <InfoTip className="absolute top-2 right-2" label="About Posting Streak">
                       Original posts that went live count. Replies and later posts in a thread
                       don’t. Posting regularly doesn’t guarantee more followers.
@@ -631,9 +637,11 @@ export function AnalyzeWorkspace({
                 <Hourly report={report} onInspect={inspectHourly} />
               </ChartBoundary>
             ) : null}
-            <section className="rounded-xl border p-4">
+            <section className="rounded-card border p-4">
               <div className="mb-4 flex flex-wrap items-center gap-3">
-                <h2 className="mr-auto font-semibold">Post performance · {report.totalPosts}</h2>
+                <h2 className="mr-auto text-body font-medium text-foreground">
+                  Post performance · {report.totalPosts}
+                </h2>
                 <Label className="grid gap-1.5">
                   Scope
                   <Select

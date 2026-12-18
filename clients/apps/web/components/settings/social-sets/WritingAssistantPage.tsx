@@ -520,7 +520,7 @@ function WritingSamples({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
       layout="stacked"
     >
       {samples.isError ? (
-        <p className="text-sm text-red-700 dark:text-red-300">
+        <p className="text-sm text-danger">
           {settingsErrorMessage(samples.error)}
         </p>
       ) : null}

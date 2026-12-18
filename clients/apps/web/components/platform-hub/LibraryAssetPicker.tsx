@@ -4,12 +4,8 @@ import { CheckIcon } from '@phosphor-icons/react/dist/ssr/Check'
 import { useEffect, useId, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { InlineError, RowsSkeleton } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MediaThumb } from '@/components/write/composer/media-thumb'
@@ -124,14 +120,17 @@ export function LibraryAssetPicker({
           }}
         />
         {query.isPending ? (
-          <p role="status">Loading assets…</p>
+          <RowsSkeleton label="Loading assets…" />
         ) : query.isError ? (
-          <div role="alert">
-            <p>Library assets could not load.</p>
-            <Button variant="outline" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          </div>
+          <InlineError
+            action={
+              <Button variant="outline" onClick={() => void query.refetch()}>
+                Retry
+              </Button>
+            }
+          >
+            Library assets could not load.
+          </InlineError>
         ) : assets.length ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {assets.map((item) => {

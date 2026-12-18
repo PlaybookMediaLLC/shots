@@ -118,7 +118,7 @@ export function SessionControls({
               className={
                 isNotFresh
                   ? 'text-sm text-muted-foreground'
-                  : 'text-sm text-red-700 dark:text-red-300'
+                  : 'text-sm text-danger'
               }
               role={isNotFresh ? 'status' : 'alert'}
             >

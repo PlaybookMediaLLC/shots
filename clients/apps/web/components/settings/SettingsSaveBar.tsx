@@ -41,7 +41,7 @@ export function SettingsSaveBar({
       className="pointer-events-none sticky bottom-0 z-10 bg-[linear-gradient(to_top,var(--card)_65%,transparent)] pt-6 pb-4"
       data-settings-save-bar
     >
-      <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3 shadow-sm">
+      <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-card border border-border bg-background p-3 shadow-sm">
         <p className="mr-auto text-sm" role="status">
           {busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
         </p>

@@ -146,10 +146,7 @@ function ReviewActions({ permissions, post }: { permissions: Permissions; post: 
   }
 
   const alert = error ? (
-    <div
-      className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-      role="alert"
-    >
+    <div className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
       {error}
     </div>
   ) : null
@@ -437,7 +434,7 @@ function PostCard({
   return (
     <article
       id={`post-${post.id}`}
-      className="scroll-mt-6 flex flex-col rounded-2xl bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
+      className="scroll-mt-6 flex flex-col rounded-card bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
     >
       <div className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -496,7 +493,7 @@ function PostCard({
           </>
         )}
         {campaignPostReviewIssue(post) ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          <p role="alert" className="text-sm text-danger">
             {campaignPostReviewIssue(post)}
           </p>
         ) : null}
@@ -505,7 +502,7 @@ function PostCard({
             Visuals: {post.visuals.map((visual) => visual.label).join(', ')}
           </p>
         ) : (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+          <p className="text-xs text-warning">
             No approved visual yet. Review the campaign assets before scheduling.
           </p>
         )}
@@ -526,8 +523,8 @@ function PostCard({
           </div>
         ) : null}
         {post.reviewNote ? (
-          <div className="rounded-xl bg-amber-500/[0.06] px-4 py-3 ring-1 ring-amber-500/20">
-            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Reviewer note</p>
+          <div className="rounded-card bg-warning/[0.06] px-4 py-3 ring-1 ring-warning/20">
+            <p className="text-xs font-medium text-warning">Reviewer note</p>
             <p className="mt-1 text-sm whitespace-pre-wrap text-foreground">{post.reviewNote}</p>
           </div>
         ) : null}
@@ -541,7 +538,7 @@ function PostCard({
                     'flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg px-2.5 py-1.5 text-xs ring-1',
                     claim.current
                       ? 'bg-foreground/[0.03] ring-foreground/[0.06]'
-                      : 'bg-amber-500/[0.04] ring-amber-500/20'
+                      : 'bg-warning/[0.04] ring-warning/20'
                   )}
                   key={`${claim.ref}-${index}`}
                 >
@@ -688,7 +685,7 @@ export function CopyBoard({
           >
             {channel.role ? <p className="text-sm text-muted-foreground">{channel.role}</p> : null}
             {channelPosts.length === 0 ? (
-              <p className="rounded-2xl bg-foreground/[0.015] px-6 py-10 text-center text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
+              <p className="rounded-card bg-foreground/[0.015] px-6 py-10 text-center text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
                 No {channel.label} posts yet.
               </p>
             ) : (

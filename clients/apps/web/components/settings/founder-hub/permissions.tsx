@@ -90,7 +90,7 @@ function PermissionRow({
       <Button
         variant={authorized ? 'ghost' : 'default'}
         size="icon"
-        className={cn('size-8', authorized && 'text-emerald-600')}
+        className={cn('size-8', authorized && 'text-success')}
         disabled={!device || action.isPending || (runtime && authorized)}
         aria-label={
           openSettings

@@ -620,7 +620,7 @@ export function GridCreator({
             {concepts.map((item, conceptIndex) => (
               <li
                 key={item.id}
-                className="grid gap-3 rounded-2xl border border-border p-4"
+                className="grid gap-3 rounded-card border border-border p-4"
                 data-testid="grid-concept"
               >
                 <div className="flex flex-wrap items-center gap-2">

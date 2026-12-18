@@ -21,13 +21,7 @@ import {
 } from '@/lib/api/contracts/capture'
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import { CAPTURE_ENVIRONMENTS } from '@/lib/workflows/capture'
-import {
-  CaptureError,
-  CaptureField,
-  EMPTY_OPTION,
-  splitList,
-  useCaptureAction,
-} from './capture-ui'
+import { CaptureError, CaptureField, EMPTY_OPTION, splitList, useCaptureAction } from './capture-ui'
 import { automationSelectClass } from './ConditionEditor'
 import { relativeTime } from './workflow-ui'
 
@@ -131,7 +125,7 @@ export function FeatureFlagSourcesPanel({
 
       {canManage ? (
         <form
-          className="space-y-4 rounded-lg border p-5"
+          className="space-y-4 rounded-card border p-5"
           onSubmit={(event) => {
             event.preventDefault()
             void handleCreate()
@@ -163,9 +157,7 @@ export function FeatureFlagSourcesPanel({
             </CaptureField>
             <CaptureField label="Environment">
               <Select
-                onValueChange={(next) =>
-                  setEnvironment(next as CaptureConnection['environment'])
-                }
+                onValueChange={(next) => setEnvironment(next as CaptureConnection['environment'])}
                 value={environment}
               >
                 <SelectTrigger className={automationSelectClass}>
@@ -180,7 +172,10 @@ export function FeatureFlagSourcesPanel({
                 </SelectContent>
               </Select>
             </CaptureField>
-            <CaptureField hint="Repository workflows to trigger on 100% rollout." label="Repository">
+            <CaptureField
+              hint="Repository workflows to trigger on 100% rollout."
+              label="Repository"
+            >
               <Select
                 onValueChange={(next) => setSourceAppId(next === EMPTY_OPTION ? '' : next)}
                 value={sourceAppId || EMPTY_OPTION}

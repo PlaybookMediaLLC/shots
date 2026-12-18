@@ -22,7 +22,15 @@ import {
   VerifiedIcon,
   VoiceIcon,
 } from '@/components/platform-shell/icons'
-import { EmptyState, Group, Page, Pill, type PillTone, Row, Section } from '@/components/platform-ui'
+import {
+  EmptyState,
+  Group,
+  Page,
+  Pill,
+  type PillTone,
+  Row,
+  Section,
+} from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -475,12 +483,12 @@ export function WeeklyDigestWorkspace({
           <div aria-label="Loading weekly digest" className="grid gap-6" role="status">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton className="h-[88px] w-full rounded-[14.4px]" key={i} />
+                <Skeleton className="h-[88px] w-full rounded-card" key={i} />
               ))}
             </div>
             <div className="grid gap-6 xl:grid-cols-12">
-              <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-7" />
-              <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-5" />
+              <Skeleton className="h-80 w-full rounded-card xl:col-span-7" />
+              <Skeleton className="h-80 w-full rounded-card xl:col-span-5" />
             </div>
           </div>
         ) : loadError ? (
@@ -501,7 +509,7 @@ export function WeeklyDigestWorkspace({
           <div className="flex flex-col gap-8">
             {/* Compact 4-stat hairline overview strip */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Weekly cadence</span>
                   <Pill tone={config?.enabled ? 'green' : 'gray'}>
@@ -515,7 +523,7 @@ export function WeeklyDigestWorkspace({
                 </p>
               </div>
 
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Content mix</span>
                   <Pill
@@ -529,7 +537,7 @@ export function WeeklyDigestWorkspace({
                 </p>
               </div>
 
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Drafts assembled</span>
                   <span className="text-caption text-muted-foreground">
@@ -541,7 +549,7 @@ export function WeeklyDigestWorkspace({
                 </p>
               </div>
 
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Publishing safety</span>
                   <Pill tone="green">Review-only</Pill>

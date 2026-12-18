@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { toast } from 'sonner'
-import { Pill } from '@/components/platform-ui'
+import { Pill, RowsSkeleton } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
@@ -106,7 +106,7 @@ export function ReviewControls({
         ) : null}
         <Textarea
           aria-label="Review note"
-          className="min-h-16 rounded-md border border-foreground/[0.08] bg-transparent p-2 text-xs outline-none focus:border-sky-400/50"
+          className="min-h-16 rounded-md border border-foreground/[0.08] bg-transparent p-2 text-xs outline-none focus:border-info/50"
           onChange={(event) => setNote(event.target.value)}
           placeholder="A note, if you want one"
           value={note}
@@ -245,7 +245,11 @@ export function HistorySheet({
           </SheetDescription>
         </SheetHeader>
         <ul className="flex flex-col gap-2 p-4">
-          {items === null ? <li className="text-sm text-muted-foreground">Loading…</li> : null}
+          {items === null ? (
+            <li>
+              <RowsSkeleton label="Loading…" />
+            </li>
+          ) : null}
           {items?.length === 0 ? (
             <li className="text-sm text-muted-foreground">
               No revisions yet: they start with edits.
@@ -264,7 +268,7 @@ export function HistorySheet({
                 <Button
                   variant="custom"
                   size={null}
-                  className="text-sky-700 dark:text-sky-300 hover:text-sky-700 dark:hover:text-sky-200"
+                  className="text-info"
                   onClick={() => void restore(item.id)}
                   type="button"
                 >

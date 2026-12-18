@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Group, Row } from '@/components/platform-ui'
+import { Group, InlineError, Row } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/components/workspace/settings-client'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -140,14 +140,7 @@ export function ProduceControl({
       <span className="sr-only" role="status">
         {run ? 'Producing the campaign. This takes a few minutes.' : ''}
       </span>
-      {error ? (
-        <p
-          className="rounded-xl bg-red-500/5 px-4 py-3 text-sm text-red-700 dark:text-red-300 ring-1 ring-red-500/20"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError>{error}</InlineError> : null}
     </div>
   )
 }

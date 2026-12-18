@@ -62,8 +62,8 @@ const STATUS_TONES: Record<ProjectSaveStatus, string> = {
   conflict: 'bg-destructive',
   error: 'bg-destructive',
   loading: 'bg-muted-foreground',
-  offline: 'bg-amber-500',
-  saved: 'bg-emerald-500',
+  offline: 'bg-warning',
+  saved: 'bg-success',
   saving: 'bg-muted-foreground animate-pulse',
   unsaved: 'bg-muted-foreground',
 }
@@ -178,7 +178,7 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
           aria-label="Save as project"
           variant="custom"
           size={null}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-ui font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           data-testid="project-menu-pill"
           onClick={() => setNameDialog('create')}
           type="button"
@@ -191,7 +191,7 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
                 Save as project
               </span>
               <span
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-foreground/[0.05] px-1.5 py-0.5 text-[0.6875rem] font-normal text-muted-foreground @max-[14rem]/editor-start:hidden"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-foreground/[0.05] px-1.5 py-0.5 text-label font-normal text-muted-foreground @max-[14rem]/editor-start:hidden"
                 data-testid="project-inline-status"
               >
                 <span
@@ -221,7 +221,7 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
             variant="custom"
             size={null}
             aria-label={`Project ${project.name || ''}: ${statusLabel}`}
-            className="inline-flex h-8 min-w-0 max-w-[320px] cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.8125rem] font-medium text-foreground transition-colors hover:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.08]"
+            className="inline-flex h-8 min-w-0 max-w-[320px] cursor-pointer items-center gap-2 rounded-lg px-2.5 text-ui font-medium text-foreground transition-colors hover:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.08]"
             data-testid="project-menu-pill"
             type="button"
           >
@@ -234,7 +234,7 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
                 <span className="truncate">{project.name || 'Opening project…'}</span>
                 <span
                   className={cn(
-                    'shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[0.6875rem] font-normal @max-[14rem]/editor-start:hidden',
+                    'shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-label font-normal @max-[14rem]/editor-start:hidden',
                     project.status === 'error' || project.status === 'conflict'
                       ? 'bg-destructive/10 text-destructive'
                       : 'bg-foreground/[0.05] text-muted-foreground'

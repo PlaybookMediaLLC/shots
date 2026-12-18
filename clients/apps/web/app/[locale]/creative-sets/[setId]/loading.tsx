@@ -1,7 +1,9 @@
+import { RowsSkeleton } from '@/components/platform-ui'
+
 export default function Loading() {
   return (
-    <p role="status" className="p-8 text-sm text-muted-foreground">
-      Loading Story Sets…
-    </p>
+    <div className="p-8">
+      <RowsSkeleton label="Loading Story Sets…" />
+    </div>
   )
 }

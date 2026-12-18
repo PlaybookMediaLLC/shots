@@ -150,7 +150,7 @@ export function ConnectedAgentsCard({
                                   ? `Revoke all ${group.sessions.length} sessions for ${group.clientName}`
                                   : `Revoke ${group.clientName} session`
                               }
-                              className="text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                              className="text-danger hover:text-danger"
                               disabled={busy}
                               onClick={() =>
                                 setConfirmTarget(
@@ -182,7 +182,7 @@ export function ConnectedAgentsCard({
                                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                     <span>session</span>
                                     {session.start ? (
-                                      <span className="font-mono text-[11px] opacity-80">
+                                      <span className="font-mono text-label opacity-80">
                                         {session.start}…
                                       </span>
                                     ) : null}
@@ -207,7 +207,7 @@ export function ConnectedAgentsCard({
                                 <TableCell className="py-2.5 pr-5 text-right">
                                   <Button
                                     aria-label={`Revoke ${group.clientName} session ${session.start ?? session.id}`}
-                                    className="text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                                    className="text-danger hover:text-danger"
                                     disabled={pendingId === session.id || pendingId === group.groupKey}
                                     onClick={() =>
                                       setConfirmTarget({

@@ -89,7 +89,7 @@ export default async function HomePage({
           <div className="flex w-full items-center gap-2.5 sm:w-auto">
             <SearchField />
             {canEdit ? (
-              <ButtonLink className="h-9 shrink-0 rounded-lg px-4" href={createHref} variant="default">
+              <ButtonLink className="shrink-0" href={createHref} variant="outline">
                 <Plus aria-hidden="true" className="size-4" />
                 Create
               </ButtonLink>

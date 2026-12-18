@@ -15,7 +15,7 @@ test('an unbranded organization keeps the Shots identity and theme', () => {
 test('the theme picks a readable foreground for each color', () => {
   assert.equal(
     brandThemeCss({ primaryColor: '#0A66FF', accentColor: '#FFE600' }),
-    ":root,.dark{--primary:#0A66FF;--primary-foreground:#ffffff;--ring:#0A66FF;--accent:#FFE600;--accent-foreground:#000000}:is([data-platform-shell],.platform-overlay) [data-slot='button'][data-variant='default']{background:#0A66FF;color:#ffffff}"
+    ":root,.dark{--primary:#0A66FF;--primary-foreground:#ffffff;--ring:#0A66FF;--brand:#0A66FF;--brand-hover:color-mix(in srgb,#0A66FF 88%,#000);--brand-foreground:#ffffff;--brand-text:#0A66FF;--accent:#FFE600;--accent-foreground:#000000}:is([data-platform-shell],.platform-overlay) :is([data-slot='button'],[data-slot$='-trigger'][data-variant])[data-variant='default']{background:#0A66FF;color:#ffffff}:is([data-platform-shell],.platform-overlay) :is([data-slot='button'],[data-slot$='-trigger'][data-variant])[data-variant='default']:not(:disabled):hover{background:color-mix(in srgb,#0A66FF 88%,#000)}"
   )
 })
 

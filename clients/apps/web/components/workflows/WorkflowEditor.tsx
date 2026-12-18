@@ -455,12 +455,12 @@ export function WorkflowEditor({
                   Workflow editor
                 </h1>
                 <ChevronRight className="size-3" aria-hidden="true" />
-                <span className={record.enabled ? 'text-emerald-600 dark:text-emerald-400' : ''}>
+                <span className={record.enabled ? 'text-success' : ''}>
                   {record.enabled ? 'Active version' : 'Draft'}
                 </span>
                 {readOnly ? <span>· Read only</span> : null}
                 {unsaved && !readOnly ? (
-                  <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[0.625rem] text-amber-700 dark:text-amber-400">
+                  <span className="rounded bg-warning/10 px-1.5 py-0.5 text-label text-warning">
                     Unsaved
                   </span>
                 ) : null}
@@ -672,7 +672,7 @@ export function WorkflowEditor({
                 />
               </ReactFlow>
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-card/70 px-4 py-2 text-[0.6875rem] text-muted-foreground">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-card/70 px-4 py-2 text-label text-muted-foreground">
               <span>
                 {graph.nodes.length} nodes · {graph.edges.length} connections
               </span>
@@ -703,7 +703,7 @@ export function WorkflowEditor({
                 <TabsTrigger value="node">Node</TabsTrigger>
                 <TabsTrigger value="workflow">Workflow</TabsTrigger>
                 <TabsTrigger value="test" disabled={readOnly}>
-                  Test {preview ? <span className="size-1.5 rounded-full bg-emerald-500" /> : null}
+                  Test {preview ? <span className="size-1.5 rounded-full bg-success" /> : null}
                 </TabsTrigger>
                 {setupTemplate ? null : (
                   <TabsTrigger value="versions" disabled={!record.id}>
@@ -728,7 +728,7 @@ export function WorkflowEditor({
                   ) : null}
                   <TabsContent value="node" className="space-y-5">
                     <div>
-                      <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      <p className="text-label font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                         Step configuration
                       </p>
                       <h3 className="mt-1 text-lg font-semibold">
@@ -936,7 +936,7 @@ export function WorkflowEditor({
                   </TabsContent>
                   <TabsContent value="workflow" className="space-y-5">
                     <div>
-                      <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      <p className="text-label font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                         Workflow settings
                       </p>
                       <h3 className="mt-1 text-lg font-semibold">When should this run?</h3>
@@ -1051,7 +1051,7 @@ export function WorkflowEditor({
                   </TabsContent>
                   <TabsContent value="test" className="space-y-5">
                     <div>
-                      <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      <p className="text-label font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                         Dry run
                       </p>
                       <h3 className="mt-1 text-lg font-semibold">Follow the evidence</h3>
@@ -1132,8 +1132,8 @@ export function WorkflowEditor({
                           className={cn(
                             'rounded-lg border p-3',
                             ['completed', 'skipped'].includes(preview.outcome)
-                              ? 'border-emerald-500/25 bg-emerald-500/5'
-                              : 'border-amber-500/30 bg-amber-500/5'
+                              ? 'border-success/25 bg-success/5'
+                              : 'border-warning/30 bg-warning/5'
                           )}
                         >
                           <h3 className="flex items-center gap-2 text-ui-lg font-semibold">
@@ -1162,7 +1162,7 @@ export function WorkflowEditor({
                                 onClick={() => selectNode(step.nodeId)}
                                 className="group flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                               >
-                                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border font-mono text-[0.625rem] text-muted-foreground">
+                                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border font-mono text-label text-muted-foreground">
                                   {String(index + 1).padStart(2, '0')}
                                 </span>
                                 <span className="min-w-0 flex-1">
@@ -1170,7 +1170,7 @@ export function WorkflowEditor({
                                     {nodes.find((node) => node.id === step.nodeId)?.data.label ??
                                       step.nodeId}
                                   </span>
-                                  <span className="mt-1 block text-[0.6875rem] leading-4 text-muted-foreground">
+                                  <span className="mt-1 block text-label leading-4 text-muted-foreground">
                                     {step.decision
                                       ? `${step.decision.status !== 'evaluated' && step.decision.status !== 'assumed' ? 'No branch' : step.decision.match ? 'True' : 'False'}${step.decision.status === 'assumed' ? ' (assumed)' : ''} · ${step.decision.reason}`
                                       : (step.outcome ??
@@ -1214,7 +1214,7 @@ export function WorkflowEditor({
                 </fieldset>
                 <TabsContent value="versions" className="space-y-4">
                   <div>
-                    <p className="text-[0.625rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    <p className="text-label font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                       Activated versions
                     </p>
                     <h3 className="mt-1 text-lg font-semibold">Immutable history</h3>
@@ -1241,7 +1241,7 @@ export function WorkflowEditor({
                           <p className="flex items-center justify-between gap-2 font-medium">
                             Revision {version.revision}
                             {version.id === record.activeVersionId ? (
-                              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[0.625rem] text-emerald-700 dark:text-emerald-300">
+                              <span className="rounded bg-success/10 px-1.5 py-0.5 text-label text-success">
                                 {record.enabled ? 'Active' : 'Last active'}
                               </span>
                             ) : null}
@@ -1329,7 +1329,7 @@ export function WorkflowEditor({
               <span
                 className={cn(
                   'size-1.5 shrink-0 rounded-full',
-                  unsaved ? 'bg-amber-500' : 'bg-emerald-500'
+                  unsaved ? 'bg-warning' : 'bg-success'
                 )}
               />
             )}
@@ -1342,16 +1342,14 @@ export function WorkflowEditor({
             Human approval before publishing
           </span>
           {!overview.executorAvailable ? (
-            <p className="w-full text-amber-600 dark:text-amber-400">
+            <p className="w-full text-warning">
               No compatible executor is available. You can save and test; activation is unavailable.
             </p>
           ) : unavailable.length && !readOnly ? (
-            <p className="w-full text-amber-600 dark:text-amber-400">
-              Activation is blocked: {unavailable[0]?.reason}
-            </p>
+            <p className="w-full text-warning">Activation is blocked: {unavailable[0]?.reason}</p>
           ) : null}
           {!unsaved && issues.length ? (
-            <p className="w-full text-amber-600 dark:text-amber-400">
+            <p className="w-full text-warning">
               Activation is blocked: {issues[0]?.message}. Select the validation issue to fix it.
             </p>
           ) : null}

@@ -30,12 +30,7 @@ export function AutoDmDraft({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          disabled={readOnly}
-          variant="outline"
-          size="sm"
-          className="h-8 rounded-md text-ui"
-        >
+        <Button disabled={readOnly} variant="outline" size="sm" className="h-8 rounded-md text-ui">
           Auto-DM{value ? ' · legacy config (inactive)' : ' · unavailable'}
         </Button>
       </DialogTrigger>
@@ -49,7 +44,7 @@ export function AutoDmDraft({
           </DialogDescription>
         </DialogHeader>
         {value ? (
-          <div className="grid gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+          <div className="grid gap-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
             <p className="font-medium">Legacy prepared message (will not send):</p>
             <p className="whitespace-pre-wrap">{value.message}</p>
           </div>

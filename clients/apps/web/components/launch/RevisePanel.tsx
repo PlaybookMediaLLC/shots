@@ -4,6 +4,7 @@ import { MagicWandIcon as MagicWand01Icon } from '@phosphor-icons/react/dist/ssr
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
+import { InlineError } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import type { RevisionProposal } from '@/lib/launch/spec-schema'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -144,7 +145,7 @@ export function RevisePanel({
   return (
     <div
       className={cn(
-        'space-y-3 rounded-xl bg-foreground/[0.02] p-3 ring-1 ring-foreground/[0.08]',
+        'space-y-3 rounded-card bg-foreground/[0.02] p-3 ring-1 ring-foreground/[0.08]',
         className
       )}
     >
@@ -265,14 +266,7 @@ export function RevisePanel({
           </div>
         </form>
       )}
-      {error ? (
-        <p
-          className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError>{error}</InlineError> : null}
     </div>
   )
 }

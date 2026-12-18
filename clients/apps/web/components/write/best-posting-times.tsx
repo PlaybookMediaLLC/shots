@@ -63,7 +63,7 @@ export function BestPostingTimes({
   }
   return (
     <section aria-label="Best posting times" className="rounded border p-4">
-      <h2 className="text-lg font-medium">Best posting times</h2>
+      <h2 className="text-body font-medium text-foreground">Best posting times</h2>
       <p className="text-sm text-muted-foreground">
         {timeZone}. Scores average observed engagement per post: replies/comments/quotes ×3,
         reposts/shares ×2, and likes/reactions/bookmarks ×1.

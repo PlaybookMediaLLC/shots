@@ -62,7 +62,7 @@ export function ConnectionCompletion(props: z.output<typeof socialOAuthCompletio
         <Check aria-hidden className="size-5" />
       </span>
       <div className="space-y-2">
-        <h1 className="text-xl font-semibold tracking-tight">Connection completed</h1>
+        <h1 className="text-heading text-foreground">Connection completed</h1>
         <p className="break-words text-sm leading-relaxed text-muted-foreground">
           Your account was added in{' '}
           <strong className="text-foreground">{props.workspaceName}</strong>, where you started

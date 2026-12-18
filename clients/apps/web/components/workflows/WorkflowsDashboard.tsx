@@ -156,9 +156,9 @@ export function WorkflowsDashboard({ canManage }: { canManage: boolean }) {
       </Alert>
     ) : (
       <div aria-label="Loading workflows" className="grid gap-3" role="status">
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-16 w-full rounded-card" />
+        <Skeleton className="h-16 w-full rounded-card" />
+        <Skeleton className="h-16 w-full rounded-card" />
       </div>
     )
   }
@@ -179,7 +179,7 @@ export function WorkflowsDashboard({ canManage }: { canManage: boolean }) {
           className="flex w-fit max-w-full items-center gap-2.5 rounded-full border border-border px-4 py-2 text-sm text-muted-foreground"
           role="status"
         >
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-amber-500" />
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />
           No workflow worker is running. Drafts and tests still work; activation and new runs wait
           for a worker.
         </p>
@@ -310,16 +310,17 @@ export function WorkflowsDashboard({ canManage }: { canManage: boolean }) {
                           {definition.issues.map((issue, index) => (
                             <Link
                               key={index}
-                              className="block text-amber-700 dark:text-amber-300 underline"
+                              className="block text-warning underline"
                               href={`/workflows/${definition.id}?node=${encodeURIComponent(issue.nodeId)}`}
                             >
                               {issue.message} · Fix in editor
                             </Link>
                           ))}
                           {ties.length ? (
-                            <span className="block text-amber-700 dark:text-amber-300">
-                              Same priority as {ties.map((item) => item.name).join(', ')}. Active workflows
-                              with the same number run in a fixed order; drafts do not compete.
+                            <span className="block text-warning">
+                              Same priority as {ties.map((item) => item.name).join(', ')}. Active
+                              workflows with the same number run in a fixed order; drafts do not
+                              compete.
                             </span>
                           ) : null}
                           {definition.enabled && order.length > 1 ? (

@@ -242,7 +242,7 @@ function SettingsSurface({
         className={
           isHubMode
             ? 'relative flex min-h-0 w-full flex-1 flex-col bg-card text-foreground'
-            : 'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background text-foreground'
+            : 'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border bg-background text-foreground'
         }
       >
         <div
@@ -344,7 +344,7 @@ function SettingsSurface({
               />
               {[...new Set(visible.map((item) => item.group))].map((group) => (
                 <div key={group} className="flex flex-col gap-0.5">
-                  <span className="text-muted-foreground/60 px-3 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase">
+                  <span className="text-muted-foreground/60 px-3 pb-1 text-label font-medium tracking-wider uppercase">
                     {group}
                   </span>
                   {visible

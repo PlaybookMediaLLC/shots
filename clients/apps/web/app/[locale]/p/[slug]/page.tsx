@@ -126,7 +126,7 @@ export default async function PublicProfilePage({
                 const channel = channelForPlatform(account.platform)
                 return (
                   <li
-                    className="flex min-w-0 items-center gap-3 rounded-[14.4px] border border-border bg-card px-4 py-3 transition-colors hover:border-foreground/20"
+                    className="flex min-w-0 items-center gap-3 rounded-card border border-border bg-card px-4 py-3 transition-colors hover:border-foreground/20"
                     key={`${account.platform}-${index}`}
                   >
                     {channel ? <ChannelIcon channel={channel} className="size-5 shrink-0" /> : null}
@@ -152,7 +152,7 @@ export default async function PublicProfilePage({
             <h2 className="text-xs font-medium tracking-wide text-muted-foreground">
               Recent shipping updates
             </h2>
-            <ul className="divide-y divide-border overflow-hidden rounded-[14.4px] border border-border bg-card">
+            <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-card">
               {recentPosts.map((post, idx) => {
                 const channel = channelForPlatform(post.platform)
                 return (

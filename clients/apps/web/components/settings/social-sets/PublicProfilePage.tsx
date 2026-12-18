@@ -175,7 +175,7 @@ export function PublicProfilePage({
       </Group>
       <section
         aria-label="Public profile preview"
-        className="grid gap-3 rounded-2xl border border-border p-5"
+        className="grid gap-3 rounded-card border border-border p-5"
       >
         <p className="text-xs font-medium text-muted-foreground">
           Preview{set.publicProfile ? '' : ' (not public)'}

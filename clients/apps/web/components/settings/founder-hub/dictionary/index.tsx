@@ -146,7 +146,7 @@ export function DictionarySettings({
           const hasSearch = parseDictionaryTermsText(value).length > 0
           if (normalizedTerms.length === 0) {
             return (
-              <div className="border-border bg-card flex min-h-40 flex-col items-center justify-center rounded-2xl border px-6 text-center">
+              <div className="border-border bg-card flex min-h-40 flex-col items-center justify-center rounded-card border px-6 text-center">
                 <BookOpen className="text-muted-foreground mb-3 size-5" />
                 <p className="text-sm font-medium">
                   <_Trans
@@ -190,7 +190,7 @@ export function DictionarySettings({
             ) : null
           }
           return (
-            <div className="border-border bg-card divide-border divide-y overflow-hidden rounded-2xl border">
+            <div className="border-border bg-card divide-border divide-y overflow-hidden rounded-card border">
               {visibleTerms.map((term) => (
                 <DictionaryTermRow
                   key={term}

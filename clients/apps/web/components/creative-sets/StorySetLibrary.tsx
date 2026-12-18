@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { MagnifyingGlassIcon as Search01Icon } from '@phosphor-icons/react/dist/ssr/MagnifyingGlass'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, RowsSkeleton } from '@/components/platform-ui'
 import { CanvasIcon as StackIcon } from '@/components/platform-shell/icons'
 import { Input } from '@/components/ui/input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -80,7 +80,7 @@ export function StorySetLibrary({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="platform-eyebrow mb-2">Product evidence, connected</p>
-          <Heading className="text-3xl font-normal tracking-tight">Story Sets</Heading>
+          <Heading className="text-heading text-foreground">Story Sets</Heading>
           <p className="mt-2 max-w-xl text-muted-foreground">
             Product benefits, editable formats and connected evidence. Keep your launch creative
             current as your product changes.
@@ -152,11 +152,7 @@ export function StorySetLibrary({
           <AlertDescription>{actionError}</AlertDescription>
         </Alert>
       ) : null}
-      {busy ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading Story Sets…
-        </p>
-      ) : null}
+      {busy ? <RowsSkeleton label="Loading Story Sets…" /> : null}
       {!busy && !error && !items.length ? (
         <EmptyState
           icon={StackIcon}
@@ -180,14 +176,14 @@ export function StorySetLibrary({
       <div aria-busy={busy} className="grid gap-6 lg:grid-cols-2">
         {items.map((item) => (
           <article
-            className="min-w-0 overflow-hidden rounded-xl border bg-foreground/[0.02]"
+            className="min-w-0 overflow-hidden rounded-card border bg-foreground/[0.02]"
             key={item.id}
           >
             <Link
               prefetch={false}
               href={`/creative-sets/${item.id}`}
               aria-label={item.name}
-              className="block rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+              className="block rounded-card focus-visible:outline-2 focus-visible:outline-ring"
             >
               <div className="mx-auto max-w-2xl p-3 pb-0 sm:p-4 sm:pb-0">
                 <StorySetFormatPreview
@@ -203,7 +199,7 @@ export function StorySetLibrary({
                   [...item.document.outputs, ...item.document.storeGroups].some((output) =>
                     Object.values(output.review).some(Boolean)
                   ) ? (
-                    <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[0.625rem] font-medium text-amber-500">
+                    <span className="rounded-full border border-warning/20 bg-warning-subtle px-2 py-0.5 text-label font-medium text-warning">
                       Needs review
                     </span>
                   ) : null}

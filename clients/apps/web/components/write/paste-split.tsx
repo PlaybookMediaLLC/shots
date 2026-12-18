@@ -55,7 +55,7 @@ export function PasteSplit({
             <span
               className={cn(
                 'shrink-0 tabular-nums',
-                piece.over ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'
+                piece.over ? 'text-danger' : 'text-muted-foreground'
               )}
             >
               {piece.length}
@@ -65,13 +65,13 @@ export function PasteSplit({
         ))}
       </ol>
       {over > 0 ? (
-        <p className="text-xs text-amber-700 dark:text-amber-300" role="status">
+        <p className="text-xs text-warning" role="status">
           {over} of these {over === 1 ? 'is' : 'are'} past what {label} takes in one post. Create
           them anyway and split each in its own draft, or shorten them here first.
         </p>
       ) : null}
       {tooMany ? (
-        <p className="text-xs text-red-700 dark:text-red-300" role="alert">
+        <p className="text-xs text-danger" role="alert">
           A run is at most {PASTE_PIECE_LIMIT} posts, and this paste makes {pieces.length}. The
           first {PASTE_PIECE_LIMIT} are shown. Paste fewer pieces, or keep this as one post and
           split it in the editor.

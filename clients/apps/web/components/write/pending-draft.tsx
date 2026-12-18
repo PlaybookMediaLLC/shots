@@ -251,7 +251,7 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
       onKeyDown={(event) => {
         if (event.metaKey || event.ctrlKey || event.altKey) event.stopPropagation()
       }}
-      className="absolute inset-x-3 top-3 z-50 mx-auto grid w-fit max-w-[calc(100%-1.5rem)] gap-2 rounded-xl border bg-background px-4 py-2 text-sm shadow-md"
+      className="absolute inset-x-3 top-3 z-50 mx-auto grid w-fit max-w-[calc(100%-1.5rem)] gap-2 rounded-card border bg-background px-4 py-2 text-sm shadow-md"
     >
       {value.error ? (
         <span role="alert">{value.error}</span>

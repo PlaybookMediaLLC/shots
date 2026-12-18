@@ -285,10 +285,7 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
     }
   }
 
-  const updateOpportunity = async (
-    itemId: string,
-    status: EngagementOpportunity['status']
-  ) => {
+  const updateOpportunity = async (itemId: string, status: EngagementOpportunity['status']) => {
     try {
       const res = await fetch(`/api/v1/engage/opportunities/${encodeURIComponent(itemId)}`, {
         body: JSON.stringify({ status }),
@@ -367,8 +364,8 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
       >
         {loading ? (
           <div aria-label="Loading Engage" className="grid gap-6 xl:grid-cols-12" role="status">
-            <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-4" />
-            <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-8" />
+            <Skeleton className="h-80 w-full rounded-card xl:col-span-4" />
+            <Skeleton className="h-80 w-full rounded-card xl:col-span-8" />
           </div>
         ) : loadError ? (
           <Alert variant="destructive">
@@ -411,21 +408,18 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
                           className={cn(
                             'flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-caption transition-colors',
                             srcHN
-                              ? 'border-amber-500/40 bg-amber-500/10 text-foreground'
+                              ? 'border-warning/40 bg-warning/10 text-foreground'
                               : 'border-border text-muted-foreground hover:text-foreground'
                           )}
                         >
-                          <Checkbox
-                            checked={srcHN}
-                            onCheckedChange={(v) => setSrcHN(v === true)}
-                          />
+                          <Checkbox checked={srcHN} onCheckedChange={(v) => setSrcHN(v === true)} />
                           Hacker News
                         </Label>
                         <Label
                           className={cn(
                             'flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-caption transition-colors',
                             srcBsky
-                              ? 'border-sky-500/40 bg-sky-500/10 text-foreground'
+                              ? 'border-info/40 bg-info/10 text-foreground'
                               : 'border-border text-muted-foreground hover:text-foreground'
                           )}
                         >
@@ -439,7 +433,7 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
                           className={cn(
                             'flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-caption transition-colors',
                             srcReddit
-                              ? 'border-rose-500/40 bg-rose-500/10 text-foreground'
+                              ? 'border-danger/40 bg-danger/10 text-foreground'
                               : 'border-border text-muted-foreground hover:text-foreground'
                           )}
                         >
@@ -488,7 +482,7 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
                       ) : null}
                     </div>
                   ) : (
-                    <ul className="divide-y divide-[var(--divider,var(--border))]">
+                    <ul className="divide-y divide-divider">
                       {topics.map((topic) => (
                         <li
                           className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
@@ -568,14 +562,12 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
                       const isDrafting = draftingIds.has(item.id)
                       return (
                         <article
-                          className="flex min-w-0 flex-col gap-3.5 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] p-5 transition-colors hover:border-foreground/20"
+                          className="flex min-w-0 flex-col gap-3.5 rounded-card border border-border bg-[var(--platform-group,var(--card))] p-5 transition-colors hover:border-foreground/20"
                           key={item.id}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
-                              <Pill tone={sourceTone(item.source)}>
-                                {sourceLabel(item.source)}
-                              </Pill>
+                              <Pill tone={sourceTone(item.source)}>{sourceLabel(item.source)}</Pill>
                               <span className="text-caption font-medium text-foreground">
                                 {item.authorHandle}
                               </span>
@@ -596,7 +588,7 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
                           </div>
 
                           {hasScratchpad ? (
-                            <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-background/60 p-3.5">
+                            <div className="flex flex-col gap-2.5 rounded-card border border-border bg-background/60 p-3.5">
                               <div className="flex items-center justify-between gap-2">
                                 <Label
                                   className="text-caption font-medium text-muted-foreground"
@@ -650,7 +642,7 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
                             </div>
                           ) : null}
 
-                          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--divider,var(--border))] pt-3">
+                          <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
                             {canEdit ? (
                               <Button
                                 disabled={isDrafting}

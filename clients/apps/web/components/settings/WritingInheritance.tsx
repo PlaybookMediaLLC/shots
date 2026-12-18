@@ -3,7 +3,7 @@ import Link from 'next/link'
 /** The actual writing precedence; visual tokens and product facts have separate jobs. */
 export function WritingInheritance() {
   return (
-    <aside className="rounded-xl border border-border p-4 text-sm">
+    <aside className="rounded-card border border-border p-4 text-sm">
       <p className="font-medium">
         Brand voice (canonical default) → Optional profile override → Draft instructions
       </p>

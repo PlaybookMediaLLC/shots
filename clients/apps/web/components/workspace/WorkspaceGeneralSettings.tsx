@@ -182,7 +182,7 @@ export function WorkspaceGeneralSettings({
                 required
               />
               <p
-                className="min-h-5 text-sm text-red-700 dark:text-red-300"
+                className="min-h-5 text-sm text-danger"
                 id="workspace-slug-error"
                 role={slugError ? 'alert' : undefined}
               >

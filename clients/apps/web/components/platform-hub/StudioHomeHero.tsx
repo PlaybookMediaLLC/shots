@@ -64,8 +64,9 @@ function readNextStepDismissed(organizationId?: string): boolean {
   if (typeof window === 'undefined') return false
   try {
     return (
-      window.localStorage.getItem(`${NEXT_STEP_DISMISSED_PREFIX}:${organizationId ?? 'default'}`) ===
-      '1'
+      window.localStorage.getItem(
+        `${NEXT_STEP_DISMISSED_PREFIX}:${organizationId ?? 'default'}`
+      ) === '1'
     )
   } catch {
     return false
@@ -359,7 +360,7 @@ function LaunchesHero({
     <section aria-label={label} className="flex w-full min-w-0 flex-col gap-7">
       {roleNotice ? <p className="text-xs text-muted-foreground">{roleNotice}</p> : null}
 
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
@@ -503,7 +504,10 @@ function StudioHero({
     if (!canEdit) return
 
     const hasFiles = (event: DragEvent) =>
-      Boolean(event.dataTransfer?.types && Array.prototype.includes.call(event.dataTransfer.types, 'Files'))
+      Boolean(
+        event.dataTransfer?.types &&
+        Array.prototype.includes.call(event.dataTransfer.types, 'Files')
+      )
 
     const resetDrag = () => {
       dragDepthRef.current = 0
@@ -542,7 +546,11 @@ function StudioHero({
       if (file) openImageInEditor(file)
     }
     const onPaste = (event: ClipboardEvent) => {
-      if (event.defaultPrevented || isEditableElement(event.target) || isOverlayActive(sectionRef.current)) {
+      if (
+        event.defaultPrevented ||
+        isEditableElement(event.target) ||
+        isOverlayActive(sectionRef.current)
+      ) {
         return
       }
       const imageItem = Array.from(event.clipboardData?.items ?? []).find((item) =>
@@ -594,10 +602,8 @@ function StudioHero({
       {canEdit ? (
         <div
           className={cn(
-            'rounded-2xl border border-dashed p-3.5 transition-colors sm:px-5 sm:py-4',
-            dragging
-              ? 'border-foreground/50 bg-foreground/[0.05]'
-              : 'border-border bg-card/70'
+            'rounded-card border border-dashed p-3.5 transition-colors sm:px-5 sm:py-4',
+            dragging ? 'border-foreground/50 bg-foreground/[0.05]' : 'border-border bg-card/70'
           )}
           data-dragging={dragging ? 'true' : undefined}
         >
@@ -634,7 +640,7 @@ function StudioHero({
                       <span className="hidden sm:inline">
                         {' '}
                         or press{' '}
-                        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-foreground">
+                        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-sans text-label font-medium text-foreground">
                           {pasteShortcut}
                         </kbd>
                       </span>
@@ -728,7 +734,7 @@ function FirstRunNextStep({
     return (
       <div
         aria-label="Get started"
-        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between"
+        className="flex flex-col gap-4 rounded-card border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between"
         data-testid="home-next-step"
         role="region"
       >
@@ -740,7 +746,7 @@ function FirstRunNextStep({
             <RocketLaunchIcon className="size-5" />
           </span>
           <div className="min-w-0">
-            <p className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+            <p className="text-label font-medium tracking-wider text-muted-foreground uppercase">
               Get started
             </p>
             <p className="mt-0.5 text-sm font-medium text-foreground">What did you ship?</p>
@@ -780,12 +786,12 @@ function FirstRunNextStep({
   return (
     <div
       aria-label="Get started"
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-4 rounded-card border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
       data-testid="home-next-step"
       role="region"
     >
       <div className="min-w-0">
-        <p className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+        <p className="text-label font-medium tracking-wider text-muted-foreground uppercase">
           Get started
         </p>
         <p className="mt-0.5 text-sm font-medium text-foreground">

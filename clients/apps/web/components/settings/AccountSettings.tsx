@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { ProfileForm } from '@/components/auth/ProfileForm'
 import { LocalTime } from '@/components/drafts/local-time'
-import { Group, Pill, Row, Section } from '@/components/platform-ui'
+import { Group, LoadingValue, Pill, Row, Section } from '@/components/platform-ui'
 import { ConfirmDialog } from '@/components/settings/ConfirmDialog'
 import { SaveStatus, useSaveState } from '@/components/settings/controls'
 import { usePreferences } from '@/components/settings/PreferencesProvider'
@@ -110,10 +110,10 @@ function SignInMethods() {
       <Row description="The ways you can sign in to this account." label="Sign-in methods">
         <div className="flex flex-wrap gap-2">
           {accounts.isPending ? (
-            <span className="text-sm text-muted-foreground">Loading…</span>
+            <LoadingValue label="Loading…" />
           ) : null}
           {accounts.isError ? (
-            <span className="text-sm text-red-700 dark:text-red-300">
+            <span className="text-sm text-danger">
               {settingsErrorMessage(accounts.error)}
             </span>
           ) : null}
@@ -307,7 +307,7 @@ function AccountDeletion({ email }: { email: string }) {
     >
       {status.isError ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          <p className="text-sm text-danger" role="alert">
             {settingsErrorMessage(status.error)}
           </p>
           <Button
@@ -322,7 +322,7 @@ function AccountDeletion({ email }: { email: string }) {
         </div>
       ) : null}
       {blockers.length > 0 ? (
-        <ul className="grid gap-1 text-sm text-amber-700 dark:text-amber-300">
+        <ul className="grid gap-1 text-sm text-warning">
           {blockers.map((blocker) => (
             <li key={blocker.workspaceId}>{blocker.message}</li>
           ))}

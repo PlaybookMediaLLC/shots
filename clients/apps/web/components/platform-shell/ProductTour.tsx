@@ -377,7 +377,7 @@ export function ProductTourProvider({
             align={element ? 'start' : 'end'}
             aria-describedby="product-tour-description"
             aria-labelledby="product-tour-title"
-            className="relative w-[min(22rem,calc(100vw-2rem))] rounded-xl p-4"
+            className="relative w-[min(22rem,calc(100vw-2rem))] rounded-card p-4"
             collisionPadding={16}
             data-testid="product-tour-step"
             onCloseAutoFocus={(event) => {
@@ -539,7 +539,7 @@ export function ProductTourMenu({ align = 'end' }: { align?: 'start' | 'end' } =
       </Tooltip>
       <PopoverContent
         align={align}
-        className="w-80 rounded-xl p-0"
+        className="w-80 rounded-card p-0"
         collisionPadding={12}
         // After Start, focus stays in the tour card. Back on the menu button, it would open
         // the button's tooltip, which then takes Escape from the card.

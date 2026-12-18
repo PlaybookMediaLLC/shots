@@ -89,7 +89,7 @@ export function AutomateWizard({
         {/* Horizontal progress strip: Connect repo -> Choose trigger & template -> Turn on */}
         <ol
           aria-label="Workflow setup steps"
-          className="grid gap-2 rounded-xl border border-border bg-foreground/[0.02] p-3 md:grid-cols-3"
+          className="grid gap-2 rounded-card border border-border bg-foreground/[0.02] p-3 md:grid-cols-3"
         >
           {wizard.steps.map((step) => (
             <li
@@ -104,7 +104,7 @@ export function AutomateWizard({
               {step.done ? (
                 <CheckCircleIcon
                   aria-hidden="true"
-                  className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  className="mt-0.5 shrink-0 text-success"
                   size={18}
                   weight="fill"
                 />
@@ -113,8 +113,8 @@ export function AutomateWizard({
                   aria-hidden="true"
                   className={
                     step.active
-                      ? 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-[0.6875rem] font-semibold text-background tabular-nums'
-                      : 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-[0.6875rem] font-medium text-muted-foreground tabular-nums'
+                      ? 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-label font-semibold text-background tabular-nums'
+                      : 'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-label font-medium text-muted-foreground tabular-nums'
                   }
                 >
                   {step.stepNumber}
@@ -184,8 +184,8 @@ export function AutomateWizard({
                     aria-pressed={selected}
                     className={
                       selected
-                        ? 'flex h-auto flex-col items-start gap-1 rounded-xl border border-foreground bg-foreground/[0.04] p-3.5 text-left whitespace-normal'
-                        : 'flex h-auto flex-col items-start gap-1 rounded-xl border border-border bg-background p-3.5 text-left whitespace-normal hover:bg-foreground/[0.02]'
+                        ? 'flex h-auto flex-col items-start gap-1 rounded-card border border-foreground bg-foreground/[0.04] p-3.5 text-left whitespace-normal'
+                        : 'flex h-auto flex-col items-start gap-1 rounded-card border border-border bg-background p-3.5 text-left whitespace-normal hover:bg-foreground/[0.02]'
                     }
                     data-testid={`wizard-template-${choice.id}`}
                     key={choice.id}
@@ -194,7 +194,7 @@ export function AutomateWizard({
                     type="button"
                     variant="custom"
                   >
-                    <span className="text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase">
+                    <span className="text-label font-medium tracking-wide text-muted-foreground uppercase">
                       {choice.triggerLabel}
                     </span>
                     <span className="text-sm font-medium text-foreground">{choice.title}</span>
@@ -288,7 +288,7 @@ export function WorkflowSetup({ overview }: { overview: AutomationOverview }) {
         : 'Your workflow draft is ready — open the guided setup to review and turn it on.'
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-foreground/[0.025] px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-foreground/[0.025] px-4 py-3"
       data-testid="workflow-setup-banner"
     >
       <p className="text-sm text-foreground">{nextLabel}</p>
