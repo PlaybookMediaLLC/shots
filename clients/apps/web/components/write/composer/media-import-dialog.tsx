@@ -39,6 +39,13 @@ function returnedNode(assetId: string, mediaType: string) {
       }
 }
 
+function destinations(editor: PlateEditor) {
+  return postRanges(editor.children).map(([start, end], index) => {
+    const id = editor.children[start].id
+    return { id: typeof id === 'string' ? id : '', end, number: index + 1 }
+  })
+}
+
 /** An export returned from the Shots editor, reviewed before it joins a post. */
 export function MediaImportDialog({
   editor,
@@ -52,17 +59,21 @@ export function MediaImportDialog({
   returnedType?: string
   onClose: () => void
 }) {
-  const [post, setPost] = React.useState(0)
+  const posts = destinations(editor)
+  const [postId, setPostId] = React.useState(() => posts[0]?.id ?? '')
   const [busy, setBusy] = React.useState(false)
-  const ranges = postRanges(editor.children)
+  const selected = posts.some((post) => post.id && post.id === postId)
   const attach = async (button: HTMLButtonElement) => {
     setBusy(true)
     try {
       await call(`/api/v1/assets/${encodeURIComponent(returnedAsset)}/download-url`)
       if (!button.isConnected) return
-      const range = postRanges(editor.children)[post]
-      if (!range) throw new Error('That post changed. Choose a destination again.')
-      insertArrivedAttachments(editor, range[1], [returnedNode(returnedAsset, returnedType)])
+      const destination = destinations(editor).find((post) => post.id && post.id === postId)
+      if (!destination) {
+        setPostId('')
+        throw new Error('That post changed. Choose a destination again.')
+      }
+      insertArrivedAttachments(editor, destination.end, [returnedNode(returnedAsset, returnedType)])
       onClose()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The media could not be loaded.')
@@ -81,24 +92,26 @@ export function MediaImportDialog({
           src={`${assetContentUrl(returnedAsset)}?variant=thumbnail`}
           className="max-h-40 object-contain"
         />
-        {ranges.length > 1 ? (
+        {posts.length > 1 || !selected ? (
           <Label className="grid gap-1 text-sm">
             Destination post
-            <Select value={String(post)} onValueChange={(value) => setPost(Number(value))}>
+            <Select value={selected ? postId : ''} onValueChange={setPostId} disabled={busy}>
               <SelectTrigger aria-label="Media destination post">
-                <SelectValue />
+                <SelectValue placeholder="Choose a post" />
               </SelectTrigger>
               <SelectContent>
-                {ranges.map((_, index) => (
-                  <SelectItem key={index} value={String(index)}>
-                    Post {index + 1}
-                  </SelectItem>
-                ))}
+                {posts
+                  .filter((post) => post.id)
+                  .map(({ id, number }) => (
+                    <SelectItem key={id} value={id}>
+                      Post {number}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </Label>
         ) : null}
-        <Button disabled={busy} onClick={(event) => void attach(event.currentTarget)}>
+        <Button disabled={busy || !selected} onClick={(event) => void attach(event.currentTarget)}>
           {busy ? 'Attaching…' : 'Attach framed export'}
         </Button>
       </DialogContent>

@@ -1,6 +1,13 @@
 import sharp from 'sharp'
+import { z } from 'zod'
+import { bodyPosts } from '@/lib/write/versions'
+import { plateBodySchema } from '@/lib/write/document'
 import {
   addBatchRows,
+  chooseOption,
+  openNewDraft,
+  postMenu,
+  createUploadedAsset,
   apiRequest,
   draftEditor,
   editorMore,
@@ -149,5 +156,63 @@ test(
     await expectSaved(page)
     await app.reload()
     await expect(draftEditor(page)).toContainText(/Second[\s\S]*Third[\s\S]*First/)
+  }
+)
+
+test(
+  'TF-092: a delayed framed export follows its post when another editor moves it',
+  { tag: '@journey' },
+  async ({ page, startWorkspace }) => {
+    const { channels } = await startWorkspace({ channels: ['x'] })
+    const asset = await createUploadedAsset(page)
+    const id = await openNewDraft(page, {
+      channelConnectionIds: [channels.x],
+      primaryPlatform: 'x',
+      plainText: 'First\nSecond',
+      body: importedBody(['First', 'Second']),
+    })
+    const root = `/api/v1/content-drafts/${id}`
+    const posts = async () =>
+      bodyPosts(z.object({ body: plateBodySchema }).parse((await apiRequest(page, root)).body).body)
+    const original = await posts()
+    expect(original).toHaveLength(2)
+    const destination = original[1].id
+    expect(destination).toBeTruthy()
+    const other = await page.context().newPage()
+    const release = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<void>()
+    try {
+      await other.goto(`/publish/${id}?attach=${asset}&attachType=image%2Fpng`)
+      await chooseOption(other.getByLabel('Media destination post'), 'Post 2')
+      await other.route('**/api/v1/assets/' + asset + '/download-url', async (route) => {
+        const response = await route.fetch()
+        started.resolve()
+        await release.promise
+        await route.fulfill({ response })
+      })
+      await other.getByRole('button', { name: 'Attach framed export' }).click()
+      await started.promise
+      await (
+        await postMenu(page, 2)
+      )
+        .getByRole('menuitem', { name: 'Move post up', exact: true })
+        .click()
+      await expect.poll(async () => (await posts())[0].id).toBe(destination)
+      await expect(other.locator('[aria-label="Draft body"]')).toHaveText(/Second[\s\S]*First/)
+      release.resolve()
+      await expect(other.getByTestId('draft-media-tools')).toHaveCount(0)
+      await expectSaved(other)
+      await other.reload()
+      await expect
+        .poll(async () =>
+          (await posts())
+            .filter((post) => JSON.stringify(post.blocks).includes(asset))
+            .map((post) => post.id)
+        )
+        .toEqual([destination])
+    } finally {
+      release.resolve()
+      await other.close()
+    }
   }
 )

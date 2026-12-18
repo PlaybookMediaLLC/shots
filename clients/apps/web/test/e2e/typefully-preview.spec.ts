@@ -1047,3 +1047,83 @@ test(
     }
   }
 )
+
+test(
+  'TF-110: a merged peer discussion survives resolving a different thread',
+  { tag: '@journey' },
+  async ({ page, app, startWorkspace }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const text = 'A really useful update.'
+    const id = await openNewDraft(page, {
+      primaryPlatform: 'x',
+      channelConnectionIds: [channels.x, channels.linkedin],
+      plainText: text,
+      body: [
+        { type: 'post_break', id: 'x_rebase', children: [{ text: '' }] },
+        { type: 'p', children: [{ text }] },
+      ],
+      platformVersions: {
+        schemaVersion: 1,
+        versions: [
+          {
+            channel: 'linkedin',
+            mode: 'manual',
+            body: [
+              { type: 'post_break', id: 'li_rebase', children: [{ text: '' }] },
+              { type: 'p', children: [{ text: 'LinkedIn original.' }] },
+            ],
+          },
+        ],
+      },
+    })
+    const root = `/api/v1/content-drafts/${id}`
+    const stored = async () =>
+      z
+        .object({
+          title: z.string(),
+          version: z.number(),
+          discussions: z
+            .object({
+              threads: z
+                .array(z.object({ id: z.string(), isResolved: z.boolean().default(false) }))
+                .default([]),
+            })
+            .nullish(),
+        })
+        .parse((await apiRequest(page, root)).body)
+    const add = async (commentId: string, text: string) => {
+      const res = await apiRequest(page, root + '/comments', {
+        method: 'POST',
+        body: {
+          action: 'add',
+          baseVersion: (await stored()).version,
+          commentId,
+          text,
+          anchor: { platform: 'x', postId: 'x_rebase' },
+        },
+      })
+      expect(res.status, JSON.stringify(res.body)).toBe(200)
+    }
+    await add('first-rebase', 'Remove the filler word really.')
+    await app.open(`/publish/${id}?panel=comments`)
+    const panel = page.getByTestId('comments-panel')
+    await expect(panel).toContainText('Remove the filler')
+    await add('peer-rebase', 'Please include the date.')
+    const title = 'Edited while reviewing'
+    await page.getByRole('textbox', { name: 'Draft title' }).fill(title)
+    await expect.poll(async () => (await stored()).title).toBe(title)
+    await expect.poll(async () => (await stored()).discussions?.threads).toHaveLength(2)
+    await panel.getByRole('button', { name: 'Resolve', exact: true }).first().click()
+    await expect
+      .poll(async () => (await stored()).discussions?.threads)
+      .toEqual(
+        expect.arrayContaining([
+          { id: 'first-rebase', isResolved: true },
+          { id: 'peer-rebase', isResolved: false },
+        ])
+      )
+    await expect(panel).toContainText('Please include the date.')
+    await page.reload()
+    await expect(panel).toContainText('Please include the date.')
+  }
+)

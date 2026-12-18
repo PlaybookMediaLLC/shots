@@ -142,6 +142,7 @@ export function RefineProvider({
   channel,
   children,
   draftId,
+  editable,
   editor,
   limit,
   limitFor,
@@ -154,6 +155,7 @@ export function RefineProvider({
   children: React.ReactNode
   /** The draft, whose set's writing context guides Refine. */
   draftId: string
+  editable: boolean
   editor: React.MutableRefObject<PlateEditor | null>
   limit: number
   limitFor: (channel: DraftChannel) => number
@@ -164,16 +166,27 @@ export function RefineProvider({
   const { mod } = useKeys()
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
+  // Returning to the same channel or releasing a reservation must not revive
+  // a response from a period in which the editor was no longer writable.
+  const generation = React.useRef(0)
+  React.useLayoutEffect(
+    () => () => {
+      generation.current += 1
+    },
+    [channel, draftId, editable]
+  )
   const [review, setReview] = React.useState<{
     action: RefineAction
+    channel: DraftChannel
     prompt?: string
     request: Request
     texts: string[]
   } | null>(null)
+  if (review && (!editable || review.channel !== channel)) setReview(null)
   const open = (where?: string) => {
     const current = editor.current
     // A read-only editor loads no AI plugin.
-    if (!current?.plugins.aiChat) return
+    if (!editable || !current?.plugins.aiChat) return
     if (where?.startsWith('post-')) {
       const [, end] = postRanges(current.children)[Number(where.slice(5)) - 1] ?? [0, 0]
       if (end) {
@@ -198,7 +211,8 @@ export function RefineProvider({
   ])
   const run = async ({ action, prompt: instruction, scope: asked, target }: RefineRun) => {
     const current = editor.current
-    if (!current) return
+    if (!editable || !current) return
+    const started = generation.current
     // A second run would charge again and replace the first answer's review.
     if (running.current) {
       toast.info('The AI is still rewriting. Wait for it to finish.')
@@ -263,7 +277,8 @@ export function RefineProvider({
         },
         method: 'POST',
       })
-      setReview({ action, prompt: instruction, request, texts: answer.texts })
+      if (started !== generation.current || current !== editor.current) return
+      setReview({ action, channel, prompt: instruction, request, texts: answer.texts })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The AI could not answer.')
     } finally {
@@ -274,7 +289,7 @@ export function RefineProvider({
   }
   const accept = () => {
     const current = editor.current
-    if (!current || !review) return
+    if (!editable || !current || !review || review.channel !== channel) return
     const { request, texts } = review
     if (request.kind === 'version') {
       onVersion(

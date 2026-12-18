@@ -755,8 +755,11 @@ export function WriteComposer({
       cancelled = true
     }
   }, [canEdit, snippetSet, snippetsRead])
+  const undoRewrite = React.useRef<PlateBody | null>(null)
   /** Another platform's own text, written from an accepted Refine review. */
   const writeVersion = (target: DraftChannel, body: PlateBody) => {
+    if (!canEditText || conflict) return
+    undoRewrite.current = body
     const previous = versionFor(document.versions, target)
     update((current) => {
       const versions =
@@ -777,7 +780,13 @@ export function WriteComposer({
       action: {
         label: 'Undo',
         onClick: () => {
-          update((current) => ({ versions: withVersion(current.versions, previous) }))
+          if (undoRewrite.current !== body) return
+          undoRewrite.current = null
+          update((current) =>
+            versionFor(current.versions, target).body === body
+              ? { versions: withVersion(current.versions, previous) }
+              : {}
+          )
           bumpEditorKey()
         },
       },
@@ -1435,6 +1444,13 @@ export function WriteComposer({
   // A post that is live everywhere does not change with this text, so it is not editable.
   const canEditText = canEdit && !locked
   const ownEditor = active === primary || versionOfTab.mode === 'manual'
+  const canRewrite = canEditText && !conflict && server.status !== 'archived'
+  React.useLayoutEffect(
+    () => () => {
+      undoRewrite.current = null
+    },
+    [canRewrite]
+  )
   const [reviewOpen, setReviewOpen] = React.useState(false)
   const openReview = React.useCallback(() => setReviewOpen(true), [])
   const canAddressComments =
@@ -2262,7 +2278,7 @@ export function WriteComposer({
             role="alert"
           >
             <span className="min-w-0 flex-1 basis-64">
-              This draft changed elsewhere. You are seeing the latest version; your unsaved edit is
+              This draft changed elsewhere. You are seeing the latest version. Your unsaved edit is
               kept here until you choose.
             </span>
             {canEdit && !collabUrl ? (
@@ -2279,7 +2295,22 @@ export function WriteComposer({
               onClick={() =>
                 void navigator.clipboard
                   .writeText(
-                    [conflict.title, draftPlainText(conflict.value)].filter(Boolean).join('\n\n')
+                    [
+                      conflict.title,
+                      draftPlainText(conflict.value),
+                      ...conflict.versions.versions.flatMap((version) =>
+                        version.mode === 'manual' && version.body
+                          ? [
+                              CHANNEL_META[version.channel].label +
+                                '\n' +
+                                draftPlainText(version.body),
+                            ]
+                          : []
+                      ),
+                      ...conflict.feedback,
+                    ]
+                      .filter(Boolean)
+                      .join('\n\n')
                   )
                   .then(() => toast.success('Your edit is copied.'))
                   .catch(() => toast.error('Copying was blocked by the browser.'))
@@ -3421,6 +3452,7 @@ export function WriteComposer({
               {aiEnabled ? (
                 <RefineProvider
                   apiRef={refineApi}
+                  editable={canRewrite && ownEditor}
                   channel={active}
                   draftId={initial.id}
                   editor={editor}

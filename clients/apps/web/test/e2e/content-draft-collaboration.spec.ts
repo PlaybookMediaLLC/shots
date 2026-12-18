@@ -755,3 +755,71 @@ for (const kind of ['poll', 'paste'] as const) {
     }
   })
 }
+
+// Keep the original provider response, controlling only when the editor receives it.
+for (const state of ['open', 'pending'] as const) {
+  test(`TF-086: reserving a draft retires the ${state} LinkedIn rewrite`, async ({
+    page,
+    startWorkspace,
+  }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const id = await openNewDraft(page, {
+      primaryPlatform: 'x',
+      channelConnectionIds: [channels.x, channels.linkedin],
+    })
+    await draftEditor(page).click()
+    await page.keyboard.insertText('Ship on Friday.')
+    await expectSaved(page)
+    const stored = async () =>
+      z
+        .object({
+          body: z.array(z.unknown()),
+          plainText: z.string(),
+          platformVersions: z.unknown(),
+        })
+        .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+    const before = await stored()
+    const other = await page.context().newPage()
+    const release = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<void>()
+    try {
+      await other.goto(`/publish/${id}`)
+      await expect(draftEditor(other)).toContainText('Ship on Friday.')
+      await draftEditor(other).click()
+      await settleSelection(other)
+      if (state === 'pending') {
+        await other.route('**/api/v1/content-drafts/refine', async (route) => {
+          const response = await route.fetch()
+          started.resolve()
+          await release.promise
+          await route.fulfill({ response })
+        })
+      }
+      const result = other.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/v1/content-drafts/refine') &&
+          response.request().method() === 'POST',
+        { timeout: 60_000 }
+      )
+      await other.getByRole('button', { name: 'Ask AI', exact: true }).click()
+      await other.getByRole('option', { name: 'Rewrite for LinkedIn', exact: true }).click()
+      const review = other.getByTestId('refine-review')
+      if (state === 'pending') await started.promise
+      else await expect(review).toContainText('(refined)', { timeout: 60_000 })
+      await page.getByRole('button', { name: 'More draft actions' }).click()
+      await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+      await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+      await expect(review).toHaveCount(0)
+      await page.getByRole('button', { name: 'Allow shared editing' }).click()
+      await expect(other.getByTestId('editing-reservation')).toHaveCount(0)
+      release.resolve()
+      expect((await result).ok()).toBeTruthy()
+      await expect(other.getByText('Rewriting…', { exact: true })).toHaveCount(0)
+      await expect(review).toHaveCount(0)
+      expect(await stored()).toEqual(before)
+    } finally {
+      release.resolve()
+      await other.close()
+    }
+  })
+}

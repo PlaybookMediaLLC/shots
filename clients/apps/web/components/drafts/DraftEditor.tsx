@@ -327,8 +327,10 @@ function DiscussionsWatcher({
   channel,
   onChange,
   owner,
+  stored,
 }: {
   channel: DraftChannel
+  stored: DraftDiscussions
   onChange: (discussions: DraftDiscussions) => void
   owner?: PlateEditor | null
 }) {
@@ -338,6 +340,21 @@ function DiscussionsWatcher({
   // Undo can restore the original array by identity. Compare with the last
   // report so that reopening those threads is persisted too.
   const previous = React.useRef({ threads, users })
+  // A conflict rebase can add or remove feedback without replacing the Yjs
+  // editor. Adopt it in both mounted editors before the next local action.
+  const applied = React.useRef(stored)
+  React.useLayoutEffect(() => {
+    if (applied.current === stored) return
+    applied.current = stored
+    if (stored.threads === editor.getOption(discussionPlugin, 'discussions')) return
+    const next = {
+      threads: stored.threads as TDiscussion[],
+      users: { ...editor.getOption(discussionPlugin, 'users'), ...withAvatars(stored.users) },
+    }
+    previous.current = next
+    editor.setOption(discussionPlugin, 'users', next.users)
+    editor.setOption(discussionPlugin, 'discussions', next.threads)
+  }, [editor, stored])
   // Only a change to the threads or people is news: the host's callback is
   // often a new function each render, and reacting to that saved forever.
   const report = React.useEffectEvent((prior: TDiscussion[]) => {
@@ -375,10 +392,16 @@ function DiscussionsWatcher({
   })
   React.useEffect(() => {
     if (threads === previous.current.threads && users === previous.current.users) return
+    // A layout update above has superseded this render's plugin snapshot.
+    if (
+      threads !== editor.getOption(discussionPlugin, 'discussions') ||
+      users !== editor.getOption(discussionPlugin, 'users')
+    )
+      return
     const prior = previous.current.threads
     previous.current = { threads, users }
     report(prior)
-  }, [threads, users])
+  }, [editor, threads, users])
   return null
 }
 
@@ -968,6 +991,7 @@ function DraftEditorSession({
               channel={channel}
               onChange={onDiscussionsChange}
               owner={discussionOwner}
+              stored={storedDiscussions}
             />
             {background ? null : !collaboration || live ? (
               <CommentColumn>

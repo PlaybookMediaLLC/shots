@@ -6,7 +6,7 @@ import type { Value } from '@shots/platejs-editor/platejs'
 import { DraftRequestError, type DraftWire, draftsApi } from '@/lib/content-drafts/client'
 import {
   type DraftDiscussions,
-  mergeDiscussions,
+  rebaseDiscussions,
   readDiscussions,
 } from '@/lib/content-drafts/discussions'
 import { type DraftChannel, draftPlainText, serializeDraft } from '@/lib/content-drafts/serialize'
@@ -17,6 +17,7 @@ import {
   primaryChannel,
 } from '@/lib/write/document'
 import { normalizeMentions } from '@/lib/write/normalize-mentions'
+import { commentText } from '@/lib/write/comment-anchors'
 import { readVersions } from '@/lib/write/versions'
 
 /**
@@ -39,13 +40,15 @@ const pendingDocuments = new Map<
   {
     document: DraftDocument
     baseline: DraftDocument
+    baseDiscussions: DraftDiscussions
     discussions: DraftDiscussions
     version: number
     generation: number
   }
 >()
 // A local edit a newer version replaced, kept until the writer restores or discards it.
-const conflictedDocuments = new Map<string, DraftDocument>()
+type DraftConflict = DraftDocument & { feedback: string[] }
+const conflictedDocuments = new Map<string, DraftConflict>()
 
 /** The parts of a draft the composer edits and saves. */
 export type DraftDocument = {
@@ -89,7 +92,7 @@ export function useDraftDocument({
   onSaved?: (saved: DraftWire) => void
 }) {
   const [recovery] = React.useState(() => pendingDocuments.get(draft.id))
-  const [conflict, setConflict] = React.useState<DraftDocument | null>(
+  const [conflict, setConflict] = React.useState<DraftConflict | null>(
     () => conflictedDocuments.get(draft.id) ?? null
   )
   const [document, setDocument] = React.useState<DraftDocument>(
@@ -106,6 +109,7 @@ export function useDraftDocument({
   const savedCallback = React.useRef(onSaved)
   savedCallback.current = onSaved
   const discussions = React.useRef(recovery?.discussions ?? readDiscussions(draft.discussions))
+  const baseDiscussions = React.useRef(recovery?.baseDiscussions ?? discussions.current)
   const discussionsSeq = React.useRef(0)
   const dirty = React.useRef(Boolean(recovery))
   const [retryCount, setRetryCount] = React.useState(0)
@@ -118,13 +122,27 @@ export function useDraftDocument({
     (fetched: DraftWire, preserveConflict = false) => {
       const fresh = fetched.version >= serverRecord.current.version ? fetched : serverRecord.current
       if (preserveConflict) {
-        conflictedDocuments.set(draft.id, latest.current)
-        setConflict(latest.current)
+        const original = new Set(
+          baseDiscussions.current.threads.flatMap((thread) =>
+            thread.comments.map((comment) => JSON.stringify(comment))
+          )
+        )
+        const feedback = discussions.current.threads
+          .flatMap((thread) =>
+            thread.comments
+              .filter((comment) => !original.has(JSON.stringify(comment)))
+              .map((comment) => commentText(comment.contentRich ?? comment.text))
+          )
+          .filter(Boolean)
+        const unsaved = { ...latest.current, feedback }
+        conflictedDocuments.set(draft.id, unsaved)
+        setConflict(unsaved)
       }
       version.current = fresh.version
       generation.current = fresh.collabGeneration
       pendingDocuments.delete(draft.id)
       discussions.current = readDiscussions(fresh.discussions)
+      baseDiscussions.current = discussions.current
       serverRecord.current = fresh
       setServer(fresh)
       latest.current = documentOf(fresh)
@@ -195,8 +213,9 @@ export function useDraftDocument({
           version.current = saved.version
           generation.current = saved.collabGeneration
           baseline.current = documentOf(saved)
+          baseDiscussions.current = readDiscussions(saved.discussions)
           if (discussionsSeq.current === sentDiscussionsSeq) {
-            discussions.current = readDiscussions(saved.discussions)
+            discussions.current = baseDiscussions.current
           }
           if (saved.version >= serverRecord.current.version) {
             serverRecord.current = saved
@@ -223,25 +242,13 @@ export function useDraftDocument({
             // the document that our version belongs to, refusing overlapping edits.
             const merged = { ...latest.current }
             let overlaps = fresh.collabGeneration !== generation.current
-            // The live room shares text, not discussion arrays. Only overlay
-            // local threads when doing so cannot erase a remote edit or reply.
+            // The live room shares text, but comments have independent writers.
             const remoteThreads = readDiscussions(fresh.discussions)
-            const baseThreads =
-              version.current === serverRecord.current.version
-                ? readDiscussions(serverRecord.current.discussions).threads
-                : []
-            const before = new Map(baseThreads.map((thread) => [thread.id, JSON.stringify(thread)]))
-            const after = new Map(
-              remoteThreads.threads.map((thread) => [thread.id, JSON.stringify(thread)])
+            const rebased = rebaseDiscussions(
+              baseDiscussions.current,
+              discussions.current,
+              remoteThreads
             )
-            if (
-              discussions.current.threads.some(
-                (thread) =>
-                  before.get(thread.id) !== after.get(thread.id) &&
-                  JSON.stringify(thread) !== after.get(thread.id)
-              )
-            )
-              overlaps = true
             for (const key of Object.keys(remote) as (keyof DraftDocument)[]) {
               if (key === 'value') continue
               const localValue = JSON.stringify(latest.current[key])
@@ -250,7 +257,7 @@ export function useDraftDocument({
               if (localValue === baseValue) Object.assign(merged, { [key]: remote[key] })
               else if (remoteValue !== baseValue && remoteValue !== localValue) overlaps = true
             }
-            if (overlaps) {
+            if (overlaps || !rebased) {
               replaceLatest(fresh, true)
               setSaveState('saved')
               toast.info('This draft was changed elsewhere. Your edit is kept above the editor.')
@@ -260,7 +267,8 @@ export function useDraftDocument({
             setDocument(merged)
             baseline.current = remote
             version.current = fresh.version
-            discussions.current = mergeDiscussions(discussions.current, remoteThreads)
+            baseDiscussions.current = remoteThreads
+            discussions.current = rebased
             continue
           }
           if (error instanceof DraftRequestError && error.status === 409) {
@@ -302,6 +310,7 @@ export function useDraftDocument({
         pendingDocuments.set(draft.id, {
           document: latest.current,
           baseline: baseline.current,
+          baseDiscussions: baseDiscussions.current,
           discussions: discussions.current,
           version: version.current,
           generation: generation.current,
@@ -316,6 +325,7 @@ export function useDraftDocument({
     pendingDocuments.set(draft.id, {
       document: latest.current,
       baseline: baseline.current,
+      baseDiscussions: baseDiscussions.current,
       discussions: discussions.current,
       version: version.current,
       generation: generation.current,
@@ -440,6 +450,7 @@ export function useDraftDocument({
     baseline.current = documentOf(next)
     latest.current = baseline.current
     discussions.current = readDiscussions(next.discussions)
+    baseDiscussions.current = discussions.current
     setDocument(latest.current)
     setEditorKey((key) => key + 1)
   }, [])

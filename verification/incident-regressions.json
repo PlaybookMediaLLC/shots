@@ -813,6 +813,49 @@
       "goldenPaths": ["GP-09"],
       "invariants": ["INV-01"],
       "regressionTests": ["server/internal/product/social_analytics_temporal_integration_test.go"]
+    },
+    {
+      "id": "REG-66",
+      "title": "Reserved drafts invalidate open and pending AI rewrites",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Accept, undo and delayed responses in a manual platform editor could outlive a change to edit access.",
+      "systemicFix": "Gate the review actions on current edit access and discard stale editor responses when that access or platform changes.",
+      "goldenPaths": ["GP-07", "GP-15"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-67",
+      "title": "Live saves preserve independent comments and platform edits",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A save conflict treated an unchanged thread as a conflicting edit and could replace unsaved replies or manual text.",
+      "systemicFix": "Merge changes against the stored thread version. Preserve independent replies by ID and make conflicting local text available to copy.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/write-autosave.test.ts",
+        "clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-68",
+      "title": "Mounted editors adopt feedback from other writers",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The editor kept a previous discussion snapshot after a conflict and replaced newly saved comments on its next change.",
+      "systemicFix": "Apply the merged snapshot in both editors before accepting later discussion changes.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-69",
+      "title": "A pending framed export stays with its selected post",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An attachment resolved a mutable post index after the download check, so a concurrent reorder could attach it to another post.",
+      "systemicFix": "Resolve the selected post by stable ID immediately before insertion and require a new choice after removal.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-media-handoff.spec.ts"]
     }
   ]
 }
