@@ -138,7 +138,6 @@ import {
   ActivePlatform,
   allChannels,
   InlineConnectBanner,
-  ResyncDialog,
   ManualVersionNotice,
   OptionsChip,
   PlatformTabs,
@@ -510,7 +509,6 @@ export function WriteComposer({
     channel: DraftChannel
     instance: PlateEditor
   } | null>(null)
-  const [resync, setResync] = React.useState<DraftChannel | null>(null)
   const primary = document.primaryPlatform
   const accounts = React.useMemo(() => manualNote ? [] : (set?.accounts ?? []), [manualNote, set?.accounts])
   const enabled = document.channelConnectionIds
@@ -2597,7 +2595,11 @@ export function WriteComposer({
               <ManualVersionNotice
                 channel={active}
                 onCompare={() => setDialog('compare')}
-                onResync={canEdit ? () => setResync(active) : undefined}
+                onResync={
+                  canEditText && !conflict && server.status !== 'archived'
+                    ? (versions) => update({ versions })
+                    : undefined
+                }
                 primary={primary}
                 value={document.value as PlateBody}
                 versions={document.versions}
@@ -2606,7 +2608,8 @@ export function WriteComposer({
                 {...editorProps}
                 collaboration={null}
                 paused={waitingForRoom || editing.blocked}
-                initialDiscussions={{ threads: [], users: {} }}
+                initialDiscussions={discussions.current}
+                discussionOwner={primaryEditor}
                 initialValue={(versionOfTab.body ?? []) as Value}
                 key={`version-${active}-${editorKey}`}
                 onChange={(next) =>
@@ -2617,7 +2620,7 @@ export function WriteComposer({
                     }),
                   }))
                 }
-                onDiscussionsChange={() => undefined}
+                onDiscussionsChange={onDiscussionsChange}
                 onEditor={(next) => setManualEditor(next ? { channel: active, instance: next } : null)}
                 toolbarExtras={(documentActions) => (
                   <ComposerToolbar
@@ -3256,13 +3259,6 @@ export function WriteComposer({
           }}
         />
       ) : null}
-      <ResyncDialog
-        channel={resync}
-        onClose={() => setResync(null)}
-        onResynced={(versions) => update({ versions })}
-        primary={primary}
-        versions={document.versions}
-      />
       {dialog === 'share' ? (
         <ShareDialog
           onInsertLink={

@@ -230,7 +230,7 @@ export function LinkedQuotes({
         )
       pending.current = null
       close()
-      setRetry((n) => n + 1)
+      if (!external) setRetry((n) => n + 1)
       toast.success(
         reviewing?.reconfirmation?.published
           ? `${action} confirmed for the reviewed post.`

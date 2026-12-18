@@ -682,7 +682,7 @@
       "rootCause": "A recovered quote used the elapsed publication window even after a publisher explicitly approved immediate delivery.",
       "systemicFix": "Use the later of the original due time and the new confirmation. Keep automatic receipts and worker retries on the original clock.",
       "goldenPaths": ["GP-09"],
-      "invariants": ["INV-05", "INV-07"],
+      "invariants": ["INV-05", "INV-06", "INV-07"],
       "regressionTests": [
         "server/internal/product/content_draft_publish_integration_test.go",
         "verification/test/formal.test.mjs"
@@ -695,8 +695,28 @@
       "rootCause": "Matching on account alone let a source cancel an edited post. Removing a destination did not retire its link.",
       "systemicFix": "Match both saved caption and native target before moving the link. Cancel related links with queued posts when removing an account.",
       "goldenPaths": ["GP-07", "GP-09"],
-      "invariants": ["INV-01", "INV-05"],
+      "invariants": ["INV-01", "INV-05", "INV-06", "INV-07"],
       "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-55",
+      "title": "A resync confirmation expires when edit access changes",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The replacement dialog stayed mounted in a second tab after the writer lost the editing reservation.",
+      "systemicFix": "Scope the confirmation and trigger to the editable platform version. Dismount both on reservation loss and verify that a reload preserves the manual text.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-02", "INV-06"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-56",
+      "title": "Manual platform versions retain review feedback and undo",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The manual editor started with an empty discussion list and discarded changes to comments.",
+      "systemicFix": "Use the shared discussions and mirror updates to the primary editor without copying text. Send only feedback applicable to the active version and preserve other comments on apply and undo.",
+      "goldenPaths": ["GP-07", "GP-15"],
+      "invariants": ["INV-02", "INV-20"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
     }
   ]
 }

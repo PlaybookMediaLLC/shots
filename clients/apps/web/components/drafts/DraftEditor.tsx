@@ -155,6 +155,8 @@ export type DraftEditorProps = {
   documentName?: string
   /** Comment threads stored with the draft. */
   initialDiscussions: DraftDiscussions
+  /** The primary editor stays mounted while a platform version owns the visible text. */
+  discussionOwner?: PlateEditor | null
   initialValue: Value
   onChange: (value: Value) => void
   /** Called when someone adds, edits, resolves or deletes a comment. */
@@ -320,7 +322,13 @@ function withAvatars(users: DraftDiscussions['users']) {
 }
 
 /** Reports comment changes, so the composer saves them with the draft. */
-function DiscussionsWatcher({ onChange }: { onChange: (discussions: DraftDiscussions) => void }) {
+function DiscussionsWatcher({
+  onChange,
+  owner,
+}: {
+  onChange: (discussions: DraftDiscussions) => void
+  owner?: PlateEditor | null
+}) {
   const threads = usePluginOption(discussionPlugin, 'discussions')
   const users = usePluginOption(discussionPlugin, 'users')
   // Undo can restore the original array by identity. Compare with the last
@@ -328,14 +336,21 @@ function DiscussionsWatcher({ onChange }: { onChange: (discussions: DraftDiscuss
   const previous = React.useRef({ threads, users })
   // Only a change to the threads or people is news: the host's callback is
   // often a new function each render, and reacting to that saved forever.
-  const report = React.useEffectEvent(() =>
+  const report = React.useEffectEvent(() => {
+    // Keep the background room up to date. Its own watcher persists the
+    // shared threads, including undo, without copying platform text.
+    if (owner) {
+      owner.setOption(discussionPlugin, 'users', users)
+      owner.setOption(discussionPlugin, 'discussions', threads)
+      return
+    }
     onChange({
       threads: threads as DraftDiscussions['threads'],
       users: Object.fromEntries(
         Object.entries(users).map(([id, person]) => [id, { id, name: person.name }])
       ),
     })
-  )
+  })
   React.useEffect(() => {
     if (threads === previous.current.threads && users === previous.current.users) return
     previous.current = { threads, users }
@@ -598,6 +613,7 @@ function DraftEditorSession({
   extraPlugins,
   documentName,
   initialDiscussions: storedDiscussions,
+  discussionOwner,
   initialValue,
   onChange,
   onDiscussionsChange,
@@ -924,7 +940,7 @@ function DraftEditorSession({
             readOnly={inputDisabled}
           >
             {collaboration ? <Presence userId={user.id} /> : null}
-            <DiscussionsWatcher onChange={onDiscussionsChange} />
+            <DiscussionsWatcher onChange={onDiscussionsChange} owner={discussionOwner} />
             {background ? null : !collaboration || live ? (
               <CommentColumn>
                 <PostHover>

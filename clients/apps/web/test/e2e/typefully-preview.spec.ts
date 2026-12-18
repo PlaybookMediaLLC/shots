@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
+import { z } from 'zod'
 import {
   addBatchRows,
   apiRequest,
@@ -612,6 +613,108 @@ test(
     await apply.click()
     await expect(page.getByText(/draft or its comments changed/)).toBeVisible()
     await expect.poll(check).toEqual({ text: text + ' Keep this edit.', resolved: [], count: 2 })
+  }
+)
+
+test(
+  'TF-110: review a manual LinkedIn version without changing the X original or its comments',
+  { tag: '@journey' },
+  async ({ page, app, startWorkspace }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const post = (id: string, text: string) => [
+      { type: 'post_break', id, children: [{ text: '' }] },
+      { type: 'p', children: [{ text }] },
+    ]
+    const original = 'The original X post.'
+    const manual = 'A really useful update.'
+    const id = await openNewDraft(page, {
+      body: post('x_intro', original),
+      plainText: original,
+      primaryPlatform: 'x',
+      channelConnectionIds: [channels.x, channels.linkedin],
+      platformVersions: {
+        schemaVersion: 1,
+        versions: [{ channel: 'linkedin', mode: 'manual', body: post('li_intro', manual) }],
+      },
+    })
+    const root = `/api/v1/content-drafts/${id}`
+    const draft = z.object({
+      version: z.number(),
+      plainText: z.string(),
+      discussions: z.object({
+        threads: z.array(z.object({ id: z.string(), isResolved: z.boolean().optional() })),
+      }),
+      platformVersions: z.object({
+        versions: z.array(z.object({ channel: z.string(), body: z.array(z.unknown()).optional() })),
+      }),
+    })
+    let baseVersion = z
+      .object({ version: z.number() })
+      .parse((await apiRequest(page, root)).body).version
+    for (const [platform, postId, text] of [
+      ['x', 'x_intro', 'Check the date on X only.'],
+      ['linkedin', 'li_intro', 'Remove the filler word really.'],
+    ]) {
+      const added = await apiRequest(page, root + '/comments', {
+        method: 'POST',
+        body: {
+          action: 'add',
+          commentId: 'review-' + platform,
+          text,
+          baseVersion,
+          anchor: { platform, postId },
+        },
+      })
+      expect(added.status, JSON.stringify(added.body)).toBe(200)
+      baseVersion = z.object({ version: z.number() }).parse(added.body).version
+    }
+    await app.open(`/publish/${id}?panel=comments`)
+    await page.getByTestId('platform-tab-linkedin').click()
+    const comments = page.getByTestId('comments-panel')
+    await expect(comments.getByTestId('comment-thread')).toHaveCount(2)
+    await comments.getByRole('button', { name: 'Address comments' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Review draft and comments' })
+    await dialog.getByRole('button', { name: 'Choose comments' }).click()
+    await expect(dialog.getByRole('checkbox')).toHaveCount(1)
+    await dialog.getByRole('checkbox', { name: /Remove the filler/ }).check()
+    const sent = page.waitForRequest(
+      (req) =>
+        req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/content-drafts/assistant')
+    )
+    await dialog.getByRole('button', { name: 'Address selected comments' }).click()
+    expect((await sent).postDataJSON()).toMatchObject({
+      channel: 'linkedin',
+      draft: [manual],
+      openComments: [expect.stringContaining('Remove the filler word really.')],
+    })
+    const saved = async () => {
+      const value = draft.parse((await apiRequest(page, root)).body)
+      return {
+        original: value.plainText.trim(),
+        body: JSON.stringify(
+          value.platformVersions.versions.find((item) => item.channel === 'linkedin')?.body
+        ),
+        resolved: value.discussions.threads.filter((t) => t.isResolved).map((t) => t.id),
+        count: value.discussions.threads.length,
+      }
+    }
+    await dialog.getByRole('button', { name: 'Apply & resolve' }).click()
+    await expect.poll(saved, { timeout: 20000 }).toEqual({
+      original,
+      body: expect.stringContaining('A useful update.'),
+      resolved: ['review-linkedin'],
+      count: 2,
+    })
+    await dialog.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(saved, { timeout: 20000 }).toEqual({
+      original,
+      body: expect.stringContaining(manual),
+      resolved: [],
+      count: 2,
+    })
+    await page.keyboard.press('Escape')
+    await page.getByTestId('platform-tab-x').click()
+    await expect(comments.getByTestId('comment-thread')).toHaveCount(2)
   }
 )
 

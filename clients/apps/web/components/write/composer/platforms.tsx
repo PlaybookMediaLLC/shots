@@ -12,6 +12,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
@@ -625,27 +626,31 @@ export function ActivePlatform({
 }
 
 /** Going back to the main version discards this platform's own text, so it asks first. */
-export function ResyncDialog({
+function ResyncDialog({
   channel,
-  onClose,
   onResynced,
   primary,
   versions,
 }: {
-  channel: DraftChannel | null
-  onClose: () => void
+  channel: DraftChannel
   onResynced: (versions: PlatformVersions) => void
   primary: DraftChannel
   versions: PlatformVersions
 }) {
-  const orphaned = channel ? resyncVersion(versions, channel).orphaned : []
+  const [open, setOpen] = React.useState(false)
+  const change = open ? resyncVersion(versions, channel) : null
+  const orphaned = change?.orphaned ?? []
   return (
-    <AlertDialog onOpenChange={(open) => !open && onClose()} open={channel !== null}>
+    <AlertDialog onOpenChange={setOpen} open={open}>
+      <AlertDialogTrigger asChild>
+        <Button size="sm" type="button" variant="ghost">
+          Resync with {CHANNEL_META[primary].label}…
+        </Button>
+      </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            Sync {channel ? CHANNEL_META[channel].label : ''} with {CHANNEL_META[primary].label}{' '}
-            again?
+            Sync {CHANNEL_META[channel].label} with {CHANNEL_META[primary].label} again?
           </AlertDialogTitle>
           <AlertDialogDescription>
             Its own text is replaced by {CHANNEL_META[primary].label}’s from now on. A backup keeps
@@ -659,8 +664,7 @@ export function ResyncDialog({
           <AlertDialogCancel>Keep its own text</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              if (channel) onResynced(resyncVersion(versions, channel).versions)
-              onClose()
+              if (change) onResynced(change.versions)
             }}
           >
             Replace with {CHANNEL_META[primary].label}
@@ -778,7 +782,7 @@ export function ManualVersionNotice({
 }: {
   channel: DraftChannel
   onCompare: () => void
-  onResync?: () => void
+  onResync?: (versions: PlatformVersions) => void
   primary: DraftChannel
   value: PlateBody
   versions: PlatformVersions
@@ -803,9 +807,13 @@ export function ManualVersionNotice({
         Compare
       </Button>
       {onResync ? (
-        <Button onClick={onResync} size="sm" type="button" variant="ghost">
-          Resync with {CHANNEL_META[primary].label}…
-        </Button>
+        <ResyncDialog
+          key={channel}
+          channel={channel}
+          primary={primary}
+          versions={versions}
+          onResynced={onResync}
+        />
       ) : null}
     </div>
   )

@@ -184,7 +184,7 @@ export function ReviewDialog({
         },
         method: 'PUT',
       })
-      toast.success('Saved rule to Social Set Voice Memory.')
+      toast.success('Saved rule to this profile’s Voice Memory.')
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save voice memory rule.')
