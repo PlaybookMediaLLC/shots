@@ -226,7 +226,8 @@ func (CrossAccountQuote) Fields() []ent.Field {
 		field.String("platform").StorageKey("platform"),
 		field.String("caption").StorageKey("caption"),
 		field.Int("delay_minutes").StorageKey("delayMinutes").Default(20).Min(1).Max(10_080),
-		field.Enum("status").StorageKey("status").Values("PENDING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED").Default("PENDING"),
+		// Older workers publish PENDING without checking the confirming user.
+		field.Enum("status").StorageKey("status").Values("WAITING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED").Default("WAITING"),
 		field.String("child_scheduled_post_id").StorageKey("childScheduledPostId").Optional().Nillable(),
 		field.String("failure_message").StorageKey("failureMessage").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),

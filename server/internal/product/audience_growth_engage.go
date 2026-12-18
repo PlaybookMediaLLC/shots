@@ -1096,6 +1096,10 @@ func (c *Configuration) UpdateSocialInboxReplyStatus(ctx context.Context, actor 
 }
 
 func crossAccountQuoteRecord(row *ent.CrossAccountQuote) CrossAccountQuoteRecord {
+	status := string(row.Status)
+	if row.Status == crossaccountquote.StatusWAITING {
+		status = "PENDING"
+	}
 	return CrossAccountQuoteRecord{
 		ID:                  row.ID,
 		RootScheduledPostID: row.RootScheduledPostID, RootDraftID: row.RootDraftID, RootChannelConnectionID: row.RootChannelConnectionID,
@@ -1104,7 +1108,7 @@ func crossAccountQuoteRecord(row *ent.CrossAccountQuote) CrossAccountQuoteRecord
 		Platform:                 row.Platform,
 		Caption:                  row.Caption,
 		DelayMinutes:             row.DelayMinutes,
-		Status:                   string(row.Status),
+		Status:                   status,
 		ChildScheduledPostID:     row.ChildScheduledPostID,
 		FailureMessage:           row.FailureMessage,
 		CreatedAt:                row.CreatedAt,

@@ -47,6 +47,11 @@ func (c *Configuration) revokeProviderConnection(ctx context.Context, connection
 	}
 	defer tx.Rollback()
 	actor := Actor{OrganizationID: connection.OrganizationID, Kind: "service", Display: "provider callback", Source: "callback"}
+	if connection.SocialSetID != nil {
+		if err := lockSocialSet(ctx, tx, actor.OrganizationID, *connection.SocialSetID); err != nil {
+			return nil, err
+		}
+	}
 	cancelled, err := cancelPosts(ctx, tx, actor, []string{connection.ID}, "account_revoked")
 	if err != nil {
 		return nil, err

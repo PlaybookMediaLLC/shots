@@ -2102,7 +2102,7 @@ var (
 		{Name: "platform", Type: field.TypeString},
 		{Name: "caption", Type: field.TypeString},
 		{Name: "delayMinutes", Type: field.TypeInt, Default: 20},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED"}, Default: "PENDING"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"WAITING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED"}, Default: "WAITING"},
 		{Name: "childScheduledPostId", Type: field.TypeString, Nullable: true},
 		{Name: "failureMessage", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},

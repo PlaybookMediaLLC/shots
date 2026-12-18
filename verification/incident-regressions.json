@@ -949,6 +949,43 @@
         "server/cmd/combined/main_test.go",
         "server/internal/social/integrations/social/bluesky/oauth_test.go"
       ]
+    },
+    {
+      "id": "REG-79",
+      "title": "A rolling upgrade cannot release an unconfirmed quote",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Workers from the prior release selected PENDING links without an author check, including inserts from older API instances.",
+      "systemicFix": "Reserve the stored WAITING state for the new worker. Migrate existing links and recover the source on legacy inserts. Preserve the public pending status and require explicit confirmation.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/platformmigrations/typefully_upgrade_test.go",
+        "verification/test/formal.test.mjs",
+        "server/internal/product/content_draft_publish_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-80",
+      "title": "Disconnecting either account cancels consent for linked quotes",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Account removal only found queued posts on one account. An unscheduled quote survived reconnection and a published source could leave a queued child on another account.",
+      "systemicFix": "Cancel waiting links for either account and include any matching queued children in the same guarded cancellation and audit transaction. Preserve completed posts and their receipts.",
+      "goldenPaths": ["GP-07", "GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/product/social_sets_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-81",
+      "title": "Receipt processing checks the destination after profile changes settle",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A worker could read an active account before concurrent removal finished, then insert a child using the outdated account state.",
+      "systemicFix": "Acquire shared locks on the linked profiles in order before locking the post. Read active accounts again and retain the source receipt if a destination disconnected.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
     }
   ]
 }

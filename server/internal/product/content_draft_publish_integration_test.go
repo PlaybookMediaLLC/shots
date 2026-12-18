@@ -691,13 +691,21 @@ func TestWritePublishing(t *testing.T) {
 		}
 		const remote = "urn:li:share:7100000000000123456"
 		const liveURL = "https://www.linkedin.com/feed/update/" + remote + "/"
-		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach", "large-remove", "large-race", "profile-lock", "legacy-move", "legacy-retry", "direct-move", "direct-swap",
+		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach", "large-remove", "large-race", "profile-lock", "remove-pending-source", "remove-pending-destination", "remove-after-receipt", "remove-during-receipt", "legacy-move", "legacy-retry", "direct-move", "direct-swap",
 			"delete-held", "delete-scheduled", "delete-claimed", "delete-failed", "delete-stalled", "delete-rate-limit", "delete-ambiguous", "delete-old-retry", "remove-account", "reschedule", "change-text", "change-target"} {
 			t.Run(operation, func(t *testing.T) {
 				source := draft(ContentDraftInput{Title: "Linked quote " + operation, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{linkedin, x}})
 				in := CrossAccountQuoteInput{
 					RootChannelConnectionID: linkedin, QuoteSocialSetID: premiumSet.ID, QuoteChannelConnectionID: premiumLinkedIn,
 					Caption: "Reaction " + operation, DelayMinutes: 30, RequestKey: "link-" + operation + "-" + w.id,
+				}
+				if operation == "remove-pending-source" || operation == "remove-after-receipt" {
+					set, err := repo.CreateSocialSet(ctx, owner, SocialSetInput{Name: "Source " + operation})
+					if err != nil {
+						t.Fatal(err)
+					}
+					in.RootChannelConnectionID = connect("linkedin", "li-source-"+operation+w.id, &set.ID)
+					source = draft(ContentDraftInput{Title: "Source " + operation, SocialSetID: set.ID, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{in.RootChannelConnectionID}})
 				}
 				if operation == "profile-lock" {
 					saved, err := repo.ScheduleContentDraft(ctx, owner, source.ID, ScheduleContentDraftInput{Version: source.Version, ScheduledFor: time.Now().Add(4 * time.Hour), Targets: target("Check profile lock", linkedin)})
@@ -711,7 +719,7 @@ func TestWritePublishing(t *testing.T) {
 					})
 					return
 				}
-				if operation == "remove-account" || operation == "large-remove" || operation == "large-race" {
+				if operation == "remove-account" || operation == "large-remove" || operation == "large-race" || operation == "remove-pending-destination" || operation == "remove-during-receipt" {
 					set, e := repo.CreateSocialSet(ctx, owner, SocialSetInput{Name: "Removing " + operation})
 					if e != nil {
 						t.Fatal(e)
@@ -744,6 +752,76 @@ func TestWritePublishing(t *testing.T) {
 					}
 					version = saved.Draft.Version
 					return saved.Posts[0].ID
+				}
+				switch operation {
+				case "remove-pending-source", "remove-pending-destination", "remove-after-receipt":
+					removing := in.RootChannelConnectionID
+					if operation == "remove-pending-destination" {
+						removing = in.QuoteChannelConnectionID
+					}
+					var child string
+					if operation == "remove-after-receipt" {
+						finish(t, schedule(in.RootChannelConnectionID), remote)
+						child = optionalText(read().ChildScheduledPostID)
+						if child == "" {
+							t.Fatal("missing scheduled child")
+						}
+					}
+					if operation == "remove-pending-destination" {
+						_, e = repo.RemoveSocialSetAccount(ctx, owner, in.QuoteSocialSetID, removing)
+					} else {
+						_, e = repo.RemoveChannelAccount(ctx, owner, removing)
+					}
+					if e != nil {
+						t.Fatal(e)
+					}
+					// OAuth reconnects an existing remote identity using the same row.
+					w.exec(t, `UPDATE channel_connection SET status='ACTIVE' WHERE "organizationId"=$1 AND id=$2 AND status='DISABLED'`, w.org, removing)
+					if child == "" {
+						finish(t, schedule(in.RootChannelConnectionID), remote)
+					}
+					link := w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID)
+					if link.Status != "CANCELLED" || optionalText(link.ChildScheduledPostID) != child {
+						t.Errorf("reconnected account retained %s consent or resumed a quote", link.Status)
+					}
+					if child != "" {
+						if claimed, err := queue.Claim(ctx, child, "removed-source", time.Now().Add(time.Hour)); err != nil || claimed {
+							t.Errorf("claim after source disconnection=%v: %v", claimed, err)
+						}
+					}
+					return
+				case "remove-during-receipt":
+					root := schedule(linkedin)
+					if claimed, err := queue.Claim(ctx, root, "in-progress", time.Now().Add(5*time.Hour)); err != nil || !claimed {
+						t.Fatalf("claim=%v: %v", claimed, err)
+					}
+					post := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), root)
+					attempt, err := queue.StartAttempt(ctx, post, "in-progress", 1)
+					if err != nil {
+						t.Fatal(err)
+					}
+					// Mutate the account only once the receipt is waiting for the profile.
+					err = whileBlocked(t, w, `SELECT pg_backend_pid() FROM social_set WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, in.QuoteSocialSetID, func(ctx context.Context) error {
+						return queue.Complete(ctx, post, attempt, remote, "in-progress")
+					}, func(ctx context.Context, tx *sql.Tx) {
+						if _, err := tx.ExecContext(ctx, `UPDATE channel_connection SET status='DISABLED' WHERE "organizationId"=$1 AND id=$2`, w.org, in.QuoteChannelConnectionID); err != nil {
+							t.Fatal(err)
+						}
+						if err := tx.Commit(); err != nil {
+							t.Fatal(err)
+						}
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+					link := w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID)
+					if link.ChildScheduledPostID != nil || link.Status != "FAILED" {
+						t.Errorf("receipt scheduled a disconnected destination: %s", link.Status)
+					}
+					if rootRow := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), root); rootRow.Status != "PUBLISHED" {
+						t.Fatal("lost the source receipt")
+					}
+					return
 				}
 				if strings.HasPrefix(operation, "large-") {
 					bounded := repo.withClient(client)
@@ -1608,7 +1686,7 @@ func whileBlocked(t *testing.T, w *testWorkspace, lock, id string, op func(conte
 		}
 	}
 	during(ctx, tx)
-	if err := tx.Rollback(); err != nil {
+	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 		t.Fatal(err)
 	}
 	return <-done

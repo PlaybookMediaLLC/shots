@@ -28,6 +28,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
@@ -1296,7 +1297,29 @@ func cancelQueuedPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionI
 
 // cancelPosts cancels the posts still waiting to publish on these accounts.
 func cancelPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionIDs []string, reason string) ([]string, error) {
-	return cancelQueued(ctx, tx, actor, scheduledpost.ChannelConnectionIDIn(connectionIDs...), reason, "")
+	// Reconnecting can reactivate the same account ID. Revoke consent even
+	// for a draft that has no scheduled post yet.
+	if err := tx.CrossAccountQuote.Update().Where(
+		crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING),
+		crossaccountquote.Or(crossaccountquote.RootChannelConnectionIDIn(connectionIDs...), crossaccountquote.QuoteChannelConnectionIDIn(connectionIDs...)),
+	).SetStatus(crossaccountquote.StatusCANCELLED).SetFailureMessage("A linked account was disconnected.").Exec(ctx); err != nil {
+		return nil, err
+	}
+	// A published source may already have queued a child on a different
+	// account. Include those children in the same guarded cancellation pages.
+	children := func(post *entsql.Selector) {
+		q := entsql.Table(crossaccountquote.Table)
+		ids := entsql.Select(q.C(crossaccountquote.FieldChildScheduledPostID)).From(q)
+		crossaccountquote.OrganizationID(actor.OrganizationID)(ids)
+		crossaccountquote.RootChannelConnectionIDIn(connectionIDs...)(ids)
+		crossaccountquote.StatusEQ(crossaccountquote.StatusSCHEDULED)(ids)
+		ids.Where(entsql.And(
+			entsql.ColumnsEQ(q.C(crossaccountquote.FieldQuoteChannelConnectionID), post.C(scheduledpost.FieldChannelConnectionID)),
+			entsql.ColumnsEQ(q.C(crossaccountquote.FieldQuoteSocialSetID), post.C(scheduledpost.FieldSocialSetID)),
+		))
+		post.Where(entsql.In(post.C(scheduledpost.FieldID), ids))
+	}
+	return cancelQueued(ctx, tx, actor, scheduledpost.Or(scheduledpost.ChannelConnectionIDIn(connectionIDs...), children), reason, "")
 }
 
 // cancelQueued cancels the workspace's queued posts that match, with failureCode

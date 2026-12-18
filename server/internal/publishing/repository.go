@@ -1009,6 +1009,18 @@ func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, atte
 		// A TikTok app draft reached the person's TikTok app, where they finish
 		// and post it: delivered, never published from here.
 		inApp := live.PublishOptions.TikTok != nil && live.PublishOptions.TikTok.SendToApp
+		// Match the profile-before-post order of account removal. Pending
+		// links are fixed while the source is processing. A concurrent removal
+		// must settle before we read consent and active accounts below.
+		if _, err := tx.PlatformExec(ctx, `SELECT s.id FROM social_set s
+			WHERE s."organizationId"=$1 AND EXISTS (
+				SELECT 1 FROM cross_account_quote q
+				WHERE q."organizationId"=$1 AND q."rootScheduledPostId"=$2
+				  AND q.status=$3 AND q."confirmedByUserId" IS NOT NULL
+				  AND (s.id=q."quoteSocialSetId" OR s.id=$4)
+			) ORDER BY s.id FOR SHARE`, live.OrganizationID, live.ID, crossaccountquote.StatusWAITING, live.SocialSetID); err != nil {
+			return err
+		}
 		status, event := scheduledpost.StatusPUBLISHED, "post.published"
 		update := tx.ScheduledPost.Update().Where(
 			scheduledpost.ID(post.ID),
@@ -1105,7 +1117,7 @@ func CancelQuoteLinks(ctx context.Context, tx *ent.Tx, org string, postIDs []str
 	}
 	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(org),
 		crossaccountquote.Or(
-			crossaccountquote.And(crossaccountquote.RootScheduledPostIDIn(postIDs...), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)),
+			crossaccountquote.And(crossaccountquote.RootScheduledPostIDIn(postIDs...), crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING)),
 			crossaccountquote.And(crossaccountquote.ChildScheduledPostIDIn(postIDs...), crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED)),
 		)).SetStatus(crossaccountquote.StatusCANCELLED).SetFailureMessage("Post was cancelled.").Save(ctx)
 	return err
@@ -1115,7 +1127,7 @@ func cancelPendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, organizati
 	update := tx.CrossAccountQuote.Update().Where(
 		crossaccountquote.OrganizationID(organizationID),
 		crossaccountquote.RootScheduledPostID(rootPostID),
-		crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
+		crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING),
 	).SetStatus(crossaccountquote.StatusCANCELLED)
 	if strings.TrimSpace(reason) != "" {
 		update = update.SetFailureMessage(reason)
@@ -1152,7 +1164,7 @@ func ReconcileLinkedQuotes(ctx context.Context, tx *ent.Tx, post *ent.ScheduledP
 		return err
 	}
 	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID),
-		crossaccountquote.RootScheduledPostID(post.ID), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).
+		crossaccountquote.RootScheduledPostID(post.ID), crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING)).
 		ClearConfirmedByUserID().SetFailureMessage("The source was marked live manually. Check the post and confirm the follow-up again.").Save(ctx)
 	return err
 }
@@ -1243,7 +1255,7 @@ func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *en
 // Callers hold the source lock. A cursor works both when the callback changes
 // the pending status and when it leaves the links for a cascading delete.
 func ForEachPendingQuoteBatch(ctx context.Context, query *ent.CrossAccountQuoteQuery, visit func([]*ent.CrossAccountQuote) error) error {
-	query.Where(crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).ForUpdate()
+	query.Where(crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING)).ForUpdate()
 	return ForEachQuoteBatch(ctx, query, visit)
 }
 
@@ -1380,7 +1392,7 @@ func scheduleQuoteBatch(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost
 			crossaccountquote.OrganizationID(live.OrganizationID),
 			crossaccountquote.RootScheduledPostID(live.ID),
 			crossaccountquote.IDIn(rejected...),
-			crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
+			crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING),
 		).SetStatus(crossaccountquote.StatusFAILED).SetFailureMessage(message).Save(ctx); err != nil {
 			return err
 		}
@@ -1398,7 +1410,7 @@ func scheduleQuoteBatch(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost
 		SET status = 'SCHEDULED', "childScheduledPostId" = v.child_post_id, "updatedAt" = $1
 		FROM unnest($2::text[], $3::text[]) AS v(quote_id, child_post_id)
 		WHERE q.id = v.quote_id AND q."organizationId" = $4 AND q."rootScheduledPostId" = $5
-		  AND q.status = 'PENDING' AND q."confirmedByUserId" IS NOT NULL AND q."childScheduledPostId" IS NULL`,
+		  AND q.status = 'WAITING' AND q."confirmedByUserId" IS NOT NULL AND q."childScheduledPostId" IS NULL`,
 		now, quoteIDs, childPostIDs, live.OrganizationID, live.ID)
 	if err != nil {
 		return err

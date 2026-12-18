@@ -1,4 +1,4 @@
-h1:NR6JYhnEsn1ScjUPW/lIeEi7bF8odXa0TTqOPW+qrsM=
+h1:wlPftW1O2vIDkq1OP7/EWKkZEN8XmiY9yjvIoSyha8I=
 20260814073500_initial_tenant_model.sql h1:iWQmYPCbRBQkraoMYWK+l9qedrJCpu4fHgB48KQp3a8=
 20260815094500_scim_deactivation.sql h1:u4euCvPAGA9/jsvAmfKGBe0op0XADpP3QhIhR47QS8A=
 20260815103000_social_scheduling.sql h1:S3wiBkjzOVOIz7bik1TUlMVraOCYRUAmdpq150znMMg=
@@ -172,3 +172,5 @@ h1:NR6JYhnEsn1ScjUPW/lIeEi7bF8odXa0TTqOPW+qrsM=
 20261217162002_validate_draft_quotes.sql h1:tTaVYNrS5zn8DqjfzQ1f/ZRzZgo2oYEwf9cvycF0sXw=
 20261217175500_substack_note.sql h1:zlaEcW0ltebt3MLw8v2Zj3h3l+tUG7I5d0tCrLG7npA=
 20261217175501_validate_substack_note.sql h1:TlQybpJG/BbUTWW5myOpL49zIev93KAos7qjYOYcJPI=
+20261217213000_quote_worker_compatibility.sql h1:6lG7a9VK0EFlLBVswVDZwWkQsHXcJyXq4C83r4yeY3c=
+20261217213001_validate_quote_worker_compatibility.sql h1:01G97nV1FzqOKtoVjzXFaibMu1TONDTxo4YnIDMt5Lk=

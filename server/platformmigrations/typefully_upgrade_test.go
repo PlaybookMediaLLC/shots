@@ -77,15 +77,30 @@ func TestLinkedQuoteUpgradeKeepsPendingConfirmation(t *testing.T) {
 			var rows int
 			err := db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='link-quote' AND "organizationId"='link-org'
     AND "rootDraftId"='link-draft' AND "rootChannelConnectionId"='link-channel' AND "rootScheduledPostId"='link-post'
-    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='PENDING' AND caption='Release note' AND "delayMinutes"=30`).Scan(&rows)
+    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='WAITING' AND caption='Release note' AND "delayMinutes"=30`).Scan(&rows)
 			if err != nil || rows != 1 {
 				t.Fatalf("pending quote lost or authorized without its author: count=%d err=%v", rows, err)
 			}
 			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='variant-quote' AND "organizationId"='link-org'
     AND "rootDraftId" IS NULL AND "rootChannelConnectionId"='link-channel' AND "rootScheduledPostId"='variant-post'
-    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='PENDING' AND caption='Launch note' AND "delayMinutes"=45`).Scan(&rows)
+    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='WAITING' AND caption='Launch note' AND "delayMinutes"=45`).Scan(&rows)
 			if err != nil || rows != 1 {
 				t.Fatalf("variant quote lost its source or became authorized: count=%d err=%v", rows, err)
+			}
+			if _, err = db.ExecContext(ctx, `INSERT INTO cross_account_quote (id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes",status)
+ VALUES ('old-writer','link-org','link-post','link-set','link-channel','linkedin','Late confirmation',45,'PENDING')`); err != nil {
+				t.Fatal(err)
+			}
+			// Replay the previous worker's lookup after upgrade, including during a rolling deployment.
+			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE "organizationId"='link-org'
+   AND "rootScheduledPostId" IN ('link-post','variant-post') AND status='PENDING'`).Scan(&rows)
+			if err != nil || rows != 0 {
+				t.Errorf("old worker can release %d links without confirmation: %v", rows, err)
+			}
+			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='old-writer' AND status='WAITING' AND "rootDraftId"='link-draft'
+ AND "rootChannelConnectionId"='link-channel' AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL`).Scan(&rows)
+			if err != nil || rows != 1 {
+				t.Errorf("old writer left an unrecoverable link: %d, %v", rows, err)
 			}
 			if _, err = db.ExecContext(ctx, `UPDATE cross_account_quote SET "rootScheduledPostId"=NULL WHERE id='link-quote'`); err != nil {
 				t.Fatalf("cannot unschedule an unconfirmed source: %v", err)

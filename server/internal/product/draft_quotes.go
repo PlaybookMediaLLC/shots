@@ -73,7 +73,7 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	ids := make([]string, 0)
 	for _, row := range rows {
 		item := crossAccountQuoteRecord(row)
-		if row.Status == crossaccountquote.StatusPENDING && row.ConfirmedByUserID == nil {
+		if row.Status == crossaccountquote.StatusWAITING && row.ConfirmedByUserID == nil {
 			if row.RootScheduledPostID == "" {
 				item.Reconfirmation = &QuoteReconfirmation{}
 			} else {
@@ -99,14 +99,18 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	}
 	for i, q := range out {
 		post := byID[q.RootScheduledPostID]
-		if post == nil || rows[i].Status != crossaccountquote.StatusPENDING || rows[i].ConfirmedByUserID != nil ||
+		if post == nil || rows[i].Status != crossaccountquote.StatusWAITING || rows[i].ConfirmedByUserID != nil ||
 			optionalText(q.RootDraftID) != optionalText(post.ContentDraftID) || optionalText(q.RootChannelConnectionID) != post.ChannelConnectionID {
 			continue
 		}
-		if post.Status == scheduledpost.StatusPUBLISHED {
+		switch post.Status {
+		case scheduledpost.StatusPUBLISHED:
 			out[i].Reconfirmation = quoteReconfirmation(q.Platform, post)
-		} else if post.Status == scheduledpost.StatusSCHEDULED || post.Status == scheduledpost.StatusDRAFT {
+		case scheduledpost.StatusSCHEDULED, scheduledpost.StatusDRAFT:
 			out[i].Reconfirmation = &QuoteReconfirmation{}
+		case scheduledpost.StatusPROCESSING, scheduledpost.StatusFAILED, scheduledpost.StatusCANCELLED,
+			scheduledpost.StatusUNKNOWN_DELIVERY, scheduledpost.StatusSENT_TO_APP:
+			continue
 		}
 	}
 	return out, nil
@@ -214,7 +218,7 @@ func reconfirmLinkedQuote(ctx context.Context, tx *ent.Tx, actor Actor, row *ent
 	}
 	changed, err := tx.CrossAccountQuote.Update().Where(
 		crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.ID(row.ID),
-		crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING), crossaccountquote.ConfirmedByUserIDIsNil(),
+		crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING), crossaccountquote.ConfirmedByUserIDIsNil(),
 		crossaccountquote.ChildScheduledPostIDIsNil()).
 		SetConfirmedByUserID(actor.UserID).ClearFailureMessage().Save(ctx)
 	if err != nil {
@@ -267,17 +271,8 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	bound := c.withClient(tx.Client())
-	// Profile removal takes the destination profile before queued posts.
-	// Take a shared lock in the same order, then recheck both accounts.
-	profile, err := tx.SocialSet.Query().Where(socialset.ID(input.QuoteSocialSetID), socialset.OrganizationID(org), socialset.DeletedAtIsNil()).ForShare().Only(ctx)
-	if ent.IsNotFound(err) || (err == nil && !socialSetVisible(profile, actor)) {
-		return nil, notFound("Social set not found.")
-	}
-	if err != nil {
-		return nil, err
-	}
 	// Always lock the source draft before its scheduled commitment.
 	if postID != "" {
 		hint, err := bound.visibleRootScheduledPost(ctx, actor, postID)
@@ -288,6 +283,22 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 			draftID = *hint.ContentDraftID
 		}
 		input.RootChannelConnectionID = hint.ChannelConnectionID
+	}
+	// Removal takes a profile before its queued posts. Lock both profiles
+	// in ID order, then recheck membership when reading the active accounts.
+	sets := tx.SocialSet.Query().Where(socialset.Or(
+		socialset.ID(input.QuoteSocialSetID),
+		socialset.HasChannelConnectionsWith(channelconnection.OrganizationID(org), channelconnection.ID(input.RootChannelConnectionID)),
+	))
+	for _, visible := range visibleSocialSetPredicate(actor) {
+		sets.Where(visible)
+	}
+	locked, err := sets.Order(ent.Asc(socialset.FieldID)).ForShare().IDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(locked, input.QuoteSocialSetID) {
+		return nil, notFound("Social set not found.")
 	}
 	var draft *ent.ContentDraft
 	if draftID != "" {
@@ -313,8 +324,8 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 		if conn.SocialSetID == nil {
 			return nil, invalid("Choose an account from a publishing profile.")
 		}
-		if _, e = visibleSocialSet(ctx, tx.Client(), actor, *conn.SocialSetID); e != nil {
-			return nil, e
+		if !slices.Contains(locked, *conn.SocialSetID) {
+			return nil, notFound("Social set not found.")
 		}
 		return conn, nil
 	}
@@ -400,7 +411,7 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 		if post.DeletedAt != nil || post.ChannelConnectionID != source.ID || optionalText(post.ContentDraftID) != draftID {
 			return nil, publishing.ErrConflict
 		}
-		if post.Status != scheduledpost.StatusDRAFT && post.Status != scheduledpost.StatusSCHEDULED && !(reconfirm != nil && post.Status == scheduledpost.StatusPUBLISHED) {
+		if post.Status != scheduledpost.StatusDRAFT && post.Status != scheduledpost.StatusSCHEDULED && (reconfirm == nil || post.Status != scheduledpost.StatusPUBLISHED) {
 			return nil, conflict("Only a draft or scheduled post can accept a delayed quote.")
 		}
 	}
@@ -465,7 +476,7 @@ func (c *Configuration) deleteLinkedQuote(ctx context.Context, actor Actor, draf
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if draftID != "" {
 		if _, err = visibleContentDraftMeta(ctx, tx.Client(), actor, draftID); err != nil {
 			return err
@@ -502,7 +513,7 @@ func (c *Configuration) deleteLinkedQuote(ctx context.Context, actor Actor, draf
 			}
 			return err
 		}
-	} else if row.Status != crossaccountquote.StatusPENDING {
+	} else if row.Status != crossaccountquote.StatusWAITING {
 		return conflict("This quote is no longer pending.")
 	}
 	n, err := cancel.SetStatus(crossaccountquote.StatusCANCELLED).Save(ctx)
@@ -557,7 +568,7 @@ func bindDraftQuotes(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost, o
 	if len(oldIDs) > 0 {
 		match = crossaccountquote.Or(match, crossaccountquote.RootScheduledPostIDIn(oldIDs...))
 	}
-	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
+	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID), crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING),
 		crossaccountquote.RootDraftID(*post.ContentDraftID), crossaccountquote.RootChannelConnectionID(post.ChannelConnectionID), match).SetRootScheduledPostID(post.ID).Save(ctx)
 	if err != nil {
 		return err
@@ -626,7 +637,7 @@ func (c *Configuration) attachPlannedQuotes(ctx context.Context, actor Actor, it
 	}
 	for batch := range slices.Chunk(ids, calendarPageSize) {
 		links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(crossaccountquote.RootDraftIDIn(batch...),
-			crossaccountquote.RootScheduledPostIDIsNil(), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)), false)
+			crossaccountquote.RootScheduledPostIDIsNil(), crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING)), false)
 		if err != nil {
 			return err
 		}
@@ -656,7 +667,7 @@ func (c *Configuration) attachCalendarQuotes(ctx context.Context, actor Actor, i
 	for batch := range slices.Chunk(ids, calendarPageSize) {
 		links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(
 			crossaccountquote.RootScheduledPostIDIn(batch...),
-			crossaccountquote.StatusIn(crossaccountquote.StatusPENDING, crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusPUBLISHED),
+			crossaccountquote.StatusIn(crossaccountquote.StatusWAITING, crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusPUBLISHED),
 		), false)
 		if err != nil {
 			return err
@@ -682,7 +693,7 @@ func unbindDraftQuotes(ctx context.Context, tx *ent.Tx, org, draftID string, ids
 		return nil
 	}
 	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(org), crossaccountquote.RootDraftID(draftID),
-		crossaccountquote.RootScheduledPostIDIn(ids...), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).ClearRootScheduledPostID().Save(ctx)
+		crossaccountquote.RootScheduledPostIDIn(ids...), crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING)).ClearRootScheduledPostID().Save(ctx)
 	if err != nil {
 		return err
 	}

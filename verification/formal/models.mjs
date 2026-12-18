@@ -413,14 +413,17 @@ export const FORMAL_MODELS = [
     actions: (s) => {
       const out = []
       if (s.quote === 'NEW') {
-        for (const delay of [1, 2]) out.push({ name: 'Confirm', next: { ...s, quote: 'PENDING', delay } })
+        for (const delay of [1, 2]) {
+          out.push({ name: 'Confirm', next: { ...s, quote: 'PENDING', delay } })
+          out.push({ name: 'Legacy', next: { ...s, root: 'SCHEDULED', quote: 'LEGACY', delay } })
+        }
       }
       if (s.quote === 'PENDING' && ['DRAFT', 'SCHEDULED'].includes(s.root)) {
         for (const root of ['DRAFT', 'SCHEDULED']) out.push({ name: 'Plan', next: { ...s, root } })
         if (s.root === 'DRAFT') out.push({ name: 'Detach', next: { ...s, root: 'DELETED', quote: 'DETACHED' } })
         else out.push({ name: 'Ambiguous', next: { ...s, root: 'UNKNOWN' } })
       }
-      if (['SCHEDULED', 'UNKNOWN'].includes(s.root) && ['PENDING', 'CANCELLED'].includes(s.quote)) {
+      if (['SCHEDULED', 'UNKNOWN'].includes(s.root) && ['PENDING', 'LEGACY', 'CANCELLED'].includes(s.quote)) {
         for (const published of [1, 2, 3]) {
           const live = { ...s, root: 'PUBLISHED', published }
           if (s.quote === 'CANCELLED') {
@@ -428,7 +431,7 @@ export const FORMAL_MODELS = [
             continue
           }
           out.push({ name: 'Receipt', next: { ...live, quote: 'REVIEW' } })
-          if (s.root === 'UNKNOWN') continue
+          if (s.root === 'UNKNOWN' || s.quote === 'LEGACY') continue
           out.push({ name: 'Receipt', next: { ...live, quote: 'FAILED' } })
           out.push({
             name: 'Receipt',
@@ -446,7 +449,7 @@ export const FORMAL_MODELS = [
           }
         }
       }
-      if (['PENDING', 'SCHEDULED', 'REVIEW'].includes(s.quote)) {
+      if (['PENDING', 'LEGACY', 'SCHEDULED', 'REVIEW'].includes(s.quote)) {
         out.push({ name: 'Remove', next: { ...s, quote: 'CANCELLED' } })
       }
       if (s.quote === 'SCHEDULED') out.push({ name: 'Claim', next: { ...s, quote: 'PROCESSING' } })
@@ -465,7 +468,7 @@ export const FORMAL_MODELS = [
     stateInvariants: {
       ReceiptBeforeChild: (s) =>
         s.children === 0 || (s.root === 'PUBLISHED' && s.published > 0 && s.due === Math.max(s.published + s.delay, s.reviewed)),
-      RemovedSourceStopsQueue: (s) => !s.removed || !['PENDING', 'REVIEW', 'SCHEDULED'].includes(s.quote),
+      RemovedSourceStopsQueue: (s) => !s.removed || !['PENDING', 'LEGACY', 'REVIEW', 'SCHEDULED'].includes(s.quote),
       AtMostOneChild: (s) => s.children <= 1,
       NoDetachedSend: (s) => s.root !== 'DELETED' || (s.quote === 'DETACHED' && s.children === 0),
     },
@@ -473,6 +476,8 @@ export const FORMAL_MODELS = [
       ReviewIsExplicit: (prev, next) =>
         prev.reviewed === next.reviewed || (prev.quote === 'REVIEW' && !prev.removed && next.reviewed >= prev.published),
       RecoveryNeedsReview: (prev, next) => prev.root !== 'UNKNOWN' || next.root !== 'PUBLISHED' || next.children === prev.children,
+      LegacyNeedsReview: (prev, next) =>
+        prev.quote !== 'LEGACY' || (next.children === 0 && ['LEGACY', 'REVIEW', 'CANCELLED'].includes(next.quote)),
       NoBlindRetry: (prev, next) => prev.quote !== 'UNKNOWN' || next.quote !== 'SCHEDULED',
       RemovalIsFinal: (prev, next) => prev.quote !== 'CANCELLED' || next.quote === 'CANCELLED',
     },

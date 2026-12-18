@@ -47,3 +47,25 @@ test('a reviewed quote honors its delay and source deletion wins until a worker 
   const failed = next(removed, 'Finish').find((s) => s.quote === 'FAILED')
   assert.deepEqual(next(failed, 'RetryChild'), [])
 })
+
+test('a legacy writer cannot authorize a quote and disconnecting either account is final', () => {
+  const model = FORMAL_MODELS.find((item) => item.id === 'LinkedQuoteLifecycle')
+  const next = (s, action) => model.actions(s).filter((t) => t.name === action).map((t) => t.next)
+  const legacy = next(model.init(), 'Legacy')
+  assert.equal(legacy.length, 2)
+  for (const state of legacy) {
+    const receipts = next(state, 'Receipt')
+    assert.equal(receipts.length, 3)
+    for (const held of receipts) {
+      assert.equal(held.quote, 'REVIEW')
+      assert.equal(held.children, 0)
+      const [confirmed] = next(held, 'Reconfirm')
+      assert.equal(confirmed.children, 1)
+      for (const live of [state, held, confirmed]) {
+        const [cancelled] = next(live, 'Remove')
+        assert.equal(cancelled.quote, 'CANCELLED')
+        assert(model.actions(cancelled).every((t) => t.next.quote === 'CANCELLED'))
+      }
+    }
+  }
+})

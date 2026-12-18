@@ -78,7 +78,7 @@ func (c *Configuration) RemoveChannelAccount(ctx context.Context, actor Actor, c
 	}
 	var set *ent.SocialSet
 	if connection.SocialSetID != nil {
-		if set, err = visibleSocialSet(ctx, tx.Client(), actor, *connection.SocialSetID); err != nil {
+		if set, err = lockVisibleSocialSet(ctx, tx, actor, *connection.SocialSetID); err != nil {
 			if errors.Is(err, publishing.ErrNotFound) {
 				return nil, notFound("That account is not connected to this workspace.")
 			}
