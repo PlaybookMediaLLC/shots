@@ -223,6 +223,25 @@ export function useDraftDocument({
             // the document that our version belongs to, refusing overlapping edits.
             const merged = { ...latest.current }
             let overlaps = fresh.collabGeneration !== generation.current
+            // The live room shares text, not discussion arrays. Only overlay
+            // local threads when doing so cannot erase a remote edit or reply.
+            const remoteThreads = readDiscussions(fresh.discussions)
+            const baseThreads =
+              version.current === serverRecord.current.version
+                ? readDiscussions(serverRecord.current.discussions).threads
+                : []
+            const before = new Map(baseThreads.map((thread) => [thread.id, JSON.stringify(thread)]))
+            const after = new Map(
+              remoteThreads.threads.map((thread) => [thread.id, JSON.stringify(thread)])
+            )
+            if (
+              discussions.current.threads.some(
+                (thread) =>
+                  before.get(thread.id) !== after.get(thread.id) &&
+                  JSON.stringify(thread) !== after.get(thread.id)
+              )
+            )
+              overlaps = true
             for (const key of Object.keys(remote) as (keyof DraftDocument)[]) {
               if (key === 'value') continue
               const localValue = JSON.stringify(latest.current[key])
@@ -241,10 +260,7 @@ export function useDraftDocument({
             setDocument(merged)
             baseline.current = remote
             version.current = fresh.version
-            discussions.current = mergeDiscussions(
-              discussions.current,
-              readDiscussions(fresh.discussions)
-            )
+            discussions.current = mergeDiscussions(discussions.current, remoteThreads)
             continue
           }
           if (error instanceof DraftRequestError && error.status === 409) {
@@ -352,6 +368,18 @@ export function useDraftDocument({
       throw new Error('The latest changes could not be saved. Try again before continuing.')
   }, [draft.id, save])
 
+  // The comments API can advance a draft without updating its live text.
+  // Check before changing the editor, including before a guarded undo.
+  const verifyReview = React.useCallback(async () => {
+    await flush()
+    const fresh = await draftsApi.get(draft.id)
+    if (dirty.current || inFlight.current || conflictedDocuments.has(draft.id)) return false
+    if (fresh.version === version.current && fresh.collabGeneration === generation.current)
+      return true
+    replaceLatest(fresh)
+    return false
+  }, [draft.id, flush, replaceLatest])
+
   const onDiscussionsChange = React.useCallback(
     (next: DraftDiscussions) => {
       discussionsSeq.current += 1
@@ -430,6 +458,7 @@ export function useDraftDocument({
     server,
     setServer: adopt,
     update,
+    verifyReview,
     versionRef: version,
   }
 }

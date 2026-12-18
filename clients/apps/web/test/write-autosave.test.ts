@@ -741,3 +741,49 @@ test('a successful response must acknowledge the saved body, revision and audien
   assert.equal(editor.state.saveState, 'saved')
   await editor.unmount()
 })
+
+test('live autosave keeps a newer reply when a save races with local resolution', async (t) => {
+  const editor = await mount(true)
+  const thread = {
+    id: 'review-thread',
+    createdAt: new Date(),
+    userId: 'writer',
+    isResolved: false,
+    comments: [{ id: 'first', createdAt: new Date(), userId: 'writer', text: 'Tighten this' }],
+  }
+  const baseline = { ...draft, version: 2, discussions: { threads: [thread], users: {} } }
+  const latest = {
+    ...baseline,
+    version: 3,
+    discussions: {
+      threads: [
+        {
+          ...thread,
+          comments: [
+            ...thread.comments,
+            { id: 'newer', createdAt: new Date(), userId: 'peer', text: 'Keep this sentence.' },
+          ],
+        },
+      ],
+      users: {},
+    },
+  }
+  const save = t.mock.method(draftsApi, 'save', async (_id: string, input: DraftSave) => {
+    if (input.baseVersion === 2) throw new DraftRequestError('Conflict', 409)
+    return { ...latest, ...input, version: 4 }
+  })
+  t.mock.method(draftsApi, 'get', async () => latest)
+  await act(async () => editor.state.setServer(baseline))
+  await act(async () => {
+    editor.state.onDiscussionsChange({ threads: [{ ...thread, isResolved: true }], users: {} })
+    await assert.rejects(editor.state.flush(), /conflicts/)
+  })
+  assert.equal(save.mock.callCount(), 1)
+  assert.equal(editor.state.discussions.current.threads[0].isResolved, false)
+  assert.deepEqual(
+    editor.state.discussions.current.threads[0].comments.map((c) => c.id),
+    ['first', 'newer']
+  )
+  await act(async () => editor.state.discardConflict())
+  await editor.unmount()
+})

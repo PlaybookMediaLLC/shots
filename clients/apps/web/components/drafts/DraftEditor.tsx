@@ -65,9 +65,9 @@ import {
   ThreadLine,
   threadAsRules,
 } from './thread'
-import { normalizePosts, postBreak } from '@/lib/write/versions'
+import { bodyPosts, commentThreads, normalizePosts, postBreak } from '@/lib/write/versions'
 import { MEDIA_LIMITS } from '@/lib/write/media-limits'
-import type { PlateBody } from '@/lib/write/document'
+import type { DraftChannel, PlateBody } from '@/lib/write/document'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { pendingDraftConnectionError, takePendingDraft } from '@/components/write/pending-draft'
@@ -129,6 +129,7 @@ function HashtagChips({ hashtags }: { hashtags: string[] }) {
 }
 
 export type DraftEditorProps = {
+  channel: DraftChannel
   /** The direction text runs in, from Appearance settings. */
   textDirection?: z.infer<typeof textDirectionSchema>
   collaboration: DraftCollaboration | null
@@ -323,12 +324,15 @@ function withAvatars(users: DraftDiscussions['users']) {
 
 /** Reports comment changes, so the composer saves them with the draft. */
 function DiscussionsWatcher({
+  channel,
   onChange,
   owner,
 }: {
+  channel: DraftChannel
   onChange: (discussions: DraftDiscussions) => void
   owner?: PlateEditor | null
 }) {
+  const editor = useEditorRef()
   const threads = usePluginOption(discussionPlugin, 'discussions')
   const users = usePluginOption(discussionPlugin, 'users')
   // Undo can restore the original array by identity. Compare with the last
@@ -336,7 +340,25 @@ function DiscussionsWatcher({
   const previous = React.useRef({ threads, users })
   // Only a change to the threads or people is news: the host's callback is
   // often a new function each render, and reacting to that saved forever.
-  const report = React.useEffectEvent(() => {
+  const report = React.useEffectEvent((prior: TDiscussion[]) => {
+    // Plate records the selection as comment marks. Only classify new
+    // native comments. A legacy thread may share text with another version.
+    const known = new Set(prior.map((thread) => thread.id))
+    const added = threads.filter(
+      (thread) => !known.has(thread.id) && thread.documentContent && !('platform' in thread)
+    )
+    if (added.length) {
+      const posts = bodyPosts(editor.children)
+      const scoped = threads.map((thread) => {
+        if (!added.includes(thread)) return thread
+        const post = posts.find(({ blocks }) => commentThreads(blocks).includes(thread.id))
+        return post?.id ? { ...thread, scope: 'text', platform: channel, postId: post.id } : thread
+      })
+      if (scoped.some((thread, index) => thread !== threads[index])) {
+        editor.setOption(discussionPlugin, 'discussions', scoped)
+        return
+      }
+    }
     // Keep the background room up to date. Its own watcher persists the
     // shared threads, including undo, without copying platform text.
     if (owner) {
@@ -353,8 +375,9 @@ function DiscussionsWatcher({
   })
   React.useEffect(() => {
     if (threads === previous.current.threads && users === previous.current.users) return
+    const prior = previous.current.threads
     previous.current = { threads, users }
-    report()
+    report(prior)
   }, [threads, users])
   return null
 }
@@ -599,6 +622,7 @@ export default function DraftEditor(props: DraftEditorProps) {
 }
 
 function DraftEditorSession({
+  channel,
   collaboration,
   draftId,
   onBufferedPaste,
@@ -940,7 +964,11 @@ function DraftEditorSession({
             readOnly={inputDisabled}
           >
             {collaboration ? <Presence userId={user.id} /> : null}
-            <DiscussionsWatcher onChange={onDiscussionsChange} owner={discussionOwner} />
+            <DiscussionsWatcher
+              channel={channel}
+              onChange={onDiscussionsChange}
+              owner={discussionOwner}
+            />
             {background ? null : !collaboration || live ? (
               <CommentColumn>
                 <PostHover>

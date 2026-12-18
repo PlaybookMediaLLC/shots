@@ -770,6 +770,39 @@
       "goldenPaths": ["GP-07", "GP-09"],
       "invariants": ["INV-01", "INV-10"],
       "regressionTests": ["server/internal/product/content_batch_integration_test.go"]
+    },
+    {
+      "id": "REG-62",
+      "title": "Open editing tools respect a changed draft reservation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A poll, paste, review or media tool could outlive permission to edit the current draft. The app could then create a recovery draft or attach an asset to the wrong platform.",
+      "systemicFix": "Close editing dialogs when access changes. Ignore callbacks from closed dialogs and apply incoming media to the active primary version only.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-63",
+      "title": "Review actions preserve replies added while suggestions are open",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Applying or undoing a suggestion could replace a thread that received a new reply while the review dialog was open. Autosave could also submit the stale thread again after a version conflict.",
+      "systemicFix": "Refresh before review decisions and stop when a reviewed thread has changed. Refuse an automatic conflict merge for overlapping thread edits. Verify the new reply in the editor and in the stored draft.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-autosave.test.ts"
+      ]
+    },
+    {
+      "id": "REG-64",
+      "title": "Native editor comments stay on the intended platform",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A comment created in the editor could omit the platform and post ID. The same text on another platform then matched the comment.",
+      "systemicFix": "Save the active platform and post on new native threads and verify anchors across two versions with identical text.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
     }
   ]
 }

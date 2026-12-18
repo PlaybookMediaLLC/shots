@@ -63,6 +63,7 @@ export function ReviewDialog({
   onClose,
   editor,
   canEditText,
+  verifyReview,
   canManageSets,
   channel,
   draftId,
@@ -72,6 +73,7 @@ export function ReviewDialog({
   onClose: () => void
   editor: React.RefObject<PlateEditor | null>
   canEditText: boolean
+  verifyReview: () => Promise<boolean>
   canManageSets: boolean
   channel: DraftChannel
   draftId: string
@@ -201,18 +203,55 @@ export function ReviewDialog({
         coachReply.addressedComments ?? []
       )
     : []
-  const applyProposedDraft = () => {
+  const currentReview = async (
+    review: Pick<Review, 'source' | 'state'>,
+    button: HTMLButtonElement,
+    message: string
+  ) => {
+    const unchanged = () =>
+      editor.current === review.source && reviewState(review.source) === review.state
+    if (!unchanged()) {
+      toast.error(message)
+      return false
+    }
+    setCoachBusy(true)
+    try {
+      if (!(await verifyReview())) {
+        setCoachReply(null)
+        setUndoReview(null)
+        setChoices(null)
+        onClose()
+        toast.error(
+          'Feedback changed elsewhere. Review the latest draft and comments before trying again.'
+        )
+        return false
+      }
+      // A reservation, tab change or closed dialog can revoke this action
+      // while the check is in flight.
+      if (!button.isConnected) return false
+      if (unchanged()) return true
+      toast.error(message)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not check the latest feedback.')
+    } finally {
+      setCoachBusy(false)
+    }
+    return false
+  }
+
+  const applyProposedDraft = async (button: HTMLButtonElement) => {
     const current = editor.current
     const proposed = coachReply?.proposedDraft
     if (!current || !canEditText || !coachReply || !proposed) return
+    if (channel !== coachReply.channel || coachBusy) return
     if (
-      current !== coachReply.source ||
-      channel !== coachReply.channel ||
-      reviewState(current) !== coachReply.state
-    ) {
-      toast.error('The draft or its comments changed. Review the latest version and ask again.')
+      !(await currentReview(
+        coachReply,
+        button,
+        'The draft or its comments changed. Review the latest version and ask again.'
+      ))
+    )
       return
-    }
     const ranges = postRanges(current.children)
     if (ranges.length !== proposed.length || proposed.some((text) => !text.trim())) {
       toast.error('Keep one suggestion per post to preserve attachments and thread settings.')
@@ -370,17 +409,16 @@ export function ReviewDialog({
               variant="outline"
               size="sm"
               type="button"
-              onClick={() => {
+              disabled={coachBusy || !canEditText}
+              onClick={async (event) => {
                 if (
-                  !canEditText ||
-                  editor.current !== undoReview.source ||
-                  reviewState(undoReview.source) !== undoReview.state
-                ) {
-                  toast.error(
+                  !(await currentReview(
+                    undoReview,
+                    event.currentTarget,
                     'The draft changed again. Use version history to avoid overwriting later edits.'
-                  )
+                  ))
+                )
                   return
-                }
                 undoReview.restore()
                 setChoices(null)
                 setCoachReply(null)
@@ -405,7 +443,7 @@ export function ReviewDialog({
                   <span className="text-xs font-medium text-foreground">Proposed draft</span>
                   <Button
                     disabled={!canEditText || coachBusy}
-                    onClick={applyProposedDraft}
+                    onClick={(event) => void applyProposedDraft(event.currentTarget)}
                     size="sm"
                     type="button"
                   >

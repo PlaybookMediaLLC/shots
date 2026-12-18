@@ -359,6 +359,7 @@ export function WriteComposer({
     server,
     setServer,
     update,
+    verifyReview,
     versionRef: version,
   } = useDraftDocument({
     canEdit: canEditDraft,
@@ -1438,6 +1439,12 @@ export function WriteComposer({
   const openReview = React.useCallback(() => setReviewOpen(true), [])
   const canAddressComments =
     aiEnabled && canEditText && ownEditor && !!editorInstance && server.kind !== 'article'
+  // A reservation revokes open editors too. Never revive a stale action
+  // when the other writer later returns the draft.
+  if (editing.blocked) {
+    if (dialog && dialog !== 'backups' && dialog !== 'compare' && dialog !== 'share') setDialog(null)
+    if (reviewOpen) setReviewOpen(false)
+  }
   useWriteAbility({
     canManageSets,
     onReview: canAddressComments ? openReview : undefined,
@@ -2564,6 +2571,7 @@ export function WriteComposer({
           {active === primary || (collaboration && canEditDraft) ? (
             <DraftEditor
               {...editorProps}
+              channel={primary}
               background={active !== primary}
               collaboration={collaboration}
               initialDiscussions={discussions.current}
@@ -2606,6 +2614,7 @@ export function WriteComposer({
               />
               <DraftEditor
                 {...editorProps}
+                channel={active}
                 collaboration={null}
                 paused={waitingForRoom || editing.blocked}
                 initialDiscussions={discussions.current}
@@ -2694,7 +2703,7 @@ export function WriteComposer({
                 <IncomingMedia
                   draftId={initial.id}
                   // Only the main version's live editor takes arrivals; another version waits.
-                  editor={canEditText ? primaryEditor : null}
+                  editor={canEditText && active === primary ? primaryEditor : null}
                 />
               )}
               {server.kind === 'article' ? null : (
@@ -3277,7 +3286,7 @@ export function WriteComposer({
           onDraft={setServer}
         />
       ) : null}
-      {dialog === 'copy-poll' && copiedPoll ? (
+      {dialog === 'copy-poll' && canEditText && copiedPoll ? (
         <CopyPollDialog
           source={copiedPoll.channel}
           poll={copiedPoll.poll}
@@ -3319,6 +3328,7 @@ export function WriteComposer({
           onClose={() => setReviewOpen(false)}
           editor={editor}
           canEditText={canEditText && ownEditor}
+          verifyReview={verifyReview}
           canManageSets={canManageSets}
           channel={active}
           draftId={initial.id}
@@ -3338,7 +3348,7 @@ export function WriteComposer({
           posts={activePublication.serialized.posts}
         />
       ) : null}
-      {dialog === 'media' && editorInstance ? (
+      {dialog === 'media' && canEditText && ownEditor && editorInstance ? (
         <MediaImportDialog
           editor={editorInstance}
           returnedAsset={params.get('attach') ?? ''}
@@ -3352,7 +3362,7 @@ export function WriteComposer({
           }}
         />
       ) : null}
-      {dialog === 'paste' ? (
+      {dialog === 'paste' && canEditText && ownEditor ? (
         <PasteThreadDialog
           channel={active}
           editor={editor}

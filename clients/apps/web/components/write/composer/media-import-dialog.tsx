@@ -55,10 +55,11 @@ export function MediaImportDialog({
   const [post, setPost] = React.useState(0)
   const [busy, setBusy] = React.useState(false)
   const ranges = postRanges(editor.children)
-  const attach = async () => {
+  const attach = async (button: HTMLButtonElement) => {
     setBusy(true)
     try {
       await call(`/api/v1/assets/${encodeURIComponent(returnedAsset)}/download-url`)
+      if (!button.isConnected) return
       const range = postRanges(editor.children)[post]
       if (!range) throw new Error('That post changed. Choose a destination again.')
       insertArrivedAttachments(editor, range[1], [returnedNode(returnedAsset, returnedType)])
@@ -97,7 +98,7 @@ export function MediaImportDialog({
             </Select>
           </Label>
         ) : null}
-        <Button disabled={busy} onClick={() => void attach()}>
+        <Button disabled={busy} onClick={(event) => void attach(event.currentTarget)}>
           {busy ? 'Attaching…' : 'Attach framed export'}
         </Button>
       </DialogContent>

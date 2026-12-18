@@ -2,6 +2,7 @@ import { HocuspocusProvider, MessageType } from '@hocuspocus/provider'
 import {
   acceptInvitation,
   apiRequest,
+  chooseOption,
   createWorkspace,
   db,
   draftEditor,
@@ -688,3 +689,69 @@ test('TF-086: exclusive editing follows the tab and releases on leaving the live
   await expect(body(page)).toHaveCount(1, { timeout: 40000 })
   await expect(body(page)).toContainText('First paragraph. From one tab.')
 })
+
+for (const kind of ['poll', 'paste'] as const) {
+  test(`TF-086: a reservation closes an open ${kind} edit and keeps both versions unchanged`, async ({
+    page,
+    startWorkspace,
+  }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const id = await openNewDraft(page, {
+      primaryPlatform: 'x',
+      channelConnectionIds: [channels.x, channels.linkedin],
+    })
+    await draftEditor(page).click()
+    await page.keyboard.insertText('Choose a release date.')
+    if (kind === 'poll') {
+      await page
+        .getByRole('toolbar', { name: 'Post 1 tools', exact: true })
+        .getByRole('button', { name: 'Add a poll', exact: true })
+        .click()
+      await page.getByRole('button', { name: 'Add poll', exact: true }).click()
+      await page.getByLabel('Poll option 1').fill('Friday')
+      await page.getByLabel('Poll option 2').fill('Monday')
+      await page.keyboard.press('Escape')
+    }
+    await expectSaved(page)
+    const stored = async () =>
+      z
+        .object({
+          body: z.array(z.unknown()),
+          platformVersions: z.unknown(),
+          plainText: z.string(),
+        })
+        .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body)
+    const before = await stored()
+    const other = await page.context().newPage()
+    try {
+      await other.goto(`/publish/${id}`)
+      await expect(draftEditor(other)).toContainText('Choose a release date.')
+      await other.getByRole('button', { name: 'More draft actions' }).click()
+      await other
+        .getByRole('menuitem', {
+          name: kind === 'paste' ? 'Paste as thread…' : 'Copy poll to channel…',
+        })
+        .click()
+      if (kind === 'paste') {
+        await other.getByLabel('Thread text').fill('Unapproved text.')
+      } else {
+        await chooseOption(other.getByLabel('Poll destination'), 'linkedin')
+        await other.getByLabel('Poll question').fill('Which date?')
+      }
+      const edit = other.getByRole('button', {
+        name: kind === 'paste' ? /Append 1 post/ : 'Review destination version',
+      })
+      await expect(edit).toBeEnabled()
+      await page.getByRole('button', { name: 'More draft actions' }).click()
+      await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+      await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+      await expect(edit).toHaveCount(0)
+      await page.getByRole('button', { name: 'Allow shared editing' }).click()
+      await expect(draftEditor(other)).toContainText('Choose a release date.')
+      await expect(edit).toHaveCount(0)
+      expect(await stored()).toEqual(before)
+    } finally {
+      await other.close()
+    }
+  })
+}

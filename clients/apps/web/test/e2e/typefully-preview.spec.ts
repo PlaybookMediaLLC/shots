@@ -861,3 +861,189 @@ test(
     ])
   }
 )
+
+for (const step of ['apply', 'undo'] as const) {
+  test(
+    `TF-110: a new reply prevents a stale manual ${step} from overwriting feedback`,
+    { tag: '@journey' },
+    async ({ page, app, startWorkspace }) => {
+      const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+      const source = 'Original for X.'
+      const manual = 'A really useful update.'
+      const id = await openNewDraft(page, {
+        channelConnectionIds: [channels.x, channels.linkedin],
+        primaryPlatform: 'x',
+        plainText: source,
+        body: [
+          { type: 'post_break', id: 'x_review', children: [{ text: '' }] },
+          { type: 'p', children: [{ text: source }] },
+        ],
+        platformVersions: {
+          schemaVersion: 1,
+          versions: [
+            {
+              channel: 'linkedin',
+              mode: 'manual',
+              body: [
+                { type: 'post_break', id: 'li_review', children: [{ text: '' }] },
+                { type: 'p', children: [{ text: manual }] },
+              ],
+            },
+          ],
+        },
+      })
+      const root = `/api/v1/content-drafts/${id}`
+      const stored = async () =>
+        z
+          .object({
+            version: z.number(),
+            plainText: z.string(),
+            platformVersions: z.unknown(),
+            discussions: z
+              .object({
+                threads: z
+                  .array(
+                    z.object({
+                      id: z.string(),
+                      comments: z.array(z.unknown()),
+                      isResolved: z.boolean().optional(),
+                    })
+                  )
+                  .default([]),
+              })
+              .nullish(),
+          })
+          .parse((await apiRequest(page, root)).body)
+      const comment = async (reply: boolean) => {
+        const result = await apiRequest(page, root + '/comments', {
+          method: 'POST',
+          body: {
+            action: 'add',
+            baseVersion: (await stored()).version,
+            ...(reply
+              ? {
+                  threadId: 'li-review',
+                  commentId: 'li-reply',
+                  text: 'Keep the qualifier until Friday.',
+                }
+              : {
+                  anchor: { platform: 'linkedin', postId: 'li_review' },
+                  commentId: 'li-review',
+                  text: 'Remove the filler word really.',
+                }),
+          },
+        })
+        expect(result.status, JSON.stringify(result.body)).toBe(200)
+      }
+      await comment(false)
+      await app.open(`/publish/${id}?panel=comments`)
+      await page.getByTestId('platform-tab-linkedin').click()
+      await page
+        .getByTestId('comments-panel')
+        .getByRole('button', { name: 'Address comments' })
+        .click()
+      const dialog = page.getByRole('dialog', { name: 'Review draft and comments' })
+      await dialog.getByRole('button', { name: 'Address open comments' }).click()
+      const apply = dialog.getByRole('button', { name: 'Apply & resolve' })
+      await expect(apply).toBeVisible()
+      if (step === 'undo') {
+        await apply.click()
+        await expect
+          .poll(async () => (await stored()).discussions?.threads[0].isResolved)
+          .toBe(true)
+      }
+      await comment(true)
+      const before = await stored()
+      const thread = before.discussions?.threads[0]
+      expect(thread?.comments).toHaveLength(2)
+      expect(JSON.stringify(thread?.comments)).toContain('Keep the qualifier until Friday.')
+      await (step === 'apply' ? apply : dialog.getByRole('button', { name: 'Undo' })).click()
+      await expect(page.getByText(/Feedback changed elsewhere/).first()).toBeVisible()
+      await expect(dialog).toHaveCount(0)
+      await page.getByTestId('comments-panel').getByRole('button', { name: 'Replies' }).click()
+      await expect(page.getByText('Keep the qualifier until Friday.')).toBeVisible()
+      const after = await stored()
+      expect(after.plainText).toBe(before.plainText)
+      expect(after.platformVersions).toEqual(before.platformVersions)
+      expect(after.discussions).toEqual(before.discussions)
+    }
+  )
+}
+
+test(
+  'TF-110: native comments follow their platform when manual versions share the same text',
+  { tag: '@journey' },
+  async ({ page, startWorkspace }) => {
+    const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+    const text = 'A really useful update.'
+    const body = (id: string) => [
+      { type: 'post_break', id, children: [{ text: '' }] },
+      { type: 'p', children: [{ text }] },
+    ]
+    const id = await openNewDraft(page, {
+      channelConnectionIds: [channels.x, channels.linkedin],
+      primaryPlatform: 'x',
+      body: body('x_native'),
+      plainText: text,
+      platformVersions: {
+        schemaVersion: 1,
+        versions: [{ channel: 'linkedin', mode: 'manual', body: body('li_native') }],
+      },
+    })
+    const threads = async () =>
+      z
+        .object({
+          discussions: z
+            .object({
+              threads: z
+                .array(z.looseObject({ id: z.string(), isResolved: z.boolean().optional() }))
+                .default([]),
+            })
+            .nullish(),
+        })
+        .parse((await apiRequest(page, `/api/v1/content-drafts/${id}`)).body).discussions
+        ?.threads ?? []
+    for (const [channel, note] of [
+      ['linkedin', 'Remove the filler word really.'],
+      ['x', 'Check the date only on X.'],
+    ] as const) {
+      await page.getByTestId('platform-tab-' + channel).click()
+      const paragraph = draftEditor(page).getByText(text, { exact: true })
+      await paragraph.selectText()
+      await page.getByRole('button', { name: 'Comment', exact: true }).click()
+      const submit = page
+        .getByRole('button', { name: 'Send comment', exact: true })
+        .filter({ visible: true })
+        .first()
+      const field = submit.locator('..').locator('[contenteditable=true]')
+      await field.click()
+      await page.keyboard.insertText(note)
+      await submit.click()
+      await expect.poll(async () => (await threads()).length).toBe(channel === 'linkedin' ? 1 : 2)
+      await page.keyboard.press('Escape')
+    }
+    const saved = await threads()
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ scope: 'text', platform: 'linkedin', postId: 'li_native' }),
+        expect.objectContaining({ scope: 'text', platform: 'x', postId: 'x_native' }),
+      ])
+    )
+    await page.goto(`/publish/${id}?panel=comments`)
+    for (const [channel, text] of [
+      ['x', /Check the date only/],
+      ['linkedin', /Remove the filler/],
+    ] as const) {
+      await page.getByTestId('platform-tab-' + channel).click()
+      await page
+        .getByTestId('comments-panel')
+        .getByRole('button', { name: 'Address comments' })
+        .click()
+      const dialog = page.getByRole('dialog', { name: 'Review draft and comments' })
+      await dialog.getByRole('button', { name: 'Choose comments' }).click()
+      await expect(dialog.getByRole('checkbox')).toHaveCount(1)
+      await expect(dialog.getByRole('checkbox', { name: text })).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+  }
+)
