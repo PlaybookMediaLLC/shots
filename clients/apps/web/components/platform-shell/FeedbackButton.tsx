@@ -84,7 +84,7 @@ function AlbusWidget({ onClose }: { onClose: () => void }) {
     }
   }, [onClose])
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0 gap-2 pb-2">
       {status !== 'ready' && (
         <p role="status" className="text-sm text-muted-foreground">
           {status === 'loading'
@@ -95,12 +95,12 @@ function AlbusWidget({ onClose }: { onClose: () => void }) {
       <iframe
         ref={frame}
         title="Albus feedback and support for Shots"
-        className="h-[min(58dvh,34rem)] w-full rounded-md border"
+        className="h-[clamp(600px,calc(100dvh-6rem),44rem)] w-full border-y"
         referrerPolicy="no-referrer"
         sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads"
       />
       <a
-        className="text-sm underline"
+        className="px-4 text-center text-sm underline"
         href={albus + support}
         rel="noopener noreferrer"
         target="_blank"
@@ -139,17 +139,23 @@ export function FeedbackButton() {
         </TooltipTrigger>
         <TooltipContent side="right">Send feedback</TooltipContent>
       </Tooltip>
-      <DialogContent className="platform-overlay max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
-        <DialogHeader className="pe-9 text-start">
+      <DialogContent
+        className={
+          widget
+            ? 'platform-overlay max-h-dvh max-w-full gap-0 overflow-y-auto rounded-none p-0 sm:max-h-[calc(100dvh-1rem)] sm:max-w-md sm:rounded-md'
+            : 'platform-overlay max-h-[90dvh] overflow-y-auto p-4 sm:p-6'
+        }
+      >
+        <DialogHeader className={widget ? 'sr-only' : 'pe-9 text-start'}>
           <DialogTitle>Send feedback about Shots</DialogTitle>
           <DialogDescription>
-            {widget
-              ? 'Use Feedback for public posts or Messages for private support. This session ends when you leave the widget.'
-              : 'Choose who can read your feedback. Board and support links open in a new tab.'}
+            Use Feedback for public posts or Messages for private support. Each time you open the
+            widget, a new session starts.
           </DialogDescription>
         </DialogHeader>
         <Button
           ref={toggle}
+          className={widget ? 'my-2 ms-3 me-12 justify-self-start' : undefined}
           size="sm"
           variant={widget ? 'outline' : 'default'}
           onClick={() => setWidget(!widget)}

@@ -61,6 +61,8 @@ test('feedback shows the audience before leaving Shots on desktop and mobile', a
     const openWidget = dialog.getByRole('button', { name: 'Open feedback widget' })
     await openWidget.click()
     await expect(frame).toBeInViewport()
+    // Leave room for the widget's sticky action beneath its empty-state text.
+    expect((await frame.boundingBox())?.height).toBeGreaterThanOrEqual(600)
     await expect(frame.contentFrame().getByText('Widget opened')).toBeVisible()
     await frame.contentFrame().getByRole('button', { name: 'Widget opened' }).press('Escape')
     await expect(openWidget).toBeFocused()
