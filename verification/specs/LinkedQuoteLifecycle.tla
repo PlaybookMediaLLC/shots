@@ -55,6 +55,12 @@ Detach == /\ root = "DRAFT" /\ quote = "PENDING"
 Claim == /\ quote = "SCHEDULED" /\ quote' = "PROCESSING"
          /\ UNCHANGED <<root, delay, published, due, children, reviewed, removed>>
 
+\* A pre-send stall or an explicit rejection is safe to release. An open
+\* attempt takes Finish to UNKNOWN and cannot use this transition.
+RecoverUnsent == /\ quote = "PROCESSING"
+                 /\ quote' = IF removed THEN "CANCELLED" ELSE "SCHEDULED"
+                 /\ UNCHANGED <<root, delay, published, due, children, reviewed, removed>>
+
 Finish == /\ quote = "PROCESSING" /\ quote' \in {"PUBLISHED", "FAILED", "UNKNOWN"}
           /\ UNCHANGED <<root, delay, published, due, children, reviewed, removed>>
 
@@ -66,7 +72,7 @@ RetryChild == /\ ~removed /\ children = 1 /\ quote = "FAILED" /\ quote' = "SCHED
               /\ UNCHANGED <<root, delay, published, due, children, reviewed, removed>>
 
 Next == Confirm \/ Plan \/ Ambiguous \/ Receipt \/ Reconfirm \/ Remove \/ Detach
-        \/ DeleteSource \/ Claim \/ Finish \/ CheckChild \/ RetryChild
+        \/ DeleteSource \/ Claim \/ RecoverUnsent \/ Finish \/ CheckChild \/ RetryChild
 Spec == Init /\ [][Next]_vars
 ReceiptBeforeChild == children = 0 \/ (root = "PUBLISHED" /\ published > 0 /\ due = (IF reviewed > published + delay THEN reviewed ELSE published + delay))
 RemovedSourceStopsQueue == ~removed \/ quote \notin {"PENDING", "REVIEW", "SCHEDULED"}

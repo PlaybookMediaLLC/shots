@@ -1,6 +1,7 @@
 package product
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -32,11 +33,37 @@ func (c *Configuration) ListDraftQuotes(ctx context.Context, actor Actor, draftI
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.client.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.RootDraftID(draftID), crossaccountquote.StatusNEQ(crossaccountquote.StatusCANCELLED), crossaccountquote.QuoteSocialSetIDIn(ids...)).Order(ent.Asc(crossaccountquote.FieldDelayMinutes, crossaccountquote.FieldID)).All(ctx)
+	query := c.client.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(actor.OrganizationID),
+		crossaccountquote.RootDraftID(draftID), crossaccountquote.StatusNEQ(crossaccountquote.StatusCANCELLED),
+		crossaccountquote.QuoteSocialSetIDIn(ids...))
+	rows, err := orderedQuotes(ctx, query, false)
 	if err != nil {
 		return nil, err
 	}
 	return quoteRecords(ctx, c.client, actor.OrganizationID, rows)
+}
+
+// Preserve the list contracts after reading by ID in bounded pages. The
+// scheduled-post view breaks ties by creation time. Other views keep ID order.
+func orderedQuotes(ctx context.Context, query *ent.CrossAccountQuoteQuery, byCreation bool) ([]*ent.CrossAccountQuote, error) {
+	var rows []*ent.CrossAccountQuote
+	err := publishing.ForEachQuoteBatch(ctx, query, func(page []*ent.CrossAccountQuote) error {
+		rows = append(rows, page...)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(rows, func(a, b *ent.CrossAccountQuote) int {
+		if a.DelayMinutes != b.DelayMinutes {
+			return cmp.Compare(a.DelayMinutes, b.DelayMinutes)
+		}
+		if byCreation {
+			return a.CreatedAt.Compare(b.CreatedAt)
+		}
+		return 0
+	})
+	return rows, nil
 }
 
 // quoteRecords loads the publication references for unconfirmed rows in one
@@ -122,8 +149,19 @@ func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) e
 	if post.PublishOptions.QuoteRemoteID == "" {
 		return nil
 	}
+	// A retry transfers its link to the replacement. Look through newer
+	// snapshots of this draft too, even when deletion cancelled the latest.
 	link, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(post.OrganizationID),
-		crossaccountquote.ChildScheduledPostID(post.ID)).Select(crossaccountquote.FieldRootScheduledPostID).Only(ctx)
+		crossaccountquote.QuoteChannelConnectionID(post.ChannelConnectionID), func(q *entsql.Selector) {
+			child := entsql.Table(scheduledpost.Table)
+			q.Join(child).On(child.C(scheduledpost.FieldID), q.C(crossaccountquote.FieldChildScheduledPostID)).
+				Where(entsql.And(
+					entsql.EQ(child.C(scheduledpost.FieldOrganizationID), post.OrganizationID),
+					entsql.EQ(child.C(scheduledpost.FieldContentDraftID), *post.ContentDraftID),
+					entsql.EQ(child.C(scheduledpost.FieldChannelConnectionID), post.ChannelConnectionID),
+					entsql.GTE(child.C(scheduledpost.FieldCreatedAt), post.CreatedAt),
+				))
+		}).Select(crossaccountquote.FieldID, crossaccountquote.FieldRootScheduledPostID).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil
 	}
@@ -136,7 +174,22 @@ func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) e
 	if err != nil {
 		return err
 	}
-	return checkQuoteSource(ctx, tx, source)
+	if err := checkQuoteSource(ctx, tx, source); err != nil {
+		return err
+	}
+	if err := publishing.LockPostDrafts(ctx, tx, post.OrganizationID, []string{post.ID}); err != nil {
+		return err
+	}
+	current, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(post.OrganizationID),
+		crossaccountquote.ID(link.ID), crossaccountquote.ChildScheduledPostID(post.ID),
+		crossaccountquote.StatusEQ(crossaccountquote.StatusFAILED)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if !current {
+		return conflict("This quote was cancelled or replaced. Refresh the calendar.")
+	}
+	return nil
 }
 
 // The locked source prevents a new receipt from replacing the reviewed one.
@@ -534,8 +587,7 @@ func (c *Configuration) visibleCalendarQuotes(actor Actor, visible []string) *en
 	return c.client.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(actor.OrganizationID),
 		crossaccountquote.QuoteSocialSetIDIn(visible...)).
 		Select(crossaccountquote.FieldRootScheduledPostID, crossaccountquote.FieldRootDraftID, crossaccountquote.FieldRootChannelConnectionID, crossaccountquote.FieldPlatform,
-			crossaccountquote.FieldChildScheduledPostID, crossaccountquote.FieldQuoteSocialSetID, crossaccountquote.FieldDelayMinutes).
-		Order(ent.Asc(crossaccountquote.FieldDelayMinutes, crossaccountquote.FieldID))
+			crossaccountquote.FieldChildScheduledPostID, crossaccountquote.FieldQuoteSocialSetID, crossaccountquote.FieldDelayMinutes).CrossAccountQuoteQuery
 }
 
 func calendarQuote(q *ent.CrossAccountQuote) CalendarQuote {
@@ -552,8 +604,8 @@ func (c *Configuration) attachPlannedQuotes(ctx context.Context, actor Actor, it
 		ids[i] = items[i].ID
 		byID[ids[i]] = &items[i]
 	}
-	links, err := c.visibleCalendarQuotes(actor, visible).Where(crossaccountquote.RootDraftIDIn(ids...),
-		crossaccountquote.RootScheduledPostIDIsNil(), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).All(ctx)
+	links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(crossaccountquote.RootDraftIDIn(ids...),
+		crossaccountquote.RootScheduledPostIDIsNil(), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)), false)
 	if err != nil {
 		return err
 	}
@@ -579,10 +631,10 @@ func (c *Configuration) attachCalendarQuotes(ctx context.Context, actor Actor, i
 	if len(ids) == 0 || len(visible) == 0 {
 		return nil
 	}
-	links, err := c.visibleCalendarQuotes(actor, visible).Where(
+	links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(
 		crossaccountquote.RootScheduledPostIDIn(ids...),
 		crossaccountquote.StatusIn(crossaccountquote.StatusPENDING, crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusPUBLISHED),
-	).All(ctx)
+	), false)
 	if err != nil {
 		return err
 	}

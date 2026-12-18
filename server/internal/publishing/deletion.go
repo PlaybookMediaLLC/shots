@@ -13,6 +13,7 @@ import (
 	"github.com/lucsky/cuid"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
@@ -142,7 +143,7 @@ func cancelDependentQuotes(ctx context.Context, tx *ent.Tx, org, sourceID string
 	if err != nil || len(children) == 0 {
 		return err
 	}
-	if err := lockCancellationDrafts(ctx, tx, org, children); err != nil {
+	if err := LockPostDrafts(ctx, tx, org, children); err != nil {
 		return err
 	}
 	// A calendar move may have replaced a post while we waited for the
@@ -172,6 +173,56 @@ func cancelDependentQuotes(ctx context.Context, tx *ent.Tx, org, sourceID string
 		return err
 	}
 	return reopenCancelledDrafts(ctx, tx, org, drafts)
+}
+
+// lockQuoteRecovery serializes a return to the queue with source deletion.
+// A separate read after the source lock sees even a plan committed while we
+// waited. A worker recovery can supply just the post ID, so resolve ownership
+// from the child and require the source and link to belong to that tenant.
+func lockQuoteRecovery(ctx context.Context, tx *ent.Tx, childID string) (bool, error) {
+	var org, root string
+	var removed bool
+	err := tx.PlatformQuery(ctx, `SELECT source."organizationId", source.id, source."deletedAt" IS NOT NULL
+        FROM scheduled_post child JOIN cross_account_quote q
+          ON q."childScheduledPostId"=child.id AND q."organizationId"=child."organizationId"
+          AND q."quoteSocialSetId"=child."socialSetId" AND q."quoteChannelConnectionId"=child."channelConnectionId"
+        JOIN scheduled_post source ON source.id=q."rootScheduledPostId" AND source."organizationId"=q."organizationId"
+        WHERE child.id=$1 FOR UPDATE OF source`, []any{childID}, func(row entsql.ColumnScanner) error {
+		return row.Scan(&org, &root, &removed)
+	})
+	if err != nil || root == "" {
+		return false, err
+	}
+	if !removed {
+		removed, err = tx.PostDeletion.Query().Where(postdeletion.OrganizationID(org),
+			postdeletion.ScheduledPostID(root), postdeletion.Key("root")).Exist(ctx)
+		if err != nil || !removed {
+			return false, err
+		}
+	}
+	return true, LockPostDrafts(ctx, tx, org, []string{childID})
+}
+
+// finishRemovedQuote runs only after a matching, unsubmitted worker claim
+// was cancelled. Never discard or resubmit an attempt of unknown outcome.
+func finishRemovedQuote(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
+	if err := CancelQuoteLinks(ctx, tx, post.OrganizationID, []string{post.ID}); err != nil {
+		return err
+	}
+	// The failure activity supplies only the post ID, tenant and run.
+	child, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(post.OrganizationID), scheduledpost.ID(post.ID)).
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldContentDraftID).Only(ctx)
+	if err != nil {
+		return err
+	}
+	if err := reopenCancelledDraft(ctx, tx, child); err != nil {
+		return err
+	}
+	return appendAudit(ctx, tx, auditInput{
+		Action: "post.cancelled", Actor: serviceActor(post), EntityID: post.ID,
+		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED,
+		Metadata: map[string]any{"reason": "source_removed"},
+	})
 }
 
 // deletionParts orders what Shots published for a post. A repost that its

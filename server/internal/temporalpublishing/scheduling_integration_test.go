@@ -18,6 +18,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/quota"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
@@ -215,9 +216,12 @@ func TestSchedulingThroughTemporal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Direct assertions inspect the test worker's receipts across its workspaces.
+	// Product and provider calls retain their original actor contexts.
+	receipts := tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:scheduling-receipts"})
 	post := func(id string) *ent.ScheduledPost {
 		t.Helper()
-		row, err := db.Client.ScheduledPost.Get(ctx, id)
+		row, err := db.Client.ScheduledPost.Get(receipts, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -264,7 +268,7 @@ func TestSchedulingThroughTemporal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Client.ContentDraft.UpdateOneID(planned.ID).SetChannelConnectionIds([]string{connections["main"]}).Exec(ctx); err != nil {
+	if err := db.Client.ContentDraft.UpdateOneID(planned.ID).SetChannelConnectionIds([]string{connections["main"]}).Exec(tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{OrganizationID: owner.OrganizationID, UserID: owner.UserID, SessionID: owner.SessionID})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.PlanContentDraft(ctx, owner, planned.ID, product.ContentDraftPlanInput{PlannedFor: &due, TimeZone: "UTC"}); err != nil {
@@ -381,7 +385,7 @@ func TestSchedulingThroughTemporal(t *testing.T) {
 		if first.Before(due) {
 			t.Fatalf("published at %v, before %v", first, due)
 		}
-		attempt, err := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(row.ID)).Only(ctx)
+		attempt, err := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(row.ID)).Only(receipts)
 		if err != nil || attempt.Outcome == nil || *attempt.Outcome != publicationattempt.OutcomeSUCCEEDED || *attempt.ProviderPostID != *row.RemotePostID {
 			t.Fatalf("attempt=%+v err=%v", attempt, err)
 		}
@@ -398,7 +402,7 @@ func TestSchedulingThroughTemporal(t *testing.T) {
 			t.Fatalf("refused=%+v calls=%d", row, provider.count("refuse post"))
 		}
 		// The failed attempt keeps the provider's explanation for support.
-		if rows, err := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(refused.Posts[0].ID)).All(ctx); err != nil ||
+		if rows, err := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(refused.Posts[0].ID)).All(receipts); err != nil ||
 			len(rows) != 1 || rows[0].ProviderMessage == nil || *rows[0].ProviderMessage != "rejected" {
 			t.Fatalf("refused attempts=%+v err=%v", rows, err)
 		}
@@ -463,7 +467,7 @@ func TestSchedulingThroughTemporal(t *testing.T) {
 				t.Fatal("the dispatcher would start a cancelled post")
 			}
 		}
-		if n, _ := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(planned.ID)).Count(ctx); n != 0 || provider.count("planned post") != 0 {
+		if n, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(planned.ID)).Count(receipts); err != nil || n != 0 || provider.count("planned post") != 0 {
 			t.Fatalf("planned draft has %d posts and %d provider calls", n, provider.count("planned post"))
 		}
 	})
@@ -512,7 +516,7 @@ func TestSchedulingThroughTemporal(t *testing.T) {
 	attempts := func(id string) []*ent.PublicationAttempt {
 		t.Helper()
 		rows, err := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(id)).
-			Order(ent.Asc(publicationattempt.FieldAttemptNumber)).All(ctx)
+			Order(ent.Asc(publicationattempt.FieldAttemptNumber)).All(receipts)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1151,7 +1151,7 @@ func (c *Configuration) ListCrossAccountQuotes(ctx context.Context, actor Actor,
 	if len(hidden) > 0 {
 		q = q.Where(crossaccountquote.QuoteSocialSetIDNotIn(hidden...))
 	}
-	rows, err := q.Order(ent.Asc(crossaccountquote.FieldDelayMinutes), ent.Asc(crossaccountquote.FieldCreatedAt)).All(ctx)
+	rows, err := orderedQuotes(ctx, q, true)
 	if err != nil {
 		return nil, err
 	}

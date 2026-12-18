@@ -451,6 +451,7 @@ export const FORMAL_MODELS = [
       }
       if (s.quote === 'SCHEDULED') out.push({ name: 'Claim', next: { ...s, quote: 'PROCESSING' } })
       if (s.quote === 'PROCESSING') {
+        out.push({ name: 'RecoverUnsent', next: { ...s, quote: s.removed ? 'CANCELLED' : 'SCHEDULED' } })
         for (const quote of ['PUBLISHED', 'FAILED', 'UNKNOWN']) out.push({ name: 'Finish', next: { ...s, quote } })
       }
       if (s.quote === 'UNKNOWN') {

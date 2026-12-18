@@ -504,6 +504,9 @@ func (c *Configuration) MoveContentDraftPost(ctx context.Context, actor Actor, p
 		return nil, err
 	}
 	defer tx.Rollback()
+	if err := publishing.LockPostDrafts(ctx, tx, actor.OrganizationID, []string{postID}); err != nil {
+		return nil, err
+	}
 	moved, err := c.moveDraftPostTx(ctx, tx, actor, postID, at)
 	if err != nil {
 		return nil, err

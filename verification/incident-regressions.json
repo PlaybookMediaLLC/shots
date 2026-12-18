@@ -717,6 +717,49 @@
       "goldenPaths": ["GP-07", "GP-15"],
       "invariants": ["INV-02", "INV-20"],
       "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-57",
+      "title": "Recovery cannot requeue a quote after source removal",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An unsent worker and a retryable rejection restored a processing quote after both deletion passes. An older failed child could also lose its link when a retry was cancelled.",
+      "systemicFix": "Serialize recovery against the published source, cancel the unsent child and link together, and require the current failed child for a manual retry. An open attempt still requires reconciliation.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "verification/test/formal.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-58",
+      "title": "Quote views and account removal cover all matching posts",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The implicit row limit hid all links after the first 500 and could leave a queued child active when an account was removed.",
+      "systemicFix": "Read scoped quotes in stable ID pages and preserve their display order. Cancel and audit all pages before removing an account.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-59",
+      "title": "Calendar moves acquire draft locks before post locks",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Moving or swapping a scheduled post took the post lock before the draft foreign key check, reversing the order used for cancellation and quote confirmation.",
+      "systemicFix": "Lock the owning drafts in sorted order before taking any post lock. Exercise both operations against a concurrent draft owner in PostgreSQL.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-60",
+      "title": "Real worker recovery tests exercise tenant-protected receipts",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The Temporal scheduling test used anonymous Ent reads across fixture workspaces and an anonymous setup write. The privacy policy refused the first mutation before any provider checks ran.",
+      "systemicFix": "Use the owning tenant for fixture preparation and a named fixture viewer only for direct worker receipt assertions. Keep all product and worker operations on their own contexts.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/temporalpublishing/scheduling_integration_test.go"]
     }
   ]
 }

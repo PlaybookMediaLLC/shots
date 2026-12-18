@@ -418,7 +418,7 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 			return nil
 		}
 		if post.ContentDraftID != nil {
-			if err := lockCancellationDrafts(ctx, tx, actor.Organization, []string{post.ID}); err != nil {
+			if err := LockPostDrafts(ctx, tx, actor.Organization, []string{post.ID}); err != nil {
 				return err
 			}
 		}
@@ -455,9 +455,9 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 	return post.Unwrap(), nil
 }
 
-// Confirmations and calendar edits lock the draft before the post. Acquire
-// the same locks in order before cancelling posts that can reopen a draft.
-func lockCancellationDrafts(ctx context.Context, tx *ent.Tx, org string, postIDs []string) error {
+// LockPostDrafts locks owning drafts by ID before a cancellation, swap,
+// or move takes post locks. Confirmations acquire locks in the same order.
+func LockPostDrafts(ctx context.Context, tx *ent.Tx, org string, postIDs []string) error {
 	_, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE "organizationId"=$1 AND id IN (
 		SELECT "contentDraftId" FROM scheduled_post WHERE "organizationId"=$1 AND id=ANY($2::text[])
 	) ORDER BY id FOR UPDATE`, org, postIDs)
@@ -470,7 +470,7 @@ func CancelLinkedQuoteChild(ctx context.Context, tx *ent.Tx, quote *ent.CrossAcc
 	if quote.ChildScheduledPostID == nil || quote.Status != crossaccountquote.StatusSCHEDULED {
 		return ErrInvalidState
 	}
-	if err := lockCancellationDrafts(ctx, tx, quote.OrganizationID, []string{*quote.ChildScheduledPostID}); err != nil {
+	if err := LockPostDrafts(ctx, tx, quote.OrganizationID, []string{*quote.ChildScheduledPostID}); err != nil {
 		return err
 	}
 	child, err := tx.ScheduledPost.UpdateOneID(*quote.ChildScheduledPostID).Where(
@@ -1243,18 +1243,24 @@ func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *en
 // Callers hold the source lock. A cursor works both when the callback changes
 // the pending status and when it leaves the links for a cascading delete.
 func ForEachPendingQuoteBatch(ctx context.Context, query *ent.CrossAccountQuoteQuery, visit func([]*ent.CrossAccountQuote) error) error {
+	query.Where(crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).ForUpdate()
+	return ForEachQuoteBatch(ctx, query, visit)
+}
+
+// ForEachQuoteBatch visits every matching link by ID. Callers scope the
+// query to the authorized sources and choose whether the rows need locks.
+func ForEachQuoteBatch(ctx context.Context, query *ent.CrossAccountQuoteQuery, visit func([]*ent.CrossAccountQuote) error) error {
 	// Leave room for the source in profile lookups and keep both bulk inserts
 	// well below PostgreSQL's parameter limit.
 	const size = 400
-	query.Where(crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).
-		Order(ent.Asc(crossaccountquote.FieldID)).Limit(size)
+	query.Order(ent.Asc(crossaccountquote.FieldID)).Limit(size)
 	var after string
 	for {
 		page := query.Clone()
 		if after != "" {
 			page.Where(crossaccountquote.IDGT(after))
 		}
-		quotes, err := page.ForUpdate().All(ctx)
+		quotes, err := page.All(ctx)
 		if err != nil || len(quotes) == 0 {
 			return err
 		}
@@ -1415,20 +1421,26 @@ func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt 
 			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 			scheduledpost.TriggerRunIDEQ(runID),
 		)
-		retry := retryAt != nil
-		if retry {
-			postUpdate.SetStatus(scheduledpost.StatusSCHEDULED).SetScheduledFor(retryAt.UTC()).ClearTriggerRunID()
-		} else {
-			postUpdate.SetStatus(scheduledpost.StatusFAILED).SetFailureCode(failureCode)
-		}
-		updated, err := postUpdate.Save(ctx)
-		if err != nil || updated != 1 {
+		status := scheduledpost.StatusFAILED
+		if retryAt != nil {
+			removed, err := lockQuoteRecovery(ctx, tx, post.ID)
 			if err != nil {
 				return err
 			}
-			status := scheduledpost.StatusFAILED
-			if retry {
+			postUpdate.ClearTriggerRunID()
+			if removed {
+				status = scheduledpost.StatusCANCELLED
+			} else {
 				status = scheduledpost.StatusSCHEDULED
+				postUpdate.SetScheduledFor(retryAt.UTC())
+			}
+		} else {
+			postUpdate.SetFailureCode(failureCode)
+		}
+		updated, err := postUpdate.SetStatus(status).Save(ctx)
+		if err != nil || updated != 1 {
+			if err != nil {
+				return err
 			}
 			postMatches, queryErr := tx.ScheduledPost.Query().Where(
 				scheduledpost.ID(post.ID), scheduledpost.StatusEQ(status),
@@ -1455,6 +1467,10 @@ func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt 
 			SetNillableProviderMessage(nonEmpty(RedactProviderMessage(attempt.ProviderMessage))).Save(ctx); err != nil {
 			return err
 		}
+		if status == scheduledpost.StatusCANCELLED {
+			return finishRemovedQuote(ctx, tx, post)
+		}
+		retry := status == scheduledpost.StatusSCHEDULED
 		failed := auditInput{
 			Action: "post.publish_failed", Actor: serviceActor(post), EntityID: post.ID,
 			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
@@ -1585,11 +1601,15 @@ func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, lim
 // recording an outcome. An attempt without an outcome may have reached the
 // provider, so the post becomes UNKNOWN_DELIVERY for a person to reconcile;
 // without one nothing was sent, so it is queued again for the dispatcher.
-// It reports "unknown_delivery", "requeued", or "" when the post moved on.
+// A removed source cancels an unsent quote. A post that moved on reports "".
 func (r *Repository) ReleaseStalled(ctx context.Context, postID, runID string) (string, error) {
 	ctx = ensureSystemViewer(ctx, "publishing:release-stalled")
 	var outcome string
 	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		removed, err := lockQuoteRecovery(ctx, tx, postID)
+		if err != nil {
+			return err
+		}
 		post, err := tx.ScheduledPost.Query().
 			Where(scheduledpost.ID(postID)).
 			ForUpdate().
@@ -1622,11 +1642,17 @@ func (r *Repository) ReleaseStalled(ctx context.Context, postID, runID string) (
 				SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode(FailureUnknownDelivery).Exec(ctx); err != nil {
 				return err
 			}
+		} else if removed {
+			outcome = "cancelled"
+			update.SetStatus(scheduledpost.StatusCANCELLED).ClearTriggerRunID()
 		} else {
 			update.SetStatus(scheduledpost.StatusSCHEDULED).ClearTriggerRunID()
 		}
 		if err := update.Exec(ctx); err != nil {
 			return err
+		}
+		if outcome == "cancelled" {
+			return finishRemovedQuote(ctx, tx, post)
 		}
 		audit := auditInput{
 			Action: action, Actor: serviceActor(post), EntityID: post.ID,

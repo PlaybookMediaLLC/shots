@@ -1285,18 +1285,46 @@ func cancelPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionIDs []s
 // cancelQueued cancels the workspace's queued posts that match, with failureCode
 // when it is set. A cancelled post's workflow ends at its claim, which needs SCHEDULED.
 func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.ScheduledPost, reason, failureCode string) ([]string, error) {
-	queued, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), match,
-		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).
-		Select(scheduledpost.FieldID, scheduledpost.FieldPublishGroupID).
-		All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(queued) == 0 {
-		return []string{}, nil
-	}
-	cancelled := make([]string, 0, len(queued))
+	const size = 400
+	cancelled := []string{}
 	groupSamplePost := map[string]string{}
+	query := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), match,
+		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).
+		Order(ent.Asc(scheduledpost.FieldID)).Limit(size)
+	// Each successful update removes its page from the next read. A racing
+	// worker invalidates the whole removal, including earlier pages.
+	for {
+		queued, err := query.Clone().Select(scheduledpost.FieldID, scheduledpost.FieldPublishGroupID).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(queued) == 0 {
+			break
+		}
+		batch, err := cancelQueuedBatch(ctx, tx, actor, queued, groupSamplePost, reason, failureCode)
+		if err != nil {
+			return nil, err
+		}
+		cancelled = append(cancelled, batch...)
+		if len(queued) < size {
+			break
+		}
+	}
+	groupIDs := make([]string, 0, len(groupSamplePost))
+	for groupID := range groupSamplePost {
+		groupIDs = append(groupIDs, groupID)
+	}
+	slices.Sort(groupIDs)
+	for _, groupID := range groupIDs {
+		if err := publishing.EmitPublishGroupSummary(ctx, tx, actor.OrganizationID, groupSamplePost[groupID]); err != nil {
+			return nil, err
+		}
+	}
+	return cancelled, nil
+}
+
+func cancelQueuedBatch(ctx context.Context, tx *ent.Tx, actor Actor, queued []*ent.ScheduledPost, groupSamplePost map[string]string, reason, failureCode string) ([]string, error) {
+	cancelled := make([]string, 0, len(queued))
 	human := ""
 	if actor.IsSession() {
 		human = actor.UserID
@@ -1345,16 +1373,6 @@ func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.
 	for _, postID := range cancelled {
 		if err := appendConfigurationAudit(ctx, tx, actor, "post.cancelled", "scheduled_post", postID,
 			map[string]any{"reason": reason}); err != nil {
-			return nil, err
-		}
-	}
-	groupIDs := make([]string, 0, len(groupSamplePost))
-	for groupID := range groupSamplePost {
-		groupIDs = append(groupIDs, groupID)
-	}
-	slices.Sort(groupIDs)
-	for _, groupID := range groupIDs {
-		if err := publishing.EmitPublishGroupSummary(ctx, tx, actor.OrganizationID, groupSamplePost[groupID]); err != nil {
 			return nil, err
 		}
 	}
