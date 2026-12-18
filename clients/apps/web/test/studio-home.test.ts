@@ -1222,18 +1222,18 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     assert.match(dialog.textContent ?? '', /Anyone signed in to the Albus portal/)
     assert.match(dialog.textContent ?? '', /directly with the support team/)
     const portal = 'https://app.usealbus.app/portal/5Th51TanAtF33eyTB3O34wYw3gKE7aIR'
-    const board = new URL(`${portal}/boards/board_01ma2y81p8exwv0wvwc5ykp3en`)
+    const board = new URL(`${portal}/boards/board_01ma2y81p8exwv0wvwc5ykp3en?product=shots`)
     const links = Array.from(dialog.querySelectorAll('a'))
     assert.deepEqual(
       links.map((link) => [link.textContent?.trim(), link.href]),
       [
-        ['Open public board', `${portal}/boards/board_01ma2y7kb6exwv0wv8j7z4sg55`],
+        ['Open public board', `${portal}/boards/board_01ma2y7kb6exwv0wv8j7z4sg55?product=shots`],
         [
           'Sign in to Albus',
-          `${board.origin}/auth/sign-in?redirect=${encodeURIComponent(board.pathname)}`,
+          `${board.origin}/auth/sign-in?redirect=${encodeURIComponent(board.pathname + board.search)}`,
         ],
         ['Open signed-in board', board.href],
-        ['Message support', `${portal}/support`],
+        ['Message support', `${portal}/support?product=shots`],
       ]
     )
     for (const link of links) {

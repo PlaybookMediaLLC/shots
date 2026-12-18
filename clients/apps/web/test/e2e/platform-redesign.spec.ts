@@ -37,6 +37,10 @@ test('feedback shows the audience before leaving Shots on desktop and mobile', a
     }
     await expect(dialog.getByRole('link')).toHaveCount(4)
     await expect(dialog.getByRole('link', { name: 'Message support' })).toBeInViewport()
+    await expect(dialog.getByRole('link', { name: 'Message support' })).toHaveAttribute(
+      'href',
+      /\/support\?product=shots$/
+    )
     await dialog.getByRole('link', { name: 'Message support' }).focus()
     await page.keyboard.press('Tab')
     const close = dialog.getByRole('button', { name: 'Close' })

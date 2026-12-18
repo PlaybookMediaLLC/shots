@@ -15,14 +15,17 @@ import { GroupIcon, LockIcon, OutwardIcon, PublicIcon } from './icons'
 
 const albus = 'https://app.usealbus.app'
 const portal = '/portal/5Th51TanAtF33eyTB3O34wYw3gKE7aIR'
-const signedInBoard = `${portal}/boards/board_01ma2y81p8exwv0wvwc5ykp3en`
+const signedInBoard = `${portal}/boards/board_01ma2y81p8exwv0wvwc5ykp3en?product=shots`
 const channels = [
   {
     icon: PublicIcon,
     title: 'Public board',
     audience: 'Anyone can read your ideas and bug reports.',
     links: [
-      { label: 'Open public board', path: `${portal}/boards/board_01ma2y7kb6exwv0wv8j7z4sg55` },
+      {
+        label: 'Open public board',
+        path: `${portal}/boards/board_01ma2y7kb6exwv0wv8j7z4sg55?product=shots`,
+      },
     ],
   },
   {
@@ -30,7 +33,7 @@ const channels = [
     title: 'Signed-in board',
     audience:
       'Anyone signed in to the Albus portal can read these posts. Sign in before opening the board.',
-    // Albus hides this board from visitors and sends existing sessions past sign-in to the dashboard.
+    // Keep the direct link for visitors who already have an Albus session.
     links: [
       {
         label: 'Sign in to Albus',
@@ -43,7 +46,7 @@ const channels = [
     icon: LockIcon,
     title: 'Private message',
     audience: 'Sign in to share feedback directly with the support team.',
-    links: [{ label: 'Message support', path: `${portal}/support` }],
+    links: [{ label: 'Message support', path: `${portal}/support?product=shots` }],
   },
 ]
 
