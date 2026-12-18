@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	entsql "entgo.io/ent/dialect/sql"
-	"entgo.io/ent/dialect/sql/sqljson"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
@@ -15,6 +14,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 	"github.com/lucsky/cuid"
@@ -85,14 +85,17 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	if len(ids) == 0 {
 		return out, nil
 	}
-	posts, err := client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), scheduledpost.IDIn(ids...), scheduledpost.DeletedAtIsNil()).
-		Select(scheduledpost.FieldID, scheduledpost.FieldContentDraftID, scheduledpost.FieldChannelConnectionID, scheduledpost.FieldStatus, scheduledpost.FieldRemotePostID, scheduledpost.FieldThreadProgress).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	byID := make(map[string]*ent.ScheduledPost, len(posts))
-	for _, post := range posts {
-		byID[post.ID] = post
+	byID := make(map[string]*ent.ScheduledPost)
+	for batch := range slices.Chunk(sortedUnique(ids), calendarPageSize) {
+		posts, err := client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), scheduledpost.IDIn(batch...), scheduledpost.DeletedAtIsNil()).
+			Select(scheduledpost.FieldID, scheduledpost.FieldContentDraftID, scheduledpost.FieldChannelConnectionID, scheduledpost.FieldStatus, scheduledpost.FieldRemotePostID, scheduledpost.FieldThreadProgress).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, post := range posts {
+			byID[post.ID] = post
+		}
+
 	}
 	for i, q := range out {
 		post := byID[q.RootScheduledPostID]
@@ -146,9 +149,7 @@ func checkQuoteSource(ctx context.Context, tx *ent.Tx, source *ent.ScheduledPost
 }
 
 func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
-	if post.PublishOptions.QuoteRemoteID == "" {
-		return nil
-	}
+	// The persisted link also covers older posts with a URL in the caption.
 	// A retry transfers its link to the replacement. Look through newer
 	// snapshots of this draft too, even when deletion cancelled the latest.
 	link, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(post.OrganizationID),
@@ -268,6 +269,15 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 	}
 	defer tx.Rollback()
 	bound := c.withClient(tx.Client())
+	// Profile removal takes the destination profile before queued posts.
+	// Take a shared lock in the same order, then recheck both accounts.
+	profile, err := tx.SocialSet.Query().Where(socialset.ID(input.QuoteSocialSetID), socialset.OrganizationID(org), socialset.DeletedAtIsNil()).ForShare().Only(ctx)
+	if ent.IsNotFound(err) || (err == nil && !socialSetVisible(profile, actor)) {
+		return nil, notFound("Social set not found.")
+	}
+	if err != nil {
+		return nil, err
+	}
 	// Always lock the source draft before its scheduled commitment.
 	if postID != "" {
 		hint, err := bound.visibleRootScheduledPost(ctx, actor, postID)
@@ -552,26 +562,36 @@ func bindDraftQuotes(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost, o
 	if err != nil {
 		return err
 	}
-	// Only a move or retry of the confirmed caption and native target can
-	// inherit the incoming link. Edited content is a separate publication.
-	if len(oldIDs) == 0 || post.PublishOptions.QuoteRemoteID == "" || post.SocialSetID == nil {
+	// Legacy confirmations appended the source URL to the scheduled caption.
+	// Compare the immutable snapshots so an edit to either the text or the
+	// native target cannot inherit the previous publication's link.
+	if len(oldIDs) == 0 || post.SocialSetID == nil {
 		return nil
 	}
-	matching, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(post.OrganizationID),
+	prior, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(post.OrganizationID),
 		scheduledpost.IDIn(oldIDs...), scheduledpost.ContentDraftID(*post.ContentDraftID),
 		scheduledpost.ChannelConnectionID(post.ChannelConnectionID), scheduledpost.SocialSetID(*post.SocialSetID),
-		scheduledpost.Caption(post.Caption), func(s *entsql.Selector) {
-			s.Where(sqljson.ValueEQ(s.C(scheduledpost.FieldPublishOptions), post.PublishOptions.QuoteRemoteID, sqljson.Path("quoteRemoteId")))
-		}).IDs(ctx)
-	if err != nil || len(matching) == 0 {
+		scheduledpost.Caption(post.Caption)).Select(scheduledpost.FieldID, scheduledpost.FieldPublishOptions).All(ctx)
+	if err != nil {
 		return err
 	}
-	_, err = tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID),
+	var matching []string
+	for _, old := range prior {
+		if old.PublishOptions.QuoteRemoteID == post.PublishOptions.QuoteRemoteID {
+			matching = append(matching, old.ID)
+		}
+	}
+	if len(matching) == 0 {
+		return nil
+	}
+	update := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID),
 		crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED),
 		crossaccountquote.ChildScheduledPostIDIn(matching...), crossaccountquote.QuoteChannelConnectionID(post.ChannelConnectionID),
-		crossaccountquote.QuoteSocialSetID(*post.SocialSetID), crossaccountquote.Caption(post.Caption)).
-		SetChildScheduledPostID(post.ID).SetStatus(crossaccountquote.StatusSCHEDULED).ClearFailureMessage().Save(ctx)
-	return err
+		crossaccountquote.QuoteSocialSetID(*post.SocialSetID))
+	if post.PublishOptions.QuoteRemoteID != "" {
+		update.Where(crossaccountquote.Caption(post.Caption))
+	}
+	return update.SetChildScheduledPostID(post.ID).SetStatus(crossaccountquote.StatusSCHEDULED).ClearFailureMessage().Exec(ctx)
 }
 
 // CalendarQuote carries a relative delay until the source has a provider receipt.
@@ -604,14 +624,16 @@ func (c *Configuration) attachPlannedQuotes(ctx context.Context, actor Actor, it
 		ids[i] = items[i].ID
 		byID[ids[i]] = &items[i]
 	}
-	links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(crossaccountquote.RootDraftIDIn(ids...),
-		crossaccountquote.RootScheduledPostIDIsNil(), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)), false)
-	if err != nil {
-		return err
-	}
-	for _, q := range links {
-		if draft := byID[optionalText(q.RootDraftID)]; draft != nil && slices.Contains(draft.ChannelConnectionIDs, optionalText(q.RootChannelConnectionID)) {
-			draft.LinkedQuotes = append(draft.LinkedQuotes, calendarQuote(q))
+	for batch := range slices.Chunk(ids, calendarPageSize) {
+		links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(crossaccountquote.RootDraftIDIn(batch...),
+			crossaccountquote.RootScheduledPostIDIsNil(), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)), false)
+		if err != nil {
+			return err
+		}
+		for _, q := range links {
+			if draft := byID[optionalText(q.RootDraftID)]; draft != nil && slices.Contains(draft.ChannelConnectionIDs, optionalText(q.RootChannelConnectionID)) {
+				draft.LinkedQuotes = append(draft.LinkedQuotes, calendarQuote(q))
+			}
 		}
 	}
 	return nil
@@ -631,23 +653,25 @@ func (c *Configuration) attachCalendarQuotes(ctx context.Context, actor Actor, i
 	if len(ids) == 0 || len(visible) == 0 {
 		return nil
 	}
-	links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(
-		crossaccountquote.RootScheduledPostIDIn(ids...),
-		crossaccountquote.StatusIn(crossaccountquote.StatusPENDING, crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusPUBLISHED),
-	), false)
-	if err != nil {
-		return err
-	}
-	for _, q := range links {
-		root := byID[q.RootScheduledPostID]
-		if root == nil {
-			continue
+	for batch := range slices.Chunk(ids, calendarPageSize) {
+		links, err := orderedQuotes(ctx, c.visibleCalendarQuotes(actor, visible).Where(
+			crossaccountquote.RootScheduledPostIDIn(batch...),
+			crossaccountquote.StatusIn(crossaccountquote.StatusPENDING, crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusPUBLISHED),
+		), false)
+		if err != nil {
+			return err
 		}
-		link := calendarQuote(q)
-		if child := byID[optionalText(q.ChildScheduledPostID)]; child != nil && optionalText(child.SocialSetID) == q.QuoteSocialSetID {
-			link.ChildPostID = child.ID
+		for _, q := range links {
+			root := byID[q.RootScheduledPostID]
+			if root == nil {
+				continue
+			}
+			link := calendarQuote(q)
+			if child := byID[optionalText(q.ChildScheduledPostID)]; child != nil && optionalText(child.SocialSetID) == q.QuoteSocialSetID {
+				link.ChildPostID = child.ID
+			}
+			root.LinkedQuotes = append(root.LinkedQuotes, link)
 		}
-		root.LinkedQuotes = append(root.LinkedQuotes, link)
 	}
 	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"log/slog"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -22,6 +23,7 @@ import (
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
@@ -1265,16 +1267,31 @@ func cancelQueuedPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionI
 	if len(connectionIDs) == 0 {
 		return []string{}, nil
 	}
-	busy, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
-		scheduledpost.ChannelConnectionIDIn(connectionIDs...),
-		scheduledpost.StatusIn(scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).Exist(ctx)
+	checkBusy := func() error {
+		busy, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
+			scheduledpost.ChannelConnectionIDIn(connectionIDs...),
+			scheduledpost.StatusIn(scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return conflict("A post is publishing, or may already be live, on this account. Wait for it to finish, then try again.")
+		}
+		return nil
+	}
+	if err := checkBusy(); err != nil {
+		return nil, err
+	}
+	cancelled, err := cancelPosts(ctx, tx, actor, connectionIDs, reason)
 	if err != nil {
 		return nil, err
 	}
-	if busy {
-		return nil, conflict("A post is publishing, or may already be live, on this account. Wait for it to finish, then try again.")
+	// Claims on later pages disappear from the queued query. Recheck before
+	// disabling the account so a racing worker rolls back the entire removal.
+	if err := checkBusy(); err != nil {
+		return nil, err
 	}
-	return cancelPosts(ctx, tx, actor, connectionIDs, reason)
+	return cancelled, nil
 }
 
 // cancelPosts cancels the posts still waiting to publish on these accounts.
@@ -1310,12 +1327,7 @@ func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.
 			break
 		}
 	}
-	groupIDs := make([]string, 0, len(groupSamplePost))
-	for groupID := range groupSamplePost {
-		groupIDs = append(groupIDs, groupID)
-	}
-	slices.Sort(groupIDs)
-	for _, groupID := range groupIDs {
+	for _, groupID := range slices.Sorted(maps.Keys(groupSamplePost)) {
 		if err := publishing.EmitPublishGroupSummary(ctx, tx, actor.OrganizationID, groupSamplePost[groupID]); err != nil {
 			return nil, err
 		}
@@ -1370,11 +1382,11 @@ func cancelQueuedBatch(ctx context.Context, tx *ent.Tx, actor Actor, queued []*e
 	if err := tx.OutboxEvent.CreateBulk(activityCreates...).Exec(ctx); err != nil {
 		return nil, err
 	}
-	for _, postID := range cancelled {
-		if err := appendConfigurationAudit(ctx, tx, actor, "post.cancelled", "scheduled_post", postID,
-			map[string]any{"reason": reason}); err != nil {
-			return nil, err
-		}
+	if err := publishing.AppendEntityAudits(ctx, tx, publishing.AuditInput{
+		Actor: actor.auditActor(), Organization: actor.OrganizationID, Action: "post.cancelled",
+		EntityType: "scheduled_post", Outcome: auditlog.OutcomeSUCCEEDED, Metadata: map[string]any{"reason": reason},
+	}, cancelled); err != nil {
+		return nil, err
 	}
 	return cancelled, nil
 }

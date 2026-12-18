@@ -856,6 +856,56 @@
       "goldenPaths": ["GP-07", "GP-14"],
       "invariants": ["INV-01", "INV-02"],
       "regressionTests": ["clients/apps/web/test/e2e/typefully-media-handoff.spec.ts"]
+    },
+    {
+      "id": "REG-70",
+      "title": "Large calendars keep all scheduled and planned items",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The bounded Ent client returned at most 500 items even though the calendar expected a complete time range.",
+      "systemicFix": "Read scheduled and planned rows by time and ID. Batch related failures, commitments, draft details and quote links.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-71",
+      "title": "Removing an account detects worker claims between pages",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A worker could claim a later scheduled post while account removal cancelled earlier pages. The next page omitted the active claim.",
+      "systemicFix": "Check for in-flight or ambiguous publication again before disabling the account. Roll back all cancellations on conflict.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-72",
+      "title": "Quote creation and account removal lock the profile first",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An incoming quote took the scheduled post before its destination profile, reversing the order used by profile removal.",
+      "systemicFix": "Take a shared profile lock before locking the draft and post. Check current account availability under that lock.",
+      "goldenPaths": ["GP-07", "GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-73",
+      "title": "Moving or retrying a legacy quote preserves cancellation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An earlier scheduled quote stored a link in its caption. The absence of a native target broke the association on a move or retry.",
+      "systemicFix": "Follow the stored quote record. Compare the immutable caption, target and account before transferring a link and reject recovery after source removal.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-74",
+      "title": "Account removal batches audits and keeps each enabled delivery",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Cancelling a long queue fetched the same drain configuration and wrote a separate audit statement for each post.",
+      "systemicFix": "Batch writes in the cancellation transaction and preserve a separate audit and outbox entry for every post with a delivery for each enabled drain.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
     }
   ]
 }

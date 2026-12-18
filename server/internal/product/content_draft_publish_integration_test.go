@@ -2,6 +2,7 @@ package product
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -690,7 +691,7 @@ func TestWritePublishing(t *testing.T) {
 		}
 		const remote = "urn:li:share:7100000000000123456"
 		const liveURL = "https://www.linkedin.com/feed/update/" + remote + "/"
-		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach", "large-remove", "direct-move", "direct-swap",
+		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach", "large-remove", "large-race", "profile-lock", "legacy-move", "legacy-retry", "direct-move", "direct-swap",
 			"delete-held", "delete-scheduled", "delete-claimed", "delete-failed", "delete-stalled", "delete-rate-limit", "delete-ambiguous", "delete-old-retry", "remove-account", "reschedule", "change-text", "change-target"} {
 			t.Run(operation, func(t *testing.T) {
 				source := draft(ContentDraftInput{Title: "Linked quote " + operation, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{linkedin, x}})
@@ -698,7 +699,19 @@ func TestWritePublishing(t *testing.T) {
 					RootChannelConnectionID: linkedin, QuoteSocialSetID: premiumSet.ID, QuoteChannelConnectionID: premiumLinkedIn,
 					Caption: "Reaction " + operation, DelayMinutes: 30, RequestKey: "link-" + operation + "-" + w.id,
 				}
-				if operation == "remove-account" || operation == "large-remove" {
+				if operation == "profile-lock" {
+					saved, err := repo.ScheduleContentDraft(ctx, owner, source.ID, ScheduleContentDraftInput{Version: source.Version, ScheduledFor: time.Now().Add(4 * time.Hour), Targets: target("Check profile lock", linkedin)})
+					if err != nil {
+						t.Fatal(err)
+					}
+					in.QuoteSocialSetID, in.QuoteChannelConnectionID = *saved.Draft.SocialSetID, linkedin
+					assertPostUnlocked(t, w, `SELECT pg_backend_pid() FROM social_set WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, in.QuoteSocialSetID, saved.Posts[0].ID, func(ctx context.Context) error {
+						_, err := repo.CreateDraftQuote(ctx, owner, source.ID, in)
+						return err
+					})
+					return
+				}
+				if operation == "remove-account" || operation == "large-remove" || operation == "large-race" {
 					set, e := repo.CreateSocialSet(ctx, owner, SocialSetInput{Name: "Removing " + operation})
 					if e != nil {
 						t.Fatal(e)
@@ -802,10 +815,74 @@ func TestWritePublishing(t *testing.T) {
 					if inserts == 0 || inserts > 10 {
 						t.Fatalf("unexpected draft insert count for %d quotes: %d", size, inserts)
 					}
+					if operation == "large-detach" {
+						w.exec(t, `UPDATE content_draft SET "plannedFor"=now() + interval '2 hours'
+      WHERE "organizationId"=$1 AND "socialSetId"=$2 AND title='Saved quote' AND "plainText" LIKE $3`, w.org, premiumSet.ID, in.Caption+"%")
+						drafts, err := bounded.ListPlannedContentDrafts(ctx, owner, time.Now(), time.Now().Add(3*time.Hour), premiumSet.ID)
+						seen := map[string]bool{}
+						for _, d := range drafts {
+							if strings.HasPrefix(d.PlainText, in.Caption) {
+								seen[d.ID] = true
+							}
+						}
+						if err != nil || len(seen) != size {
+							t.Fatalf("planned calendar returned %d of %d: %v", len(seen), size, err)
+						}
+						return
+					}
+					if operation == "large-race" {
+						var first, last string
+						if err := w.db.SQL.QueryRowContext(ctx, `SELECT min(id),max(id) FROM scheduled_post WHERE "organizationId"=$1 AND "channelConnectionId"=$2 AND status='SCHEDULED'`, w.org, in.QuoteChannelConnectionID).Scan(&first, &last); err != nil {
+							t.Fatal(err)
+						}
+						err := whileBlocked(t, w, `SELECT pg_backend_pid() FROM scheduled_post WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, first, func(ctx context.Context) error {
+							_, err := bounded.RemoveSocialSetAccount(ctx, owner, in.QuoteSocialSetID, in.QuoteChannelConnectionID)
+							return err
+						}, func(ctx context.Context, _ *sql.Tx) {
+							if ok, err := queue.Claim(ctx, last, "race", time.Now().Add(time.Hour)); err != nil || !ok {
+								t.Fatalf("concurrent claim=%t: %v", ok, err)
+							}
+						})
+						if !errors.Is(err, publishing.ErrConflict) {
+							t.Errorf("removal missed concurrent claim: %v", err)
+						}
+						var left int
+						if err := w.db.SQL.QueryRowContext(ctx, `SELECT count(*) FROM scheduled_post p JOIN channel_connection c ON c.id=p."channelConnectionId" WHERE c.id=$1 AND c.status='ACTIVE' AND p.status='SCHEDULED'`, in.QuoteChannelConnectionID).Scan(&left); err != nil || left != size-1 {
+							t.Fatalf("remaining scheduled on active account=%d: %v", left, err)
+						}
+						return
+					}
 					if operation == "large-remove" {
+						for _, name := range []string{"first", "second", "disabled"} {
+							drain := w.db.Client.AuditDrain.Create().SetID(cuid.New()).SetOrganizationID(w.org).
+								SetName(name).SetEndpoint("https://logs.example/" + name).SetEnabled(name != "disabled").
+								SetEncryptedSigningSecret("iv.tag.body").SaveX(testFixtureCtx(ctx))
+							t.Cleanup(func() { w.db.Client.AuditDrain.UpdateOneID(drain.ID).SetEnabled(false).ExecX(testFixtureCtx(ctx)) })
+						}
+						recorder.Reset()
 						removed, err := bounded.RemoveSocialSetAccount(ctx, owner, in.QuoteSocialSetID, in.QuoteChannelConnectionID)
 						if err != nil {
 							t.Fatal(err)
+						}
+						var events, deliveries int
+						err = w.db.SQL.QueryRowContext(ctx, `SELECT count(DISTINCT p.id),count(d.id) FROM scheduled_post p
+      JOIN audit_log a ON a."entityId"=p.id AND a."organizationId"=p."organizationId" AND a.action='post.cancelled'
+      JOIN audit_outbox b ON b."auditLogId"=a.id JOIN audit_drain_delivery d ON d."outboxId"=b.id
+      WHERE p."channelConnectionId"=$1 AND p."organizationId"=$2`, in.QuoteChannelConnectionID, w.org).Scan(&events, &deliveries)
+						if err != nil || events != size || deliveries != size*2 {
+							t.Fatalf("cancellation audits=%d deliveries=%d: %v", events, deliveries, err)
+						}
+						reads, writes := 0, 0
+						for _, stmt := range recorder.Snapshot() {
+							if strings.Contains(stmt.Query, `FROM "audit_drain"`) {
+								reads++
+							}
+							if strings.Contains(stmt.Query, `INSERT INTO "audit_log"`) {
+								writes++
+							}
+						}
+						if reads < 1 || writes < 1 || reads > 4 || writes > 4 {
+							t.Errorf("unbounded cancellation audits: %d drain reads, %d log inserts", reads, writes)
 						}
 						if len(removed.CancelledPostIDs) != size {
 							t.Errorf("removed %d of %d posts", len(removed.CancelledPostIDs), size)
@@ -824,6 +901,23 @@ func TestWritePublishing(t *testing.T) {
 						calendar := []CalendarPost{{ContentDraftPost: ContentDraftPost{ID: bulkSource}, DraftID: source.ID}}
 						if err := bounded.attachCalendarQuotes(ensureActorViewer(ctx, owner), owner, calendar, []string{in.QuoteSocialSetID}); err != nil || len(calendar[0].LinkedQuotes) != size {
 							t.Errorf("calendar %d of %d: %v", len(calendar[0].LinkedQuotes), size, err)
+						}
+						public, err := bounded.ListContentDraftPostsBetween(ctx, owner, time.Now().Add(-time.Hour), time.Now().Add(12*time.Hour), "")
+						if err != nil {
+							t.Fatal(err)
+						}
+						children := map[string]bool{}
+						for _, item := range public {
+							if item.ID == bulkSource {
+								for _, ref := range item.LinkedQuotes {
+									if ref.ChildPostID != "" {
+										children[ref.ChildPostID] = true
+									}
+								}
+							}
+						}
+						if len(children) != size {
+							t.Errorf("calendar returned %d of %d child references across %d posts", len(children), size, len(public))
 						}
 						if len(rows) > 500 {
 							last := rows[len(rows)-1]
@@ -1066,6 +1160,41 @@ func TestWritePublishing(t *testing.T) {
 				}
 				child := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), *linked.ChildScheduledPostID)
 				switch operation {
+				case "legacy-move", "legacy-retry":
+					// Existing linked posts included the URL directly in the caption.
+					legacy := in.Caption + "\n\n" + liveURL
+					w.exec(t, `UPDATE scheduled_post SET caption=$2,"publishOptions"=NULL WHERE id=$1`, child.ID, legacy)
+					w.exec(t, `UPDATE content_draft SET "plainText"=$2 WHERE id=$1`, *child.ContentDraftID, legacy)
+					var replacement *MovedDraftPost
+					if operation == "legacy-move" {
+						replacement, e = repo.MoveContentDraftPost(ctx, owner, child.ID, time.Now().Add(time.Hour))
+					} else {
+						if claimed, err := queue.Claim(ctx, child.ID, "legacy", time.Now().Add(time.Hour)); err != nil || !claimed {
+							t.Fatalf("legacy claim=%v: %v", claimed, err)
+						}
+						if err := queue.FailUnsent(ctx, w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), child.ID), publishing.FailureMediaUnavailable, "legacy"); err != nil {
+							t.Fatal(err)
+						}
+						replacement, e = repo.RetryContentDraftPost(ctx, owner, child.ID)
+					}
+					if e != nil {
+						t.Fatal(e)
+					}
+					link := w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID)
+					if link.Status != "SCHEDULED" || optionalText(link.ChildScheduledPostID) != replacement.Post.ID || replacement.Scheduled.Caption != legacy {
+						t.Errorf("legacy link %s did not follow its snapshot", link.Status)
+					}
+					if _, err := queue.PlanDeletion(ctx, w.org, root, owner.UserID); err != nil {
+						t.Fatal(err)
+					}
+					if claimed, err := queue.Claim(ctx, replacement.Post.ID, "obsolete", time.Now().Add(2*time.Hour)); err != nil || claimed {
+						t.Errorf("removed source still claimable=%v: %v", claimed, err)
+					}
+					if operation == "legacy-retry" {
+						if _, err := repo.RetryContentDraftPost(ctx, owner, child.ID); !errors.Is(err, publishing.ErrConflict) {
+							t.Errorf("retried stale legacy quote: %v", err)
+						}
+					}
 				case "restore":
 					if child.PublishOptions.QuoteRemoteID != remote {
 						t.Fatalf("wrong quote target %q", child.PublishOptions.QuoteRemoteID)
@@ -1436,6 +1565,21 @@ func kindTarget(kind string) *draftdoc.Target {
 // to block on that draft, then verify confirmation can still acquire the post.
 func assertCancellationLockOrder(t *testing.T, w *testWorkspace, draftID, postID string, cancel func(context.Context) error) {
 	t.Helper()
+	assertPostUnlocked(t, w, `SELECT pg_backend_pid() FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, draftID, postID, cancel)
+}
+func assertPostUnlocked(t *testing.T, w *testWorkspace, lock, id, postID string, op func(context.Context) error) {
+	t.Helper()
+	err := whileBlocked(t, w, lock, id, op, func(ctx context.Context, tx *sql.Tx) {
+		if _, err := tx.ExecContext(ctx, `SELECT id FROM scheduled_post WHERE id=$1 AND "organizationId"=$2 FOR UPDATE NOWAIT`, postID, w.org); err != nil {
+			t.Errorf("locked the post before its parent: %v", err)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+func whileBlocked(t *testing.T, w *testWorkspace, lock, id string, op func(context.Context) error, during func(context.Context, *sql.Tx)) error {
+	t.Helper()
 	ctx, stop := context.WithTimeout(w.ctx, 10*time.Second)
 	defer stop()
 	tx, err := w.db.SQL.BeginTx(ctx, nil)
@@ -1444,11 +1588,11 @@ func assertCancellationLockOrder(t *testing.T, w *testWorkspace, draftID, postID
 	}
 	defer tx.Rollback()
 	var pid int
-	if err := tx.QueryRowContext(ctx, `SELECT pg_backend_pid() FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, draftID, w.org).Scan(&pid); err != nil {
+	if err := tx.QueryRowContext(ctx, lock, id, w.org).Scan(&pid); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- cancel(ctx) }()
+	go func() { done <- op(ctx) }()
 	for {
 		var waiting bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted AND $1=ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting); err != nil {
@@ -1459,17 +1603,13 @@ func assertCancellationLockOrder(t *testing.T, w *testWorkspace, draftID, postID
 		}
 		select {
 		case err := <-done:
-			t.Fatalf("cancellation did not wait for the draft: %v", err)
+			t.Fatalf("operation did not wait for its parent: %v", err)
 		case <-time.After(5 * time.Millisecond):
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `SELECT id FROM scheduled_post WHERE id=$1 AND "organizationId"=$2 FOR UPDATE NOWAIT`, postID, w.org); err != nil {
-		t.Errorf("cancellation locked the post before the draft: %v", err)
-	}
+	during(ctx, tx)
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-done; err != nil {
-		t.Fatalf("cancellation failed: %v", err)
-	}
+	return <-done
 }
