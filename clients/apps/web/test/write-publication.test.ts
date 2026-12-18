@@ -335,6 +335,32 @@ test('Bluesky quotes retain native post references and finishers wait for the ro
   assert.equal(result.target.replies?.[0].options?.quoteFirstPost, true)
 })
 
+test('Threads quotes keep their receipt and reject a poll or media on the quoted post', () => {
+  const account = { channel: 'threads' as const, connectionId: 'ct0000000001' }
+  const quote = (body: PlateBody) =>
+    buildPublication(
+      draft({
+        kind: 'quote',
+        target: {
+          platform: 'threads',
+          remoteId: '12345',
+          url: 'https://www.threads.com/@shots/post/source',
+        },
+        body,
+      }),
+      account
+    )
+  const text = p('Comment on the release')
+  const plain = quote([brk(), text])
+  assert.deepEqual(plain.problems, [])
+  assert.equal(plain.target.options?.quoteRemoteId, '12345')
+  for (const candidate of [
+    quote([brk({ poll: { options: ['Yes', 'No'], durationMinutes: 0 } }), text]),
+    quote([brk(), text, { type: 'img', assetId: 'cimage000001', children: [{ text: '' }] }]),
+  ])
+    assert.ok(candidate.problems.includes('A Threads quote cannot include media or a poll.'))
+})
+
 test('Threads polls use native single-choice text-only rules', () => {
   const account = { channel: 'threads' as const, connectionId: 'ct0000000001' }
   const post = (changes: object = {}) =>

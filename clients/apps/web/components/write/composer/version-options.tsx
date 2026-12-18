@@ -62,7 +62,7 @@ export function VersionOptionsBar({
   captionLimit,
   channel,
   onApplyFinisher,
-  onChange,
+  onChange: save,
   options,
   postCount,
   readOnly,
@@ -79,6 +79,12 @@ export function VersionOptionsBar({
   setId: string | null
   uploadFile?: (file: File) => Promise<{ assetId: string }>
 }) {
+  // The composer remounts this panel on access or channel changes. Discard
+  // completions from the previous panel, including a pending document upload.
+  const panel = React.useRef<HTMLDivElement>(null)
+  const onChange = (next: VersionOptions) => {
+    if (!readOnly && panel.current) save(next)
+  }
   const [dialog, setDialog] = React.useState<'numbering' | 'finisher' | 'community' | null>(null)
   const capabilities = CAPABILITIES[channel]
   const button =
@@ -288,6 +294,7 @@ export function VersionOptionsBar({
   return (
     <div
       className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 has-[[data-option-rows]]:p-0"
+      ref={panel}
       data-testid={`version-options-${channel}`}
     >
       {tools}

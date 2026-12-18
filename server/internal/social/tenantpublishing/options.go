@@ -103,6 +103,9 @@ func postSettings(platform string, base map[string]any, options *postoptions.Pub
 		case "threads":
 			delete(settings, "quote_post_id")
 			if options.QuoteRemoteID != "" {
+				if !socialidentity.ThreadsQuotesEnabled() || !socialidentity.ValidQuoteTarget("threads", options.QuoteRemoteID) {
+					return nil, fmt.Errorf("Threads quote delivery is unavailable")
+				}
 				settings["quote_post_id"] = options.QuoteRemoteID
 			}
 		case "bluesky", "mastodon", "mastodon-custom", "mastodoncustom":

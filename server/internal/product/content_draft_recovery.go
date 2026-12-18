@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
@@ -106,7 +107,8 @@ func (c *Configuration) RetryContentDraftPost(ctx context.Context, actor Actor, 
 	default:
 		return nil, conflict("Only a failed post is retried; this one is " + strings.ToLower(string(post.Status)) + ".")
 	}
-	if err := checkQuoteRetry(ctx, tx, post); err != nil {
+	quoteID, err := checkQuoteRetry(ctx, tx, post)
+	if err != nil {
 		return nil, err
 	}
 	// Retries count from the original post: a retry of a retry is the next one.
@@ -170,6 +172,17 @@ func (c *Configuration) RetryContentDraftPost(ctx context.Context, actor Actor, 
 	}
 	if err := bindDraftQuotes(ctx, tx, retried, []string{post.ID}); err != nil {
 		return nil, err
+	}
+	if quoteID != "" {
+		bound, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.ID(quoteID),
+			crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.ChildScheduledPostID(retried.ID),
+			crossaccountquote.StatusEQ(crossaccountquote.StatusSCHEDULED)).Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !bound {
+			return nil, conflict("This quote was cancelled or replaced. Refresh the calendar.")
+		}
 	}
 	if err := recordProductActivity(ctx, tx, actor, "post.scheduled", "post.retried", "scheduled_post", retried.ID,
 		map[string]any{"contentDraftId": *post.ContentDraftID, "from": post.ID}); err != nil {

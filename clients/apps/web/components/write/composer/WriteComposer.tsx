@@ -270,6 +270,22 @@ function fitToScroller(panel: HTMLElement | null) {
   return () => observer.disconnect()
 }
 
+// Keep focused controls clear of the sticky header and publishing actions.
+// Both bars wrap as destinations, validation messages and pane widths change.
+function reserveScrollSpace(bar: HTMLElement | null) {
+  const scroller = bar?.closest('main')
+  if (!bar || !scroller) return
+  const side = bar.tagName === 'HEADER' ? 'scroll-padding-top' : 'scroll-padding-bottom'
+  const measure = () => scroller.style.setProperty(side, `${bar.offsetHeight}px`)
+  measure()
+  const observer = new ResizeObserver(measure)
+  observer.observe(bar)
+  return () => {
+    observer.disconnect()
+    scroller.style.removeProperty(side)
+  }
+}
+
 /**
  * The Write composer (RFC 025). The draft is its primary body plus a version
  * per platform; the tab being edited is UI state only. Destinations,
@@ -1455,11 +1471,13 @@ export function WriteComposer({
   const canEditText = canEdit && !locked
   const ownEditor = active === primary || versionOfTab.mode === 'manual'
   const canRewrite = canEditText && !conflict && server.status !== 'archived'
+  const editGeneration = React.useRef(0)
   React.useLayoutEffect(
     () => () => {
+      editGeneration.current += 1
       undoRewrite.current = null
     },
-    [canRewrite]
+    [canRewrite, initial.id]
   )
   const [reviewOpen, setReviewOpen] = React.useState(false)
   const openReview = React.useCallback(() => setReviewOpen(true), [])
@@ -1608,12 +1626,14 @@ export function WriteComposer({
       : []
   const splitPaste = async (choice: Exclude<PasteChoice, 'one'>, name: string) => {
     const current = editor.current
-    if (!current || splitting || pieces.length < 2) return
+    if (!canRewrite || !current || splitting || pieces.length < 2) return
+    const started = editGeneration.current
     const source = current.children
     if (draftPlainText(source) !== pastedBlock) return
     const assertUnchanged = () => {
       const latest = latestDocument.current
       if (
+        started !== editGeneration.current ||
         editor.current !== current ||
         current.children !== source ||
         latest.title !== document.title ||
@@ -1831,10 +1851,11 @@ export function WriteComposer({
     ) : sidePanel === 'options' ? (
       <div data-testid="post-options">
         <VersionOptionsBar
+          key={`${active}-${canRewrite}`}
           channel={active}
           captionLimit={activePublication.serialized.limit}
           onApplyFinisher={
-            canEditText && (active === primary || versionOfTab.mode === 'manual')
+            canRewrite && ownEditor
               ? (text, quoteFirstPost) => {
                   if (editor.current)
                     appendPost(editor.current, text, quoteFirstPost ? { quoteFirstPost: true } : {})
@@ -1844,7 +1865,7 @@ export function WriteComposer({
           onChange={(options) => setOptions(active, options)}
           options={versionOfTab.options ?? {}}
           postCount={activePublication.serialized.posts.length}
-          readOnly={!canEditText}
+          readOnly={!canRewrite}
           setId={server.socialSetId ?? set?.id ?? null}
           uploadFile={
             services.uploadFile
@@ -1912,7 +1933,10 @@ export function WriteComposer({
     >
       {/* The panel gives way before the editor drops below a readable column. */}
       <div className="flex min-w-[min(26rem,100%)] flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card/90 px-3 py-2 backdrop-blur">
+        <header
+          ref={reserveScrollSpace}
+          className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card/90 px-3 py-2 backdrop-blur"
+        >
           {layout === 'page' ? <DraftsDrawerButton /> : null}
           {set ? (
             // The brand's dot shows only beside its name: alone, it read as a save indicator.
@@ -3090,6 +3114,7 @@ export function WriteComposer({
           ) : showSchedule || (canEdit && !focus) ? (
             <div
               className="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background px-1 pt-1 lg:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
+              ref={reserveScrollSpace}
               data-testid="publish-bar"
             >
               {focus ? null : (
@@ -3515,6 +3540,7 @@ export function WriteComposer({
                   limit={activePublication.serialized.limit}
                   limitFor={limitFor}
                   onVersion={writeVersion}
+                  versions={document.versions}
                   versionBase={(target) =>
                     adaptBody(
                       (editor.current?.children ?? document.value) as PlateBody,

@@ -4,6 +4,7 @@ import {
   draftEditor,
   expect,
   expectSaved,
+  openNewDraft,
   type Page,
   startPostByTyping,
   test,
@@ -404,4 +405,52 @@ test('one-post overrides and pasted paragraphs survive handoff and review', asyn
   expect(await db.rows('SELECT id FROM scheduled_post WHERE "contentDraftId" = $1', [id])).toEqual(
     []
   )
+})
+
+test('TF-086: an editing reservation stops an in-flight series split', async ({
+  page,
+  startWorkspace,
+}) => {
+  const workspace = await startWorkspace({ channels: ['x'] })
+  const id = await openNewDraft(page)
+  await pasteInto(page, BLOCK)
+  await expect(draftEditor(page)).toContainText('Three: the end of the run.')
+  await expectSaved(page)
+  const other = await page.context().newPage()
+  let resume!: () => void
+  const held = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  let creates = 0
+  await page.route('**/api/v1/content-drafts', async (route) => {
+    if (route.request().method() !== 'POST' || ++creates !== 1) return route.continue()
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  const drafts = () =>
+    db.rows(`SELECT id FROM content_draft WHERE "organizationId" = $1`, [workspace.id])
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(draftEditor(other)).toContainText('Three: the end of the run.')
+    await page.getByRole('button', { name: 'Split into posts or a thread…' }).click()
+    await page.getByRole('textbox', { name: 'Series name' }).fill('Split in progress')
+    await page.getByTestId('paste-make-posts').click()
+    await expect.poll(drafts).toHaveLength(2)
+    await other.getByRole('button', { name: 'More draft actions' }).click()
+    await other.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    await expect(page.getByTestId('editing-reservation')).toContainText('Another editor')
+    resume()
+    await expect(page.getByTestId('write-composer')).toHaveAttribute('aria-busy', 'false')
+    expect(await drafts()).toHaveLength(2)
+    expect(creates).toBe(1)
+    await other.reload()
+    await expect(draftEditor(other)).toContainText('Three: the end of the run.')
+    await expect(other.getByLabel('Draft title', { exact: true })).not.toHaveValue(
+      /Split in progress/
+    )
+  } finally {
+    resume()
+    await other.close()
+  }
 })

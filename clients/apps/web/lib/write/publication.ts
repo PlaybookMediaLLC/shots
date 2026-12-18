@@ -464,6 +464,8 @@ export function buildPublication(
   problems.push(...poll.problems)
   if (channel === 'linkedin' && draft.kind === 'quote' && settings[0]?.poll)
     problems.push('A LinkedIn reshare cannot contain a poll.')
+  if (channel === 'threads' && draft.kind === 'quote' && (settings[0]?.poll || first?.media.length))
+    problems.push('A Threads quote cannot include media or a poll.')
 
   const photoTags = (post: SerializedPost | undefined): string[] => [
     ...new Set(post?.media.flatMap((media) => media.photoTags.map((tag) => tag.providerId)) ?? []),

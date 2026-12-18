@@ -2,9 +2,16 @@ package socialidentity
 
 import (
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 )
+
+// ThreadsQuotesEnabled stays off until every publishing poller supports
+// quote_post_id. A previous worker would publish the caption on its own.
+func ThreadsQuotesEnabled() bool {
+	return os.Getenv("PLATFORM_THREADS_QUOTES_ENABLED") == "true"
+}
 
 var blueskyRecordKey = regexp.MustCompile(`^[A-Za-z0-9._~:-]{1,512}$`)
 

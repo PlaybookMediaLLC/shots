@@ -669,6 +669,14 @@ func (c *Configuration) draftTargetConnectionsWithCache(ctx context.Context, tx 
 		if err := checkPostOptions(channel, target.Options, true); err != nil {
 			return nil, nil, err
 		}
+		if channel == "threads" && target.Options != nil && target.Options.QuoteRemoteID != "" {
+			if !socialidentity.ThreadsQuotesEnabled() {
+				return nil, nil, conflict("Threads quotes are unavailable during the publishing update.")
+			}
+			if len(ids) != 0 || target.Poll != nil {
+				return nil, nil, invalid("A Threads quote cannot include media or a poll.")
+			}
+		}
 		if draft.Kind == contentdraft.KindQuote && draft.Target != nil && draft.Target.Platform == "threads" &&
 			(channel != "threads" || target.Options == nil || target.Options.QuoteRemoteID != draft.Target.RemoteID) {
 			return nil, nil, invalid("Keep the original Threads quote and account.")

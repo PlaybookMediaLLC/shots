@@ -15,7 +15,12 @@ import { draftAssetNode, supportedDraftMedia } from '@/lib/platform/asset-handof
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import { cn } from '@/lib/utils'
 import type { DraftChannel } from '@/lib/write/document'
-import { attachmentsIn, insertAttachments, maybeFillFilenameCaption, removeAttachment } from '@/lib/write/media-operations'
+import {
+  attachmentsIn,
+  insertAttachments,
+  maybeFillFilenameCaption,
+  removeAttachment,
+} from '@/lib/write/media-operations'
 import { DESTINATION_MEDIA, mediaProblems } from '@/lib/write/media-rules'
 import { MediaThumb } from './media-thumb'
 
@@ -177,11 +182,16 @@ function AddMedia({
 
   const upload = (files: File[]) => uploadFiles(editor, files, { useFilenameAsCaption })
 
-  async function attach(asset: { fileName?: string | null; id: string; mediaType: string }) {
+  async function attach(
+    button: HTMLButtonElement,
+    asset: { fileName?: string | null; id: string; mediaType: string }
+  ) {
     setAttaching(asset.id)
     try {
       // The asset may have been deleted since the list loaded; the server has the final word.
       await client.asset.signDownload.query({ assetId: asset.id })
+      // A reservation can remove the controls while the live editor stays mounted.
+      if (!button.isConnected) return
       maybeFillFilenameCaption(
         editor,
         [{ fileName: asset.fileName, mimeType: asset.mediaType }],
@@ -222,7 +232,7 @@ function AddMedia({
             className="size-12 overflow-hidden rounded-md border border-border disabled:opacity-60"
             disabled={attaching !== null}
             key={asset.id}
-            onClick={() => void attach(asset)}
+            onClick={(event) => void attach(event.currentTarget, asset)}
             onMouseDown={(event) => event.preventDefault()}
             size={null}
             title={`${asset.fileName || 'Media'} · ${asset.id.slice(-8)}`}

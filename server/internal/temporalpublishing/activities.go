@@ -289,6 +289,9 @@ type threadRecorder interface {
 // Prepare checked, and a post that cannot be checked is not sent.
 func (a *Activities) publish(ctx context.Context, input socialapi.PublishInput) (socialapi.Receipt, error) {
 	scheduledFor, err := a.store.PostScheduledFor(ctx, input.OrganizationID, input.PostID)
+	if errors.Is(err, publishing.ErrNotEligible) {
+		return socialapi.Receipt{}, &socialapi.Error{Code: publishing.FailureAccountUnavailable}
+	}
 	if err != nil {
 		slog.ErrorContext(ctx, "publication not sent: its schedule could not be read", "post", input.PostID, "error", err)
 		if !errors.Is(err, publishing.ErrNotFound) {

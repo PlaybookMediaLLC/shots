@@ -59,7 +59,7 @@ func TestDraftUpdatedWebhook(t *testing.T) {
 	}
 	// Privacy can change while an event is queued. No external request is made.
 	w.exec(t, `UPDATE social_set SET visibility='PRIVATE', "ownerUserId"=$2 WHERE id=$1`, *draft.SocialSetID, w.owner.UserID)
-	w.exec(t, `UPDATE webhook_delivery SET "nextAttemptAt"=now() WHERE id=$1`, deliveries[0].ID)
+	w.exec(t, `UPDATE webhook_delivery SET "nextAttemptAt"=date_trunc('milliseconds',now()) WHERE id=$1`, deliveries[0].ID)
 	if _, err := dispatcher.Deliver(w.ctx); err != nil {
 		t.Fatal(err)
 	}

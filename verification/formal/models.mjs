@@ -449,7 +449,7 @@ export const FORMAL_MODELS = [
           }
         }
       }
-      if (['PENDING', 'LEGACY', 'SCHEDULED', 'REVIEW'].includes(s.quote)) {
+      if (['PENDING', 'LEGACY', 'SCHEDULED', 'REVIEW', 'FAILED'].includes(s.quote)) {
         out.push({ name: 'Remove', next: { ...s, quote: 'CANCELLED' } })
       }
       if (s.quote === 'SCHEDULED') out.push({ name: 'Claim', next: { ...s, quote: 'PROCESSING' } })

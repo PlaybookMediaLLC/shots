@@ -986,6 +986,57 @@
       "goldenPaths": ["GP-08", "GP-09"],
       "invariants": ["INV-01", "INV-07"],
       "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-82",
+      "title": "Profile withdrawal retires quotes without moving history across workspaces",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "A profile could leave an active child on another account. Removal locked links before posts and transfer kept references to the moved draft.",
+      "systemicFix": "Lock drafts and queued posts before links. Lock published sources before withdrawal, verify retry binding and check revocation at dispatch. Reopen fully cancelled drafts and bind retained references to the source workspace snapshots.",
+      "goldenPaths": ["GP-07", "GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/product/social_set_transfer_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-83",
+      "title": "A filtered calendar can open profiles beyond the first 500",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "A second access check looked for a specific profile in a limited list.",
+      "systemicFix": "Authorize a requested profile directly and select visible IDs for the full calendar. Verify saved posts and plans in both views.",
+      "goldenPaths": ["GP-07", "GP-08"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["server/internal/product/audience_growth_integration_test.go"]
+    },
+    {
+      "id": "REG-84",
+      "title": "An editing reservation stops outstanding composer changes",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "A split, attachment, dialog or rewrite could finish after edit access or the destination version changed.",
+      "systemicFix": "Recheck edit access and the current destination when applying delayed results and retire open controls when access changes.",
+      "goldenPaths": ["GP-07", "GP-08"],
+      "invariants": ["INV-01"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/content-draft-collaboration.spec.ts",
+        "clients/apps/web/test/e2e/publish-series.spec.ts",
+        "clients/apps/web/test/e2e/write-media.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-85",
+      "title": "Threads quote rollout preserves the reviewed native target",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Older workers can leave a confirmed link waiting or send text alone. Unsupported quote edits could replace a valid schedule.",
+      "systemicFix": "Hold Threads quotes until workers support them, verify the exact receipt before recovery, and reject unsupported media and polls before replacing a schedule.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/social/tenantpublishing/options_test.go",
+        "clients/apps/web/test/write-publication.test.ts"
+      ]
     }
   ]
 }

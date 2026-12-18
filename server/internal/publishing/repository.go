@@ -497,10 +497,12 @@ func reopenCancelledDraft(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPo
 	if post.ContentDraftID == nil {
 		return nil
 	}
-	return reopenCancelledDrafts(ctx, tx, post.OrganizationID, []string{*post.ContentDraftID})
+	return ReopenCancelledDrafts(ctx, tx, post.OrganizationID, []string{*post.ContentDraftID})
 }
 
-func reopenCancelledDrafts(ctx context.Context, tx *ent.Tx, org string, draftIDs []string) error {
+// ReopenCancelledDrafts returns fully cancelled drafts to the editor.
+// Callers hold the draft locks until the post and link changes commit.
+func ReopenCancelledDrafts(ctx context.Context, tx *ent.Tx, org string, draftIDs []string) error {
 	if len(draftIDs) == 0 {
 		return nil
 	}
@@ -533,9 +535,14 @@ func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id st
 	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id), scheduledpost.OrganizationID(organizationID),
-	).Select(scheduledpost.FieldScheduledFor).Only(ctx)
+	).Select(scheduledpost.FieldScheduledFor, scheduledpost.FieldFailureCode).ForShare().Only(ctx)
 	if err != nil {
 		return time.Time{}, err
+	}
+	// Dispatch is authorized under the same row lock used by revocation.
+	// A later withdrawal cannot recall an already admitted provider call.
+	if post.FailureCode != nil && *post.FailureCode == FailureAccountUnavailable {
+		return time.Time{}, ErrNotEligible
 	}
 	return post.ScheduledFor, nil
 }
@@ -872,6 +879,7 @@ func (r *Repository) StartAttempt(ctx context.Context, post *ent.ScheduledPost, 
 	var result Attempt
 	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
 		owned, err := tx.ScheduledPost.Update().Where(
+			scheduledpost.Or(scheduledpost.FailureCodeIsNil(), scheduledpost.FailureCodeNEQ(FailureAccountUnavailable)),
 			scheduledpost.ID(post.ID),
 			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 			scheduledpost.TriggerRunIDEQ(runID),
@@ -1026,7 +1034,7 @@ func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, atte
 			scheduledpost.ID(post.ID),
 			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 			scheduledpost.TriggerRunIDEQ(runID),
-		).SetRemotePostID(providerPostID)
+		).ClearFailureCode().SetRemotePostID(providerPostID)
 		if inApp {
 			status, event = scheduledpost.StatusSENT_TO_APP, "post.sent_to_app"
 		} else {
@@ -1243,6 +1251,10 @@ func ScheduleConfirmedQuote(ctx context.Context, tx *ent.Tx, live *ent.Scheduled
 func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID, onlyID string) error {
 	query := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(live.OrganizationID),
 		crossaccountquote.RootScheduledPostID(live.ID), crossaccountquote.ConfirmedByUserIDNotNil())
+	// Leave these links waiting for explicit receipt review across a rollout.
+	if !socialidentity.ThreadsQuotesEnabled() {
+		query.Where(crossaccountquote.PlatformNEQ("threads"))
+	}
 	if onlyID != "" {
 		query.Where(crossaccountquote.ID(onlyID))
 	}

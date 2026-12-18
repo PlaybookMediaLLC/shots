@@ -593,3 +593,42 @@ func TestLinkedQuoteUsesOneDatabaseConnection(t *testing.T) {
 		t.Fatalf("confirmation consumed %d posts, want one", used)
 	}
 }
+
+func TestCalendarProfileBeyondDefaultLimit(t *testing.T) {
+	w := newDedicatedTestWorkspace(t)
+	subscribe(t, w.ctx, w.repo, w.org, "pro")
+	set, err := w.repo.CreateSocialSet(w.ctx, w.owner, SocialSetInput{Name: "Recent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(t, `INSERT INTO social_set(id,"organizationId",name,"publicSlug","createdAt","updatedAt")
+        SELECT $1::text||n,$2,'Older '||n,$1::text||n, now()-interval '1 day',now() FROM generate_series(1,501) n`, w.id, w.org)
+	from := time.Now().UTC()
+	due, to := from.Add(time.Hour), from.Add(2*time.Hour)
+	account, post := cuid.New(), cuid.New()
+	w.exec(t, `INSERT INTO channel_connection(id,"organizationId",provider,"externalAccountId","secretReference","createdByUserId","updatedAt",platform,"socialSetId",status)
+        VALUES($1,$2,'social',$1,'test-only',$3,now(),'x',$4,'ACTIVE')`, account, w.org, w.owner.UserID, set.ID)
+	d, err := w.repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{Title: "Later", SocialSetID: set.ID, PrimaryPlatform: "x", ChannelConnectionIDs: []string{account}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.repo.PlanContentDraft(w.ctx, w.owner, d.ID, ContentDraftPlanInput{BaseCalendarVersion: d.CalendarVersion, PlannedFor: &due, TimeZone: "UTC"}); err != nil {
+		t.Fatal(err)
+	}
+	queued, err := w.repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{Title: "Queued", SocialSetID: set.ID, PrimaryPlatform: "x", ChannelConnectionIDs: []string{account}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(t, `INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","scheduledFor",caption,"idempotencyKey","updatedAt","socialSetId","contentDraftId",status)
+        VALUES($1,$2,$3,$4,'post',$1,now(),$5,$6,'SCHEDULED')`, post, w.org, account, due, set.ID, queued.ID)
+	for _, filter := range []string{set.ID, ""} {
+		posts, err := w.repo.ListContentDraftPostsBetween(w.ctx, w.owner, from, to, filter)
+		if err != nil || len(posts) != 1 || posts[0].ID != post {
+			t.Errorf("filter %q scheduled posts=%d: %v", filter, len(posts), err)
+		}
+		plans, err := w.repo.ListPlannedContentDrafts(w.ctx, w.owner, from, to, filter)
+		if err != nil || len(plans) != 1 || plans[0].ID != d.ID {
+			t.Errorf("filter %q planned drafts=%d: %v", filter, len(plans), err)
+		}
+	}
+}

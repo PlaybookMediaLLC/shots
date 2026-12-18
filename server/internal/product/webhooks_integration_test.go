@@ -198,7 +198,7 @@ func TestOutboundWebhookDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	for attempt := 1; attempt <= webhooks.MaxAttempts; attempt++ {
-		exec(`UPDATE webhook_delivery SET "nextAttemptAt"=now() WHERE id=$1`, deleted.ID)
+		exec(`UPDATE webhook_delivery SET "nextAttemptAt"=date_trunc('milliseconds',now()) WHERE id=$1`, deleted.ID)
 		deliver()
 		row, _ := db.Client.WebhookDelivery.Get(testFixtureCtx(ctx), deleted.ID)
 		if row.Attempts != attempt || *row.ResponseStatus != 500 || *row.ErrorClass != webhooks.ErrorHTTPStatus {

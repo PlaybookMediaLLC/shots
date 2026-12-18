@@ -66,18 +66,18 @@ func orderedQuotes(ctx context.Context, query *ent.CrossAccountQuoteQuery, byCre
 	return rows, nil
 }
 
-// quoteRecords loads the publication references for unconfirmed rows in one
+// quoteRecords loads publication references for waiting links in one
 // query. Only include sources already scoped by the draft or scheduled post.
 func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*ent.CrossAccountQuote) ([]CrossAccountQuoteRecord, error) {
 	out := make([]CrossAccountQuoteRecord, 0, len(rows))
 	ids := make([]string, 0)
 	for _, row := range rows {
 		item := crossAccountQuoteRecord(row)
-		if row.Status == crossaccountquote.StatusWAITING && row.ConfirmedByUserID == nil {
-			if row.RootScheduledPostID == "" {
-				item.Reconfirmation = &QuoteReconfirmation{}
-			} else {
+		if row.Status == crossaccountquote.StatusWAITING && row.ChildScheduledPostID == nil {
+			if row.RootScheduledPostID != "" {
 				ids = append(ids, row.RootScheduledPostID)
+			} else if row.ConfirmedByUserID == nil {
+				item.Reconfirmation = &QuoteReconfirmation{}
 			}
 		}
 		out = append(out, item)
@@ -99,15 +99,19 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	}
 	for i, q := range out {
 		post := byID[q.RootScheduledPostID]
-		if post == nil || rows[i].Status != crossaccountquote.StatusWAITING || rows[i].ConfirmedByUserID != nil ||
+		if post == nil || rows[i].Status != crossaccountquote.StatusWAITING || rows[i].ChildScheduledPostID != nil ||
 			optionalText(q.RootDraftID) != optionalText(post.ContentDraftID) || optionalText(q.RootChannelConnectionID) != post.ChannelConnectionID {
 			continue
 		}
 		switch post.Status {
 		case scheduledpost.StatusPUBLISHED:
+			// An older worker may have recorded the receipt without consuming
+			// the link. Require review of the exact receipt before release.
 			out[i].Reconfirmation = quoteReconfirmation(q.Platform, post)
 		case scheduledpost.StatusSCHEDULED, scheduledpost.StatusDRAFT:
-			out[i].Reconfirmation = &QuoteReconfirmation{}
+			if rows[i].ConfirmedByUserID == nil {
+				out[i].Reconfirmation = &QuoteReconfirmation{}
+			}
 		case scheduledpost.StatusPROCESSING, scheduledpost.StatusFAILED, scheduledpost.StatusCANCELLED,
 			scheduledpost.StatusUNKNOWN_DELIVERY, scheduledpost.StatusSENT_TO_APP:
 			continue
@@ -152,7 +156,7 @@ func checkQuoteSource(ctx context.Context, tx *ent.Tx, source *ent.ScheduledPost
 	return nil
 }
 
-func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
+func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) (string, error) {
 	// The persisted link also covers older posts with a URL in the caption.
 	// A retry transfers its link to the replacement. Look through newer
 	// snapshots of this draft too, even when deletion cancelled the latest.
@@ -168,33 +172,33 @@ func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) e
 				))
 		}).Select(crossaccountquote.FieldID, crossaccountquote.FieldRootScheduledPostID).Only(ctx)
 	if ent.IsNotFound(err) {
-		return nil
+		return "", nil
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	source, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(post.OrganizationID), scheduledpost.ID(link.RootScheduledPostID)).
 		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldStatus, scheduledpost.FieldDeletedAt).
 		ForUpdate().Only(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := checkQuoteSource(ctx, tx, source); err != nil {
-		return err
+		return "", err
 	}
 	if err := publishing.LockPostDrafts(ctx, tx, post.OrganizationID, []string{post.ID}); err != nil {
-		return err
+		return "", err
 	}
 	current, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(post.OrganizationID),
 		crossaccountquote.ID(link.ID), crossaccountquote.ChildScheduledPostID(post.ID),
 		crossaccountquote.StatusEQ(crossaccountquote.StatusFAILED)).Exist(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !current {
-		return conflict("This quote was cancelled or replaced. Refresh the calendar.")
+		return "", conflict("This quote was cancelled or replaced. Refresh the calendar.")
 	}
-	return nil
+	return link.ID, nil
 }
 
 // The locked source prevents a new receipt from replacing the reviewed one.
@@ -211,14 +215,14 @@ func reconfirmLinkedQuote(ctx context.Context, tx *ent.Tx, actor Actor, row *ent
 	} else if expected != "" {
 		return nil, conflict("The source changed. Reload the draft and review the quote again.")
 	}
-	if row.ConfirmedByUserID != nil {
+	if row.ConfirmedByUserID != nil && (!live || row.Status != crossaccountquote.StatusWAITING || row.ChildScheduledPostID != nil) {
 		// An exact replay must never create another child, even after delivery.
 		result := crossAccountQuoteRecord(row)
 		return &result, nil
 	}
 	changed, err := tx.CrossAccountQuote.Update().Where(
 		crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.ID(row.ID),
-		crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING), crossaccountquote.ConfirmedByUserIDIsNil(),
+		crossaccountquote.StatusEQ(crossaccountquote.StatusWAITING),
 		crossaccountquote.ChildScheduledPostIDIsNil()).
 		SetConfirmedByUserID(actor.UserID).ClearFailureMessage().Save(ctx)
 	if err != nil {
@@ -343,6 +347,9 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 	platform := draftPlatformChannels[dest.Platform]
 	if draftPlatformChannels[source.Platform] != platform || !slices.Contains([]string{"x", "linkedin", "threads", "bluesky", "mastodon"}, platform) {
 		return nil, invalid("Choose two accounts on the same supported platform.")
+	}
+	if platform == "threads" && !socialidentity.ThreadsQuotesEnabled() {
+		return nil, conflict("Threads quotes are unavailable during the publishing update.")
 	}
 	if platform == "threads" && *source.SocialSetID != *dest.SocialSetID {
 		return nil, invalid("Threads quotes must use the source profile.")

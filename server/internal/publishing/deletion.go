@@ -172,7 +172,7 @@ func cancelDependentQuotes(ctx context.Context, tx *ent.Tx, org, sourceID string
 	if err := CancelQuoteLinks(ctx, tx, org, cancelled); err != nil {
 		return err
 	}
-	return reopenCancelledDrafts(ctx, tx, org, drafts)
+	return ReopenCancelledDrafts(ctx, tx, org, drafts)
 }
 
 // lockQuoteRecovery serializes a return to the queue with source deletion.
@@ -192,6 +192,16 @@ func lockQuoteRecovery(ctx context.Context, tx *ent.Tx, childID string) (bool, e
 	})
 	if err != nil || root == "" {
 		return false, err
+	}
+	// Read consent after acquiring the source lock. A revocation may have
+	// committed while recovery waited for that lock.
+	if !removed {
+		removed, err = tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(org),
+			crossaccountquote.RootScheduledPostID(root), crossaccountquote.ChildScheduledPostID(childID),
+			crossaccountquote.StatusEQ(crossaccountquote.StatusCANCELLED)).Exist(ctx)
+		if err != nil {
+			return false, err
+		}
 	}
 	if !removed {
 		removed, err = tx.PostDeletion.Query().Where(postdeletion.OrganizationID(org),

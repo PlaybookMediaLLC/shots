@@ -38,6 +38,11 @@ test('a reviewed quote honors its delay and source deletion wins until a worker 
     assert.equal(model.actions(removed).length, 0)
   }
   const [claimed] = next(confirmed[0], 'Claim')
+  const retryable = next(claimed, 'Finish').find((s) => s.quote === 'FAILED')
+  assert.equal(next(retryable, 'RetryChild').length, 1)
+  const [withdrawn] = next(retryable, 'Remove')
+  assert.equal(withdrawn.quote, 'CANCELLED')
+  assert.deepEqual(next(withdrawn, 'RetryChild'), [])
   const [removed] = next(claimed, 'DeleteSource')
   assert.equal(removed.quote, 'PROCESSING')
   assert.deepEqual(next(claimed, 'RecoverUnsent'), [{ ...claimed, quote: 'SCHEDULED' }])

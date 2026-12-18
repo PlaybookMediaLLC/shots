@@ -601,15 +601,17 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 	if !to.After(from) || to.Sub(from) > 100*24*time.Hour {
 		return nil, invalid("Ask for at most 100 days at a time.")
 	}
-	visible, err := c.visibleSocialSetIDs(ctx, actor)
+	visible := []string{socialSetID}
+	var sets predicate.ContentDraft
+	var err error
+	if socialSetID != "" {
+		sets, err = c.draftSetFilter(ctx, actor, socialSetID)
+	} else {
+		visible, err = c.visibleSocialSetIDs(ctx, actor)
+		sets = draftsVisibleIn(visible)
+	}
 	if err != nil {
 		return nil, err
-	}
-	if socialSetID != "" {
-		if !oneOf(socialSetID, visible...) {
-			return nil, notFound("Social set not found.")
-		}
-		visible = []string{socialSetID}
 	}
 	inSets := scheduledpost.SocialSetIDIn(visible...)
 	if socialSetID == "" {
@@ -622,13 +624,6 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 		WithChannelConnection())
 	if err != nil {
 		return nil, err
-	}
-	sets := draftsVisibleIn(visible)
-	if socialSetID != "" {
-		sets, err = c.draftSetFilter(ctx, actor, socialSetID)
-		if err != nil {
-			return nil, err
-		}
 	}
 	items := make([]CalendarPost, 0, len(posts))
 	for page := range slices.Chunk(posts, calendarPageSize) {

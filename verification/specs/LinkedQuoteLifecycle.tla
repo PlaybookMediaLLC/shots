@@ -49,7 +49,8 @@ DeleteSource == /\ root = "PUBLISHED" /\ ~removed /\ removed' = TRUE
                 /\ quote' = IF quote \in {"REVIEW", "SCHEDULED"} THEN "CANCELLED" ELSE quote
                 /\ UNCHANGED <<root, delay, published, due, children, reviewed>>
 
-Remove == /\ quote \in {"PENDING", "LEGACY", "SCHEDULED", "REVIEW"}
+\* Account revocation also ends consent for a previously failed delivery.
+Remove == /\ quote \in {"PENDING", "LEGACY", "SCHEDULED", "REVIEW", "FAILED"}
           /\ quote' = "CANCELLED"
           /\ UNCHANGED <<root, delay, published, due, children, reviewed, removed>>
 

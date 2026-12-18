@@ -18,7 +18,8 @@ import { CHANNEL_META } from '@/components/drafts/channel-meta'
 import { caretPost, leaveHeader, postRanges } from '@/components/drafts/thread'
 import { call } from '@/lib/content-drafts/client'
 import { serializeDraft } from '@/lib/content-drafts/serialize'
-import type { DraftChannel, PlateBody } from '@/lib/write/document'
+import type { DraftChannel, PlateBody, PlatformVersions } from '@/lib/write/document'
+import { versionFor } from '@/lib/write/versions'
 import { plainTextDraft } from '@/lib/write/batch'
 import { REFINE_LABELS, type RefineAction, type RefineScope } from '@/lib/write/refine-actions'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ type Request =
   | { kind: 'posts'; numbers: number[]; originals: string[] }
   | {
       kind: 'version'
+      destination: string
       base: PlateBody
       numbers: number[]
       originals: string[]
@@ -147,6 +149,7 @@ export function RefineProvider({
   limit,
   limitFor,
   onVersion,
+  versions,
   versionBase,
 }: {
   /** Receives this provider’s API, for the editor’s AI menu actions. */
@@ -160,6 +163,7 @@ export function RefineProvider({
   limit: number
   limitFor: (channel: DraftChannel) => number
   onVersion: (target: DraftChannel, body: PlateBody) => void
+  versions: PlatformVersions
   /** The body another platform's own text starts from. */
   versionBase: (target: DraftChannel) => PlateBody
 }) {
@@ -229,6 +233,7 @@ export function RefineProvider({
       const kept = numbers.filter((_, index) => originals[index].trim())
       request = {
         base,
+        destination: JSON.stringify(versionFor(versions, target)),
         kind: 'version',
         numbers: kept,
         originals: originals.filter((text) => text.trim()),
@@ -292,6 +297,12 @@ export function RefineProvider({
     if (!editable || !current || !review || review.channel !== channel) return
     const { request, texts } = review
     if (request.kind === 'version') {
+      // A save can merge a teammate's manual version without replacing this editor.
+      if (request.destination !== JSON.stringify(versionFor(versions, request.target))) {
+        setReview(null)
+        toast.error('The destination changed. Review it before rewriting again.')
+        return
+      }
       onVersion(
         request.target,
         request.numbers.reduce(

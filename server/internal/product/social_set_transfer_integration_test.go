@@ -101,6 +101,9 @@ func TestSocialSetMovesToAnotherWorkspace(t *testing.T) {
 		return id
 	}
 	queuedPost, livePost := post(queued.ID, "SCHEDULED"), post(published.ID, "PUBLISHED")
+	quote := cuid.New()
+	f.exec(t, `INSERT INTO cross_account_quote(id,"organizationId","rootScheduledPostId","rootDraftId","rootChannelConnectionId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,status)
+        VALUES($1,$2,$3,$4,$5,$6,$5,'x','Reply','WAITING')`, quote, f.org, queuedPost, queued.ID, account, set.ID)
 	// The set's writing sample, finisher and the account's analytics.
 	f.exec(t, `INSERT INTO social_set_writing_sample(id,"organizationId","socialSetId",text,source) VALUES($1,$2,$3,'In our voice','manual')`, "ws_"+f.id, f.org, set.ID)
 	f.exec(t, `INSERT INTO content_draft_finisher(id,"organizationId","socialSetId",name,text) VALUES($1,$2,$3,'Sign-off','Thanks')`, "fin_"+f.id, f.org, set.ID)
@@ -233,6 +236,10 @@ func TestSocialSetMovesToAnotherWorkspace(t *testing.T) {
 	remnant := f.value(t, `SELECT "socialSetId" FROM channel_connection WHERE id=$1 AND "organizationId"=$2 AND status='DISABLED'`, account, f.org)
 	if got := f.value(t, `SELECT name||':'||("deletedAt" IS NOT NULL) FROM social_set WHERE id=$1 AND "organizationId"=$2`, remnant, f.org); got != "Brand:true" {
 		t.Fatalf("remnant=%s", got)
+	}
+	if got := f.value(t, `SELECT q.status FROM cross_account_quote q JOIN content_draft d ON d.id=q."rootDraftId" AND d."organizationId"=q."organizationId"
+    JOIN scheduled_post p ON p.id=q."rootScheduledPostId" AND p."contentDraftId"=d.id WHERE q.id=$1 AND q."quoteSocialSetId"=$2 AND q."organizationId"=$3`, quote, remnant, f.org); got != "CANCELLED" {
+		t.Fatalf("quote crossed workspaces: %s", got)
 	}
 	for _, id := range []string{queuedPost, livePost} {
 		got := f.value(t, `SELECT p.status||':'||p."socialSetId"||':'||d."organizationId" FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" WHERE p.id=$1 AND p."organizationId"=$2`, id, f.org)
