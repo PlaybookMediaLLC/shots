@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { FORMAL_MODELS } from '../formal/models.mjs'
 import { verifyAllModels } from '../formal/model-checker.mjs'
 
 test('all 5 formal state-machine models verify with zero violations and all 5 defective controls produce expected counterexamples', () => {
@@ -20,4 +21,25 @@ test('all 5 formal state-machine models verify with zero violations and all 5 de
         r.defectiveControl.counterexampleTrace.length >= 2
     )
   }
+})
+
+test('a reviewed quote honors its delay and source deletion wins until a worker claims it', () => {
+  const model = FORMAL_MODELS.find((item) => item.id === 'LinkedQuoteLifecycle')
+  const next = (state, action) => model.actions(state).filter((t) => t.name === action).map((t) => t.next)
+  const pending = next(model.init(), 'Confirm')[0]
+  const scheduled = next(pending, 'Plan').find((s) => s.root === 'SCHEDULED')
+  const held = next(next(scheduled, 'Ambiguous')[0], 'Receipt')[0]
+  const confirmed = next(held, 'Reconfirm')
+  assert(confirmed.some((s) => s.reviewed === held.published && s.due === held.published + held.delay))
+  assert(confirmed.some((s) => s.reviewed > held.published + held.delay && s.due === s.reviewed))
+  for (const state of [held, confirmed[0]]) {
+    const [removed] = next(state, 'DeleteSource')
+    assert.equal(removed.quote, 'CANCELLED')
+    assert.equal(model.actions(removed).length, 0)
+  }
+  const [claimed] = next(confirmed[0], 'Claim')
+  const [removed] = next(claimed, 'DeleteSource')
+  assert.equal(removed.quote, 'PROCESSING')
+  const failed = next(removed, 'Finish').find((s) => s.quote === 'FAILED')
+  assert.deepEqual(next(failed, 'RetryChild'), [])
 })

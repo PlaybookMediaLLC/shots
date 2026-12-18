@@ -660,6 +660,43 @@
       "goldenPaths": ["GP-07", "GP-09"],
       "invariants": ["INV-01", "INV-07"],
       "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-52",
+      "title": "Deleting a live source stops held and unclaimed quote deliveries",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The deletion workflow stopped inline automation alone. A deferred quote could still be claimed, reconfirmed or retried.",
+      "systemicFix": "Lock the source with its deletion plan, cancel held links and unclaimed children in the same transaction, and check deletion on retry. Preserve active attempts and provider receipts.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/internal/publishing/deletion_integration_test.go",
+        "verification/test/formal.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-53",
+      "title": "A new confirmation can release a delayed quote after the original due time",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A recovered quote used the elapsed publication window even after a publisher explicitly approved immediate delivery.",
+      "systemicFix": "Use the later of the original due time and the new confirmation. Keep automatic receipts and worker retries on the original clock.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-05", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "verification/test/formal.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-54",
+      "title": "Only the original quote follows a reschedule",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Matching on account alone let a source cancel an edited post. Removing a destination did not retire its link.",
+      "systemicFix": "Match both saved caption and native target before moving the link. Cancel related links with queued posts when removing an account.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-05"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
     }
   ]
 }

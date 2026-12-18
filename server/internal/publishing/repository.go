@@ -445,10 +445,7 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 		if err := reopenCancelledDraft(ctx, tx, post); err != nil {
 			return err
 		}
-		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was cancelled."); err != nil {
-			return err
-		}
-		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusCANCELLED, "Quote post was cancelled."); err != nil {
+		if err := CancelQuoteLinks(ctx, tx, post.OrganizationID, []string{post.ID}); err != nil {
 			return err
 		}
 		return emitPublishGroupSummaryForPost(ctx, tx, post)
@@ -500,13 +497,17 @@ func reopenCancelledDraft(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPo
 	if post.ContentDraftID == nil {
 		return nil
 	}
-	remaining, err := tx.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(*post.ContentDraftID), scheduledpost.OrganizationID(post.OrganizationID),
-		scheduledpost.StatusNEQ(scheduledpost.StatusCANCELLED)).Exist(ctx)
-	if err != nil || remaining {
-		return err
+	return reopenCancelledDrafts(ctx, tx, post.OrganizationID, []string{*post.ContentDraftID})
+}
+
+func reopenCancelledDrafts(ctx context.Context, tx *ent.Tx, org string, draftIDs []string) error {
+	if len(draftIDs) == 0 {
+		return nil
 	}
-	_, err = tx.ContentDraft.Update().Where(contentdraft.ID(*post.ContentDraftID), contentdraft.OrganizationID(post.OrganizationID),
-		contentdraft.StatusEQ(contentdraft.StatusScheduled)).SetStatus(contentdraft.StatusDraft).AddCalendarVersion(1).Save(ctx)
+	_, err := tx.ContentDraft.Update().Where(contentdraft.IDIn(draftIDs...), contentdraft.OrganizationID(org),
+		contentdraft.StatusEQ(contentdraft.StatusScheduled),
+		contentdraft.Not(contentdraft.HasScheduledPostsWith(scheduledpost.OrganizationID(org), scheduledpost.StatusNEQ(scheduledpost.StatusCANCELLED))),
+	).SetStatus(contentdraft.StatusDraft).AddCalendarVersion(1).Save(ctx)
 	return err
 }
 
@@ -1096,6 +1097,20 @@ func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, atte
 	})
 }
 
+// CancelQuoteLinks retires the incoming links and pending follow-ups of
+// posts cancelled in this transaction. Claimed and live children are retained.
+func CancelQuoteLinks(ctx context.Context, tx *ent.Tx, org string, postIDs []string) error {
+	if len(postIDs) == 0 {
+		return nil
+	}
+	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(org),
+		crossaccountquote.Or(
+			crossaccountquote.And(crossaccountquote.RootScheduledPostIDIn(postIDs...), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)),
+			crossaccountquote.And(crossaccountquote.ChildScheduledPostIDIn(postIDs...), crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED)),
+		)).SetStatus(crossaccountquote.StatusCANCELLED).SetFailureMessage("Post was cancelled.").Save(ctx)
+	return err
+}
+
 func cancelPendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, organizationID, rootPostID, reason string) error {
 	update := tx.CrossAccountQuote.Update().Where(
 		crossaccountquote.OrganizationID(organizationID),
@@ -1205,7 +1220,7 @@ func QuoteSource(platform, remote string, progress postoptions.ThreadProgress) (
 
 // ScheduleConfirmedQuote releases just the reviewed link on a recovered source.
 func ScheduleConfirmedQuote(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, quoteID string) error {
-	if quoteID == "" || live.Status != scheduledpost.StatusPUBLISHED || live.RemotePostID == nil {
+	if quoteID == "" || live.Status != scheduledpost.StatusPUBLISHED || live.RemotePostID == nil || live.DeletedAt != nil {
 		return ErrInvalidState
 	}
 	return schedulePendingCrossAccountQuotes(ctx, tx, live, *live.RemotePostID, quoteID)
@@ -1220,7 +1235,7 @@ func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *en
 		query.Where(crossaccountquote.ID(onlyID))
 	}
 	return ForEachPendingQuoteBatch(ctx, query, func(quotes []*ent.CrossAccountQuote) error {
-		return scheduleQuoteBatch(ctx, tx, live, providerPostID, quotes)
+		return scheduleQuoteBatch(ctx, tx, live, providerPostID, quotes, onlyID != "")
 	})
 }
 
@@ -1253,7 +1268,7 @@ func ForEachPendingQuoteBatch(ctx context.Context, query *ent.CrossAccountQuoteQ
 	}
 }
 
-func scheduleQuoteBatch(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID string, quotes []*ent.CrossAccountQuote) error {
+func scheduleQuoteBatch(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID string, quotes []*ent.CrossAccountQuote, reconfirmed bool) error {
 	settings, err := tx.ContentDraftSettings.Get(ctx, live.OrganizationID)
 	if err != nil && !ent.IsNotFound(err) {
 		return err
@@ -1317,6 +1332,11 @@ func scheduleQuoteBatch(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost
 		}
 		caption := strings.TrimSpace(q.Caption)
 		dueAt := publishedAt.Add(time.Duration(q.DelayMinutes) * time.Minute)
+		// The review explicitly allows immediate publication after the delay.
+		// Automatic receipts and worker replays never reset a missed window.
+		if reconfirmed && dueAt.Before(now) {
+			dueAt = now
+		}
 		primary := socialplatform.Canonical(q.Platform)
 		draftID, childPostID := cuid.New(), cuid.New()
 		draftBuilders = append(draftBuilders, tx.ContentDraft.Create().

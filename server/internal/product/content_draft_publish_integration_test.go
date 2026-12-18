@@ -21,6 +21,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 )
@@ -689,12 +690,21 @@ func TestWritePublishing(t *testing.T) {
 		}
 		const remote = "urn:li:share:7100000000000123456"
 		const liveURL = "https://www.linkedin.com/feed/update/" + remote + "/"
-		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach"} {
+		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach",
+			"delete-held", "delete-scheduled", "delete-claimed", "delete-failed", "remove-account", "reschedule", "change-text", "change-target"} {
 			t.Run(operation, func(t *testing.T) {
 				source := draft(ContentDraftInput{Title: "Linked quote " + operation, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{linkedin, x}})
 				in := CrossAccountQuoteInput{
 					RootChannelConnectionID: linkedin, QuoteSocialSetID: premiumSet.ID, QuoteChannelConnectionID: premiumLinkedIn,
 					Caption: "Reaction " + operation, DelayMinutes: 30, RequestKey: "link-" + operation + "-" + w.id,
+				}
+				if operation == "remove-account" {
+					set, e := repo.CreateSocialSet(ctx, owner, SocialSetInput{Name: "Removing"})
+					if e != nil {
+						t.Fatal(e)
+					}
+					in.QuoteSocialSetID = set.ID
+					in.QuoteChannelConnectionID = connect("linkedin", "li-removing-"+w.id, &set.ID)
 				}
 				q, e := repo.CreateDraftQuote(ctx, owner, source.ID, in)
 				if e != nil {
@@ -734,6 +744,7 @@ func TestWritePublishing(t *testing.T) {
 						FROM cross_account_quote CROSS JOIN generate_series(2,$2) AS i WHERE id=$1`, q.ID, size)
 					recorder.Reset()
 					var saved int
+					var bulkSource string
 					if operation == "large-detach" {
 						if e := repo.withClient(client).DeleteContentDraft(ctx, owner, source.ID); e != nil {
 							t.Fatal(e)
@@ -742,6 +753,7 @@ func TestWritePublishing(t *testing.T) {
 							WHERE "organizationId"=$1 AND "socialSetId"=$2 AND title='Saved quote' AND "plainText" LIKE $3 AND status='draft'`, w.org, premiumSet.ID, in.Caption+"%").Scan(&saved)
 					} else {
 						root := schedule(linkedin, x)
+						bulkSource = root
 						if e := repo.withClient(client).DeleteContentDraft(ctx, owner, source.ID); !errors.Is(e, publishing.ErrConflict) {
 							t.Fatalf("deleted scheduled source: %v", e)
 						}
@@ -771,6 +783,19 @@ func TestWritePublishing(t *testing.T) {
 					if inserts == 0 || inserts > 10 {
 						t.Fatalf("unexpected draft insert count for %d quotes: %d", size, inserts)
 					}
+					if bulkSource != "" {
+						if _, e := queue.PlanDeletion(ctx, w.org, bulkSource, owner.UserID); e != nil {
+							t.Fatal(e)
+						}
+						var cancelled int
+						e := w.db.SQL.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote q
+							JOIN scheduled_post p ON p.id=q."childScheduledPostId" JOIN content_draft d ON d.id=p."contentDraftId"
+							WHERE q."rootScheduledPostId"=$1 AND q.status='CANCELLED' AND p.status='CANCELLED' AND d.status='draft'`,
+							bulkSource).Scan(&cancelled)
+						if e != nil || cancelled != size {
+							t.Fatalf("cancelled %d of %d quotes: %v", cancelled, size, e)
+						}
+					}
 					return
 				}
 				if operation == "cancel-source" {
@@ -795,6 +820,66 @@ func TestWritePublishing(t *testing.T) {
 						t.Fatalf("did not rebind source: %+v", moved)
 					}
 				}
+				if strings.HasPrefix(operation, "delete-") {
+					if operation == "delete-held" {
+						w.db.Client.CrossAccountQuote.UpdateOneID(q.ID).ClearConfirmedByUserID().ExecX(testFixtureCtx(ctx))
+					}
+					finish(t, root, remote)
+					original := read()
+					childID := optionalText(original.ChildScheduledPostID)
+					if operation == "delete-claimed" || operation == "delete-failed" {
+						if claimed, err := queue.Claim(ctx, childID, "claimed", time.Now().Add(time.Hour)); err != nil || !claimed {
+							t.Fatalf("claim=%t err=%v", claimed, err)
+						}
+						if operation == "delete-failed" {
+							child := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), childID)
+							if err := queue.FailUnsent(ctx, child, publishing.FailureMediaUnavailable, "claimed"); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					for i := 0; i < 2; i++ {
+						if _, e := queue.PlanDeletion(ctx, w.org, root, owner.UserID); e != nil {
+							t.Fatal(e)
+						}
+					}
+					if operation == "delete-claimed" {
+						if child := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), childID); child.Status != scheduledpost.StatusPROCESSING {
+							t.Fatalf("overwrote a claimed publication: %v", child.Status)
+						}
+						return
+					}
+					if operation == "delete-failed" {
+						if _, err := repo.RetryContentDraftPost(ctx, owner, childID); !errors.Is(err, publishing.ErrConflict) {
+							t.Fatalf("retried a quote during source deletion: %v", err)
+						}
+						return
+					}
+					if link := w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID); link.Status != "CANCELLED" {
+						t.Errorf("follow-up still active during deletion: %v", link.Status)
+					}
+					if err := queue.RecordDeletion(ctx, root, "root", "done", ""); err != nil {
+						t.Fatal(err)
+					}
+					if done, e := queue.SettleDeletion(ctx, root); e != nil || !done {
+						t.Fatalf("deleted=%v err=%v", done, e)
+					}
+					if operation == "delete-held" {
+						in.ReconfirmQuoteID, in.ConfirmedTarget = q.ID, remote
+						if _, e := repo.CreateDraftQuote(ctx, owner, source.ID, in); !errors.Is(e, publishing.ErrConflict) {
+							t.Fatalf("released a quote after deletion: %v", e)
+						}
+					} else {
+						if claimed, err := queue.Claim(ctx, childID, "late", time.Now().Add(time.Hour)); err != nil || claimed {
+							t.Fatalf("claim after deletion=%t err=%v", claimed, err)
+						}
+						child := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), childID)
+						if child.Status != scheduledpost.StatusCANCELLED || w.db.Client.ContentDraft.GetX(testFixtureCtx(ctx), *child.ContentDraftID).Status != "draft" {
+							t.Fatal("deleted source left a scheduled child or unusable draft")
+						}
+					}
+					return
+				}
 				if operation == "manual" || operation == "legacy" {
 					if operation == "manual" {
 						finish(t, root, "")
@@ -807,6 +892,9 @@ func TestWritePublishing(t *testing.T) {
 							t.Fatal("unconfirmed scheduled quote was hidden")
 						}
 						finish(t, root, remote)
+					}
+					if operation == "manual" {
+						w.db.Client.ScheduledPost.UpdateOneID(root).SetPublishedAt(time.Now().Add(-3 * time.Hour)).ExecX(testFixtureCtx(ctx))
 					}
 					pending := read()
 					if pending.Status != "PENDING" || pending.ChildScheduledPostID != nil || pending.Reconfirmation == nil || pending.Reconfirmation.Target != remote || !pending.Reconfirmation.Published {
@@ -844,6 +932,15 @@ func TestWritePublishing(t *testing.T) {
 					if child.PublishOptions.QuoteRemoteID != remote || child.ChannelConnectionID != premiumLinkedIn || child.Caption != in.Caption {
 						t.Fatal("child payload differs from the confirmation")
 					}
+					if operation == "manual" {
+						// The reviewer agreed to immediate publication when the delay elapsed.
+						prepared, err := temporalpublishing.NewActivities(queue, nil).Prepare(ctx, temporalpublishing.PrepareInput{PostID: child.ID, RunID: "reconfirmed"})
+						if err != nil || !prepared.Ready || prepared.Caption != in.Caption || prepared.Options == nil || prepared.Options.QuoteRemoteID != remote {
+							t.Fatalf("late confirmation not ready: %v, %v", prepared.Ready, err)
+						}
+					} else if until := time.Until(child.ScheduledFor); until < 29*time.Minute || until > 31*time.Minute {
+						t.Fatalf("future delay changed: %v", until)
+					}
 					return
 				}
 				finish(t, root, remote)
@@ -856,6 +953,41 @@ func TestWritePublishing(t *testing.T) {
 				case "restore":
 					if child.PublishOptions.QuoteRemoteID != remote {
 						t.Fatalf("wrong quote target %q", child.PublishOptions.QuoteRemoteID)
+					}
+				case "remove-account":
+					if _, e = repo.RemoveSocialSetAccount(ctx, owner, in.QuoteSocialSetID, in.QuoteChannelConnectionID); e != nil {
+						t.Fatal(e)
+					}
+					if w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), child.ID).Status != "CANCELLED" || w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID).Status != "CANCELLED" {
+						t.Fatal("account removal left a live quote or child")
+					}
+				case "reschedule", "change-text", "change-target":
+					d := w.db.Client.ContentDraft.GetX(testFixtureCtx(ctx), *child.ContentDraftID)
+					replacement := target(child.Caption, child.ChannelConnectionID)
+					replacement[0].Options = &postoptions.PublishOptions{QuoteRemoteID: remote}
+					if operation == "change-target" {
+						replacement[0].Options.QuoteRemoteID = "urn:li:share:7234567890123456789"
+					}
+					if operation == "change-text" {
+						replacement[0].Caption += " edited"
+					}
+					saved, err := repo.ScheduleContentDraft(ctx, owner, d.ID, ScheduleContentDraftInput{
+						Version: d.Version, ScheduledFor: time.Now().Add(7 * time.Hour), Targets: replacement, ConfirmDuplicate: true})
+					if err != nil {
+						t.Fatal(err)
+					}
+					link := w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID)
+					if operation == "reschedule" {
+						if link.Status != "SCHEDULED" || optionalText(link.ChildScheduledPostID) != saved.Posts[0].ID {
+							t.Fatal("time-only move lost the link")
+						}
+					} else {
+						if link.Status != "CANCELLED" || optionalText(link.ChildScheduledPostID) != child.ID {
+							t.Errorf("original confirmation followed edited post: %s", link.Status)
+						}
+						if err := repo.DeleteDraftQuote(ctx, owner, source.ID, q.ID); err == nil || w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), saved.Posts[0].ID).Status != "SCHEDULED" {
+							t.Fatal("old link allowed cancellation of the edited post")
+						}
 					}
 				case "cancel-child":
 					assertCancellationLockOrder(t, w, *child.ContentDraftID, child.ID, func(ctx context.Context) error {

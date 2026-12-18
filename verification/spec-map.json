@@ -119,16 +119,19 @@
       "expectedDefectiveViolation": "ReceiptBeforeChild",
       "goldenPaths": ["GP-07", "GP-09"],
       "invariants": ["INV-05", "INV-07"],
-      "bounds": { "Confirmations": 1, "Delays": 2, "PublicationTimes": 3 },
+      "bounds": { "Confirmations": 1, "Delays": 2, "PublicationTimes": 3, "ReviewTimes": 6 },
       "assumptions": [
         "Each confirmation binds one source account to one destination and delay.",
         "A trusted receipt can create a child atomically. A recovered or legacy source stays on hold until a publisher with access to both profiles confirms the exact target.",
+        "An overdue quote may run at the time of explicit confirmation. Source deletion cancels held and unclaimed quotes.",
         "Removal and worker claims use conditional updates. Recovery of unknown delivery needs manual confirmation."
       ],
       "implementationFiles": [
         "server/internal/product/draft_quotes.go",
         "server/internal/product/content_draft_schedule.go",
         "server/internal/product/content_draft_recovery.go",
+        "server/internal/product/social_sets.go",
+        "server/internal/publishing/deletion.go",
         "server/internal/publishing/repository.go"
       ],
       "conformanceTests": [

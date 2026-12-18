@@ -5,10 +5,14 @@ import (
 	"errors"
 	"slices"
 
+	entsql "entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqljson"
+
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
@@ -43,8 +47,9 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	for _, row := range rows {
 		item := crossAccountQuoteRecord(row)
 		if row.Status == crossaccountquote.StatusPENDING && row.ConfirmedByUserID == nil {
-			item.Reconfirmation = &QuoteReconfirmation{}
-			if row.RootScheduledPostID != "" {
+			if row.RootScheduledPostID == "" {
+				item.Reconfirmation = &QuoteReconfirmation{}
+			} else {
 				ids = append(ids, row.RootScheduledPostID)
 			}
 		}
@@ -53,7 +58,7 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	if len(ids) == 0 {
 		return out, nil
 	}
-	posts, err := client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), scheduledpost.IDIn(ids...)).
+	posts, err := client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), scheduledpost.IDIn(ids...), scheduledpost.DeletedAtIsNil()).
 		Select(scheduledpost.FieldID, scheduledpost.FieldContentDraftID, scheduledpost.FieldChannelConnectionID, scheduledpost.FieldStatus, scheduledpost.FieldRemotePostID, scheduledpost.FieldThreadProgress).All(ctx)
 	if err != nil {
 		return nil, err
@@ -64,11 +69,15 @@ func quoteRecords(ctx context.Context, client *ent.Client, org string, rows []*e
 	}
 	for i, q := range out {
 		post := byID[q.RootScheduledPostID]
-		if q.Reconfirmation == nil || post == nil || post.Status != scheduledpost.StatusPUBLISHED ||
+		if post == nil || rows[i].Status != crossaccountquote.StatusPENDING || rows[i].ConfirmedByUserID != nil ||
 			optionalText(q.RootDraftID) != optionalText(post.ContentDraftID) || optionalText(q.RootChannelConnectionID) != post.ChannelConnectionID {
 			continue
 		}
-		out[i].Reconfirmation = quoteReconfirmation(q.Platform, post)
+		if post.Status == scheduledpost.StatusPUBLISHED {
+			out[i].Reconfirmation = quoteReconfirmation(q.Platform, post)
+		} else if post.Status == scheduledpost.StatusSCHEDULED || post.Status == scheduledpost.StatusDRAFT {
+			out[i].Reconfirmation = &QuoteReconfirmation{}
+		}
 	}
 	return out, nil
 }
@@ -92,10 +101,51 @@ func (c *Configuration) CreateDraftQuote(ctx context.Context, actor Actor, draft
 
 // A legacy or manually recovered link has already reserved quota. Confirm
 // only this exact row, after rechecking the publisher and both profiles.
+// A deletion request and a fresh confirmation or retry serialize on the same
+// source post. A deletion plan must take effect before the provider responds.
+func checkQuoteSource(ctx context.Context, tx *ent.Tx, source *ent.ScheduledPost) error {
+	if source.DeletedAt != nil || source.Status != scheduledpost.StatusPUBLISHED {
+		return conflict("The source post is no longer available.")
+	}
+	removing, err := tx.PostDeletion.Query().Where(postdeletion.OrganizationID(source.OrganizationID),
+		postdeletion.ScheduledPostID(source.ID), postdeletion.Key("root")).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if removing {
+		return conflict("The source post is being removed.")
+	}
+	return nil
+}
+
+func checkQuoteRetry(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
+	if post.PublishOptions.QuoteRemoteID == "" {
+		return nil
+	}
+	link, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(post.OrganizationID),
+		crossaccountquote.ChildScheduledPostID(post.ID)).Select(crossaccountquote.FieldRootScheduledPostID).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	source, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(post.OrganizationID), scheduledpost.ID(link.RootScheduledPostID)).
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldStatus, scheduledpost.FieldDeletedAt).
+		ForUpdate().Only(ctx)
+	if err != nil {
+		return err
+	}
+	return checkQuoteSource(ctx, tx, source)
+}
+
 // The locked source prevents a new receipt from replacing the reviewed one.
 func reconfirmLinkedQuote(ctx context.Context, tx *ent.Tx, actor Actor, row *ent.CrossAccountQuote, post *ent.ScheduledPost, expected string) (*CrossAccountQuoteRecord, error) {
 	live := post != nil && post.Status == scheduledpost.StatusPUBLISHED
 	if live {
+		if err := checkQuoteSource(ctx, tx, post); err != nil {
+			return nil, err
+		}
 		actual := quoteReconfirmation(row.Platform, post)
 		if expected == "" || expected != actual.Target {
 			return nil, conflict("Verify the live source post and confirm this quote again.")
@@ -284,7 +334,7 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 		if err != nil {
 			return nil, err
 		}
-		if post.ChannelConnectionID != source.ID || optionalText(post.ContentDraftID) != draftID {
+		if post.DeletedAt != nil || post.ChannelConnectionID != source.ID || optionalText(post.ContentDraftID) != draftID {
 			return nil, publishing.ErrConflict
 		}
 		if post.Status != scheduledpost.StatusDRAFT && post.Status != scheduledpost.StatusSCHEDULED && !(reconfirm != nil && post.Status == scheduledpost.StatusPUBLISHED) {
@@ -449,11 +499,25 @@ func bindDraftQuotes(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost, o
 	if err != nil {
 		return err
 	}
-	if len(oldIDs) > 0 {
-		_, err = tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID), crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED),
-			crossaccountquote.ChildScheduledPostIDIn(oldIDs...), crossaccountquote.QuoteChannelConnectionID(post.ChannelConnectionID)).
-			SetChildScheduledPostID(post.ID).SetStatus(crossaccountquote.StatusSCHEDULED).ClearFailureMessage().Save(ctx)
+	// Only a move or retry of the confirmed caption and native target can
+	// inherit the incoming link. Edited content is a separate publication.
+	if len(oldIDs) == 0 || post.PublishOptions.QuoteRemoteID == "" || post.SocialSetID == nil {
+		return nil
 	}
+	matching, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(post.OrganizationID),
+		scheduledpost.IDIn(oldIDs...), scheduledpost.ContentDraftID(*post.ContentDraftID),
+		scheduledpost.ChannelConnectionID(post.ChannelConnectionID), scheduledpost.SocialSetID(*post.SocialSetID),
+		scheduledpost.Caption(post.Caption), func(s *entsql.Selector) {
+			s.Where(sqljson.ValueEQ(s.C(scheduledpost.FieldPublishOptions), post.PublishOptions.QuoteRemoteID, sqljson.Path("quoteRemoteId")))
+		}).IDs(ctx)
+	if err != nil || len(matching) == 0 {
+		return err
+	}
+	_, err = tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID),
+		crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED),
+		crossaccountquote.ChildScheduledPostIDIn(matching...), crossaccountquote.QuoteChannelConnectionID(post.ChannelConnectionID),
+		crossaccountquote.QuoteSocialSetID(*post.SocialSetID), crossaccountquote.Caption(post.Caption)).
+		SetChildScheduledPostID(post.ID).SetStatus(crossaccountquote.StatusSCHEDULED).ClearFailureMessage().Save(ctx)
 	return err
 }
 

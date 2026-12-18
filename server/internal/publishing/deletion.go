@@ -9,12 +9,15 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/lucsky/cuid"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 )
 
@@ -44,9 +47,22 @@ type DeletionPlan struct {
 // with a remote ID qualifies.
 func (r *Repository) PlanDeletion(ctx context.Context, organizationID, postID, requestedBy string) (*DeletionPlan, error) {
 	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
-	post, err := r.client.ScheduledPost.Query().
+	var plan *DeletionPlan
+	err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		var err error
+		plan, err = planDeletion(ctx, tx, organizationID, postID, requestedBy)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return plan, nil
+}
+
+func planDeletion(ctx context.Context, tx *ent.Tx, organizationID, postID, requestedBy string) (*DeletionPlan, error) {
+	post, err := tx.ScheduledPost.Query().
 		Where(scheduledpost.ID(postID), scheduledpost.OrganizationID(organizationID)).
-		WithChannelConnection().Only(ctx)
+		ForUpdate().WithChannelConnection().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
@@ -57,13 +73,16 @@ func (r *Repository) PlanDeletion(ctx context.Context, organizationID, postID, r
 	if post.Status != scheduledpost.StatusPUBLISHED || post.RemotePostID == nil || *post.RemotePostID == "" || connection == nil {
 		return nil, ErrInvalidState
 	}
-	if _, err := r.client.PostAutomationRun.Update().
-		Where(postautomationrun.ScheduledPostID(postID), postautomationrun.StatusEQ(postautomationrun.StatusPending)).
+	if err := cancelDependentQuotes(ctx, tx, organizationID, postID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.PostAutomationRun.Update().
+		Where(postautomationrun.OrganizationID(organizationID), postautomationrun.ScheduledPostID(postID), postautomationrun.StatusEQ(postautomationrun.StatusPending)).
 		SetStatus(postautomationrun.StatusCancelled).Save(ctx); err != nil {
 		return nil, err
 	}
-	runs, err := r.client.PostAutomationRun.Query().
-		Where(postautomationrun.ScheduledPostID(postID), postautomationrun.StatusEQ(postautomationrun.StatusDone)).
+	runs, err := tx.PostAutomationRun.Query().
+		Where(postautomationrun.OrganizationID(organizationID), postautomationrun.ScheduledPostID(postID), postautomationrun.StatusEQ(postautomationrun.StatusDone)).
 		Select(
 			postautomationrun.FieldID,
 			postautomationrun.FieldKind,
@@ -78,20 +97,20 @@ func (r *Repository) PlanDeletion(ctx context.Context, organizationID, postID, r
 	if len(parts) > 0 {
 		builders := make([]*ent.PostDeletionCreate, 0, len(parts))
 		for _, part := range parts {
-			builders = append(builders, r.client.PostDeletion.Create().
+			builders = append(builders, tx.PostDeletion.Create().
 				SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
 				SetKey(part.Key).SetKind(postdeletion.Kind(part.Kind)).SetRemoteID(part.RemoteID).
 				SetRequestedBy(requestedBy))
 		}
-		if err := r.client.PostDeletion.CreateBulk(builders...).
+		if err := tx.PostDeletion.CreateBulk(builders...).
 			OnConflictColumns(postdeletion.FieldScheduledPostID, postdeletion.FieldKey).
 			DoNothing().
 			Exec(ctx); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
 	}
-	rows, err := r.client.PostDeletion.Query().
-		Where(postdeletion.ScheduledPostID(postID)).
+	rows, err := tx.PostDeletion.Query().
+		Where(postdeletion.OrganizationID(organizationID), postdeletion.ScheduledPostID(postID)).
 		Select(postdeletion.FieldKey, postdeletion.FieldStatus).
 		All(ctx)
 	if err != nil {
@@ -109,6 +128,50 @@ func (r *Repository) PlanDeletion(ctx context.Context, organizationID, postID, r
 		OrganizationID: organizationID, PostID: postID, DestinationID: connection.ExternalAccountID,
 		Platform: connection.Platform, SecretReference: connection.SecretReference, Parts: parts,
 	}, nil
+}
+
+// cancelDependentQuotes runs with the published source locked. Retain all
+// delivery evidence and stop only jobs the worker has not yet claimed.
+func cancelDependentQuotes(ctx context.Context, tx *ent.Tx, org, sourceID string) error {
+	if err := cancelPendingCrossAccountQuotes(ctx, tx, org, sourceID, "Source post was removed."); err != nil {
+		return err
+	}
+	children, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(org),
+		crossaccountquote.RootScheduledPostID(sourceID), crossaccountquote.StatusEQ(crossaccountquote.StatusSCHEDULED),
+		crossaccountquote.ChildScheduledPostIDNotNil()).Select(crossaccountquote.FieldChildScheduledPostID).Strings(ctx)
+	if err != nil || len(children) == 0 {
+		return err
+	}
+	if err := lockCancellationDrafts(ctx, tx, org, children); err != nil {
+		return err
+	}
+	// A calendar move may have replaced a post while we waited for the
+	// draft lock. Resolve the current links again in the conditional write.
+	var cancelled, drafts []string
+	err = tx.PlatformQuery(ctx, `UPDATE scheduled_post p SET status='CANCELLED', "updatedAt"=now()
+		FROM cross_account_quote q WHERE q."organizationId"=$1 AND p."organizationId"=$1
+		AND q."rootScheduledPostId"=$2 AND q.status='SCHEDULED' AND p.status='SCHEDULED'
+		AND p.id=q."childScheduledPostId" AND p."channelConnectionId"=q."quoteChannelConnectionId"
+		AND p."socialSetId"=q."quoteSocialSetId" RETURNING p.id, p."contentDraftId"`,
+		[]any{org, sourceID}, func(row entsql.ColumnScanner) error {
+			var id string
+			var draft sql.NullString
+			if err := row.Scan(&id, &draft); err != nil {
+				return err
+			}
+			cancelled = append(cancelled, id)
+			if draft.Valid {
+				drafts = append(drafts, draft.String)
+			}
+			return nil
+		})
+	if err != nil {
+		return err
+	}
+	if err := CancelQuoteLinks(ctx, tx, org, cancelled); err != nil {
+		return err
+	}
+	return reopenCancelledDrafts(ctx, tx, org, drafts)
 }
 
 // deletionParts orders what Shots published for a post. A repost that its

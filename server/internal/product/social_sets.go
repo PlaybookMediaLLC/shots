@@ -1336,6 +1336,9 @@ func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.
 	if count != len(cancelled) {
 		return nil, publishing.ErrConflict
 	}
+	if err := publishing.CancelQuoteLinks(ctx, tx, actor.OrganizationID, cancelled); err != nil {
+		return nil, err
+	}
 	if err := tx.OutboxEvent.CreateBulk(activityCreates...).Exec(ctx); err != nil {
 		return nil, err
 	}

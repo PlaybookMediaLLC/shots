@@ -106,6 +106,9 @@ func (c *Configuration) RetryContentDraftPost(ctx context.Context, actor Actor, 
 	default:
 		return nil, conflict("Only a failed post is retried; this one is " + strings.ToLower(string(post.Status)) + ".")
 	}
+	if err := checkQuoteRetry(ctx, tx, post); err != nil {
+		return nil, err
+	}
 	// Retries count from the original post: a retry of a retry is the next one.
 	original := post.IdempotencyKey
 	if index := strings.Index(original, ":retry:"); index >= 0 {
