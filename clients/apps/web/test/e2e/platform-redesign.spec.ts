@@ -25,6 +25,21 @@ test('feedback shows the audience before leaving Shots on desktop and mobile', a
   app,
   page,
 }) => {
+  // Exercise the public iframe protocol without creating live visitor sessions in CI.
+  await page.route('https://app.usealbus.app/api/quills-public/*/widget?*', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<body><button>Loading</button><script>
+        window.addEventListener('message', ({data, source}) => {
+          if (source === parent && data.type === 'quackback:open') document.querySelector('button').textContent = 'Widget opened'
+        })
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') parent.postMessage({type: 'quackback:close'}, '*')
+        })
+        parent.postMessage({type: 'quackback:ready'}, '*')
+      </script></body>`,
+    })
+  )
   await app.open('/home')
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 720 })
@@ -41,6 +56,19 @@ test('feedback shows the audience before leaving Shots on desktop and mobile', a
       'href',
       /\/support\?product=shots$/
     )
+    const frame = dialog.locator('iframe')
+    await expect(frame).toHaveCount(0)
+    const openWidget = dialog.getByRole('button', { name: 'Open feedback widget' })
+    await openWidget.click()
+    await expect(frame).toBeInViewport()
+    await expect(frame.contentFrame().getByText('Widget opened')).toBeVisible()
+    await frame.contentFrame().getByRole('button', { name: 'Widget opened' }).press('Escape')
+    await expect(openWidget).toBeFocused()
+    await openWidget.click()
+    await expect(frame.contentFrame().getByText('Widget opened')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Back to feedback options' }).click()
+    await expect(frame).toHaveCount(0)
+    await expect(openWidget).toBeFocused()
     await dialog.getByRole('link', { name: 'Message support' }).focus()
     await page.keyboard.press('Tab')
     const close = dialog.getByRole('button', { name: 'Close' })

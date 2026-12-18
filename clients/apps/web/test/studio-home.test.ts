@@ -1240,6 +1240,37 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
       assert.equal(link.target, '_blank')
       assert.equal(link.rel, 'noopener noreferrer')
     }
+    assert.equal(dialog.querySelector('iframe'), null)
+    const widgetButton = Array.from(dialog.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Open feedback widget'
+    )
+    assert.ok(widgetButton)
+    act(() => widgetButton.click())
+    const frame = dialog.querySelector('iframe')
+    assert.ok(frame)
+    const url = new URL(frame.src)
+    assert.equal(url.origin, board.origin)
+    assert.equal(url.pathname, '/api/quills-public/5Th51TanAtF33eyTB3O34wYw3gKE7aIR/widget')
+    assert.deepEqual(Array.from(url.searchParams.keys()).sort(), [
+      'boardScope',
+      'boardScope',
+      'hideTab',
+      'hideTab',
+      'inline',
+      'product',
+    ])
+    assert.deepEqual(url.searchParams.getAll('boardScope'), [
+      'board_01ma2y7kb6exwv0wv8j7z4sg55',
+      'board_01ma2y81p8exwv0wvwc5ykp3en',
+    ])
+    assert.equal(url.searchParams.get('product'), 'shots')
+    assert.equal(url.searchParams.get('inline'), '1')
+    assert.deepEqual(url.searchParams.getAll('hideTab'), ['updates', 'help'])
+    assert.equal(frame.getAttribute('referrerpolicy'), 'no-referrer')
+    assert.equal(
+      frame.getAttribute('sandbox'),
+      'allow-scripts allow-forms allow-same-origin allow-popups allow-downloads'
+    )
     const close = dialog.querySelector<HTMLButtonElement>('[data-slot="dialog-close"]')
     assert.ok(close)
     act(() => close.click())
