@@ -417,6 +417,11 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 		if post.Status == scheduledpost.StatusCANCELLED {
 			return nil
 		}
+		if post.ContentDraftID != nil {
+			if err := lockCancellationDrafts(ctx, tx, actor.Organization, []string{post.ID}); err != nil {
+				return err
+			}
+		}
 		now := time.Now().UTC()
 		updated, updateErr := tx.ScheduledPost.Update().Where(
 			scheduledpost.ID(post.ID),
@@ -453,11 +458,23 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 	return post.Unwrap(), nil
 }
 
+// Confirmations and calendar edits lock the draft before the post. Acquire
+// the same locks in order before cancelling posts that can reopen a draft.
+func lockCancellationDrafts(ctx context.Context, tx *ent.Tx, org string, postIDs []string) error {
+	_, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE "organizationId"=$1 AND id IN (
+		SELECT "contentDraftId" FROM scheduled_post WHERE "organizationId"=$1 AND id=ANY($2::text[])
+	) ORDER BY id FOR UPDATE`, org, postIDs)
+	return err
+}
+
 // CancelLinkedQuoteChild stops only an unclaimed quote in the authorized
 // profile. The caller atomically cancels the link and records the audit.
 func CancelLinkedQuoteChild(ctx context.Context, tx *ent.Tx, quote *ent.CrossAccountQuote) error {
 	if quote.ChildScheduledPostID == nil || quote.Status != crossaccountquote.StatusSCHEDULED {
 		return ErrInvalidState
+	}
+	if err := lockCancellationDrafts(ctx, tx, quote.OrganizationID, []string{*quote.ChildScheduledPostID}); err != nil {
+		return err
 	}
 	child, err := tx.ScheduledPost.UpdateOneID(*quote.ChildScheduledPostID).Where(
 		scheduledpost.OrganizationID(quote.OrganizationID),

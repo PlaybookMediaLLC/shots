@@ -689,7 +689,7 @@ func TestWritePublishing(t *testing.T) {
 		}
 		const remote = "urn:li:share:7100000000000123456"
 		const liveURL = "https://www.linkedin.com/feed/update/" + remote + "/"
-		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "large-receipt", "large-detach"} {
+		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "cancel-source", "cancel-child", "large-receipt", "large-detach"} {
 			t.Run(operation, func(t *testing.T) {
 				source := draft(ContentDraftInput{Title: "Linked quote " + operation, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{linkedin, x}})
 				in := CrossAccountQuoteInput{
@@ -773,6 +773,17 @@ func TestWritePublishing(t *testing.T) {
 					}
 					return
 				}
+				if operation == "cancel-source" {
+					root := schedule(linkedin)
+					assertCancellationLockOrder(t, w, source.ID, root, func(ctx context.Context) error {
+						_, err := queue.CancelScheduledPost(ctx, publishing.Actor{Organization: w.org, UserID: owner.UserID, RequestID: owner.RequestID, Type: "USER"}, root)
+						return err
+					})
+					if link := w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID); link.Status != "CANCELLED" {
+						t.Fatalf("pending link survived cancellation: %v", link.Status)
+					}
+					return
+				}
 				root := schedule(linkedin, x)
 				if operation == "restore" {
 					schedule(x)
@@ -845,6 +856,13 @@ func TestWritePublishing(t *testing.T) {
 				case "restore":
 					if child.PublishOptions.QuoteRemoteID != remote {
 						t.Fatalf("wrong quote target %q", child.PublishOptions.QuoteRemoteID)
+					}
+				case "cancel-child":
+					assertCancellationLockOrder(t, w, *child.ContentDraftID, child.ID, func(ctx context.Context) error {
+						return repo.DeleteDraftQuote(ctx, owner, source.ID, q.ID)
+					})
+					if w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), child.ID).Status != "CANCELLED" || w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID).Status != "CANCELLED" {
+						t.Fatal("quote or post survived cancellation")
 					}
 				case "child-unschedule":
 					d := w.db.Client.ContentDraft.GetX(testFixtureCtx(ctx), *child.ContentDraftID)
@@ -1164,4 +1182,46 @@ func kindTarget(kind string) *draftdoc.Target {
 		return &draftdoc.Target{URL: "https://x.com/someone/status/1234567890"}
 	}
 	return nil
+}
+
+// A confirmation owns the draft before locking its post. Wait for cancellation
+// to block on that draft, then verify confirmation can still acquire the post.
+func assertCancellationLockOrder(t *testing.T, w *testWorkspace, draftID, postID string, cancel func(context.Context) error) {
+	t.Helper()
+	ctx, stop := context.WithTimeout(w.ctx, 10*time.Second)
+	defer stop()
+	tx, err := w.db.SQL.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	var pid int
+	if err := tx.QueryRowContext(ctx, `SELECT pg_backend_pid() FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, draftID, w.org).Scan(&pid); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cancel(ctx) }()
+	for {
+		var waiting bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted AND $1=ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("cancellation did not wait for the draft: %v", err)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT id FROM scheduled_post WHERE id=$1 AND "organizationId"=$2 FOR UPDATE NOWAIT`, postID, w.org); err != nil {
+		t.Errorf("cancellation locked the post before the draft: %v", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("cancellation failed: %v", err)
+	}
 }

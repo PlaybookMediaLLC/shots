@@ -650,6 +650,16 @@
       "goldenPaths": ["GP-07", "GP-09"],
       "invariants": ["INV-01", "INV-07"],
       "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-51",
+      "title": "Quote cancellation and confirmation acquire rows in a consistent order",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Cancelling either a source or a quote child could lock the post first, then block on a draft owned by a confirmation waiting for the post.",
+      "systemicFix": "Lock owning drafts before their posts. Check both cancellation paths with concurrent PostgreSQL transactions.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
     }
   ]
 }
