@@ -43,7 +43,7 @@ export function ScopeBadge({ scopes }: { scopes: WorkspaceCredential['scopes'] }
       </TooltipTrigger>
       <TooltipContent className="max-w-xs space-y-1 p-2.5 text-xs">
         <p className="font-medium">Granted scopes</p>
-        <p className="font-mono text-[11px] opacity-90">{summary.scopes.join(', ')}</p>
+        <p className="font-mono text-label opacity-90">{summary.scopes.join(', ')}</p>
       </TooltipContent>
     </Tooltip>
   )

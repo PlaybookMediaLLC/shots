@@ -434,7 +434,7 @@ function ScimForm({
 
 function ScimTokenNotice({ onDismiss, token }: { onDismiss: () => void; token: string }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-500/20">
+    <div className="flex flex-col gap-3 rounded-card bg-success/5 p-5 ring-1 ring-success/20">
       <p className="text-sm font-medium text-foreground">
         Copy this SCIM token now. It cannot be shown again.
       </p>
@@ -467,12 +467,12 @@ function ScimList({
     )
   return providers.map((provider) => (
     <div className="flex items-center gap-4 px-5 py-4" key={provider.id}>
-      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emerald-500" />
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
       <span className="min-w-0 flex-1 truncate font-mono text-sm text-foreground">
         {provider.providerId}
       </span>
       <Button
-        className="text-red-700 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+        className="text-danger hover:text-danger"
         disabled={disabled || isDeleting === provider.id}
         onClick={() => void onDelete(provider)}
         size="sm"

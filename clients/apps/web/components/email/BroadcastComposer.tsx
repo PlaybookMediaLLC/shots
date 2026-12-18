@@ -228,12 +228,12 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
           <div aria-label="Loading email audience" className="grid gap-6" role="status">
             <div className="grid gap-3 sm:grid-cols-3">
               {Array.from({ length: 3 }, (_, i) => (
-                <Skeleton className="h-[88px] w-full rounded-[14.4px]" key={i} />
+                <Skeleton className="h-[88px] w-full rounded-card" key={i} />
               ))}
             </div>
             <div className="grid gap-8 xl:grid-cols-12">
-              <Skeleton className="h-96 w-full rounded-[14.4px] xl:col-span-7" />
-              <Skeleton className="h-96 w-full rounded-[14.4px] xl:col-span-5" />
+              <Skeleton className="h-96 w-full rounded-card xl:col-span-7" />
+              <Skeleton className="h-96 w-full rounded-card xl:col-span-5" />
             </div>
           </div>
         ) : loadError ? (
@@ -249,7 +249,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
           <div className="flex flex-col gap-8">
             {/* Compact 3-metric overview strip */}
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Active subscribers</span>
                   <Pill tone={reach > 0 ? 'green' : 'gray'}>
@@ -259,7 +259,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                 <p className="text-heading font-medium text-foreground">{reach}</p>
               </div>
 
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Release broadcasts</span>
                   <span className="text-caption text-muted-foreground">Atomic queue</span>
@@ -267,7 +267,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                 <p className="text-heading font-medium text-foreground">{announcements.length}</p>
               </div>
 
-              <div className="flex flex-col justify-between gap-2 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
+              <div className="flex flex-col justify-between gap-2 rounded-card border border-border bg-[var(--platform-group,var(--card))] px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="platform-eyebrow">Deliverability guard</span>
                   <Pill tone="blue">1-click opt-out</Pill>
@@ -318,7 +318,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                     </div>
 
                     {showAiDesigner ? (
-                      <div className="border-b border-[var(--divider,var(--border))] bg-muted/10">
+                      <div className="border-b border-divider bg-muted/10">
                         <EmailOpenUiDesigner
                           onApplyDraft={(draft) => {
                             updateSubject(draft.subject)
@@ -330,7 +330,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                     ) : null}
 
                     <form
-                      className="flex flex-col divide-y divide-[var(--divider,var(--border))]"
+                      className="flex flex-col divide-y divide-divider"
                       onSubmit={sendBroadcast}
                     >
                       <div className="grid gap-1.5 px-4 py-3.5">
@@ -416,7 +416,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                     title="Recent broadcasts"
                   >
                     <Group>
-                      <ul className="divide-y divide-[var(--divider,var(--border))]">
+                      <ul className="divide-y divide-divider">
                         {announcements.map((item) => (
                           <li
                             className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-muted/25"
@@ -503,7 +503,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                         </p>
                       </div>
                     ) : (
-                      <ul className="max-h-[420px] divide-y divide-[var(--divider,var(--border))] overflow-y-auto">
+                      <ul className="max-h-[420px] divide-y divide-divider overflow-y-auto">
                         {subscribers.map((sub) => {
                           const initial = initialFor(sub.name, sub.email)
                           return (

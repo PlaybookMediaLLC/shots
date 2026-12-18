@@ -94,7 +94,7 @@ export function WorkspaceDeletionRecovery({
 
   return (
     <section className="mx-auto mt-16 max-w-xl rounded-lg border border-destructive/30 bg-card p-6">
-      <h1 className="text-xl font-semibold">Workspace deletion is scheduled</h1>
+      <h1 className="text-heading text-foreground">Workspace deletion is scheduled</h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
         Workspace access is suspended until you restore it. Data will be purged after{' '}
         {new Date(scheduledFor).toLocaleString()}.

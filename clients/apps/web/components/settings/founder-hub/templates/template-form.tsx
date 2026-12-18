@@ -268,7 +268,7 @@ export function TemplateForm({
             className={cn([
               'text-muted-foreground shrink-0 hover:text-foreground',
               isDefault
-                ? 'text-emerald-600 hover:bg-transparent hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300'
+                ? 'text-success hover:bg-transparent hover:text-success'
                 : null,
             ])}
           >

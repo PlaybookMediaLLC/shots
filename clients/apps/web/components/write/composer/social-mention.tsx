@@ -92,7 +92,11 @@ function SocialMentionInput(props: PlateElementProps) {
           ? 'Looking up account…'
           : (current.error ?? 'No matching account. Escape keeps your text.')
   return (
-    <PlateElement {...props} as="span" className="rounded-sm bg-accent px-0.5 text-accent-foreground">
+    <PlateElement
+      {...props}
+      as="span"
+      className="rounded-sm bg-accent px-0.5 text-accent-foreground"
+    >
       <InlineCombobox
         element={props.element}
         trigger="@"
@@ -156,8 +160,8 @@ function SocialMentionElement(props: PlateElementProps) {
       as="span"
       attributes={{ ...props.attributes, contentEditable: false, draggable: true }}
       className={cn(
-        'mx-0.5 inline-flex items-baseline gap-1 rounded-md bg-sky-400/10 px-1 align-baseline text-sky-700 dark:text-sky-200',
-        selected && 'ring-2 ring-sky-400/60'
+        'mx-0.5 inline-flex items-baseline gap-1 rounded-md bg-info/10 px-1 align-baseline text-info',
+        selected && 'ring-2 ring-info/60'
       )}
     >
       <span

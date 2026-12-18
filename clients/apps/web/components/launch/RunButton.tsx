@@ -4,6 +4,7 @@ import { SpinnerGapIcon as LoaderCircle } from '@phosphor-icons/react/dist/ssr/S
 import { useRouter } from 'next/navigation'
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { InlineError } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { cn } from '@/lib/utils'
@@ -156,14 +157,7 @@ export function RunButton({
           </Button>
         ) : null}
       </div>
-      {error ? (
-        <p
-          className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError>{error}</InlineError> : null}
     </div>
   )
 }

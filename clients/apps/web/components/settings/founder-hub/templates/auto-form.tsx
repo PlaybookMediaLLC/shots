@@ -163,7 +163,7 @@ export function AutoFormatForm({
             className={cn([
               'text-muted-foreground shrink-0 hover:text-foreground',
               isDefault
-                ? 'text-emerald-600 hover:bg-transparent hover:text-emerald-700 disabled:opacity-100 dark:text-emerald-400 dark:hover:text-emerald-300'
+                ? 'text-success hover:bg-transparent hover:text-success disabled:opacity-100'
                 : null,
             ])}
             onClick={() => {
@@ -252,7 +252,7 @@ export function AutoFormatForm({
         <div className="flex w-full flex-col gap-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-lg font-semibold">
+              <h1 className="text-heading text-foreground">
                 <_Trans
                   {
                     /*i18n*/
@@ -328,7 +328,7 @@ export function AutoFormatForm({
             <div className="flex flex-col gap-5">
               <form.Field name="format">
                 {(field) => (
-                  <div className="border-border bg-card overflow-hidden rounded-2xl border">
+                  <div className="border-border bg-card overflow-hidden rounded-card border">
                     <Textarea
                       aria-label={_t(
                         /*i18n*/

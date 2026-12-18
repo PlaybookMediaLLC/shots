@@ -87,10 +87,7 @@ export function VersionOptionsBar({
   if (capabilities.thread) {
     tools.push(
       <Button
-        className={cn(
-          button,
-          options.numbering?.enabled && 'border-sky-400/40 text-sky-700 dark:text-sky-200'
-        )}
+        className={cn(button, options.numbering?.enabled && 'border-info/40 text-info')}
         disabled={readOnly}
         key="numbering"
         onClick={() => setDialog('numbering')}
@@ -121,10 +118,7 @@ export function VersionOptionsBar({
   if (capabilities.settings.community) {
     tools.push(
       <Button
-        className={cn(
-          button,
-          options.community && 'border-sky-400/40 text-sky-700 dark:text-sky-200'
-        )}
+        className={cn(button, options.community && 'border-info/40 text-info')}
         disabled={readOnly}
         key="community"
         onClick={() => setDialog('community')}
@@ -395,7 +389,7 @@ export function NumberingDialog({
                   className={cn(
                     'rounded-md border px-2 py-1 text-xs',
                     current.style === style
-                      ? 'border-sky-400/60 text-foreground'
+                      ? 'border-info/60 text-foreground'
                       : 'border-border text-muted-foreground'
                   )}
                   key={style}
@@ -555,7 +549,7 @@ export function FinisherDialog({
             <Label className="grid gap-1 text-xs text-muted-foreground">
               <span className="flex justify-between">
                 Text
-                <span className={cn(count > limit && 'text-red-700 dark:text-red-300')}>
+                <span className={cn(count > limit && 'text-danger')}>
                   {count}/{limit}
                 </span>
               </span>
@@ -624,9 +618,7 @@ export function FinisherDialog({
                     <p className="flex items-center justify-between text-sm text-foreground">
                       {item.name}
                       {item.quoteFirstPost ? (
-                        <span className="text-label text-sky-700 dark:text-sky-300">
-                          quotes the first post
-                        </span>
+                        <span className="text-label text-info">quotes the first post</span>
                       ) : null}
                     </p>
                     <FinisherPreview quoteFirstPost={item.quoteFirstPost} text={item.text} />
@@ -650,7 +642,7 @@ export function FinisherDialog({
                         Edit
                       </Button>
                       <Button
-                        className="text-red-700 dark:text-red-300"
+                        className="text-danger"
                         disabled={busy}
                         onClick={() => void remove(item.id)}
                         size="sm"
@@ -739,9 +731,7 @@ function CommunityDialog({
           />
         </Label>
         {value && !id ? (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
-            Use a community’s URL or its numeric id.
-          </p>
+          <p className="text-xs text-warning">Use a community’s URL or its numeric id.</p>
         ) : null}
         {setId ? (
           <form
@@ -777,7 +767,7 @@ function CommunityDialog({
               </Button>
             </div>
             {error ? (
-              <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+              <p role="alert" className="text-xs text-danger">
                 {error}
               </p>
             ) : null}
@@ -870,7 +860,7 @@ function FirstComment({
         <Button
           className={cn(
             'h-8 rounded-md border border-border px-3 text-ui text-muted-foreground hover:text-foreground',
-            value && 'border-sky-400/40 text-sky-700 dark:text-sky-200'
+            value && 'border-info/40 text-info'
           )}
           disabled={readOnly}
           size={null}
@@ -938,8 +928,8 @@ function PdfDocument({
       <Button
         className={cn(
           'h-8 rounded-md border border-border px-3 text-ui text-muted-foreground hover:text-foreground',
-          document && 'border-sky-400/40 text-sky-700 dark:text-sky-200',
-          state === 'failed' && 'border-red-400/40 text-red-700 dark:text-red-200'
+          document && 'border-info/40 text-info',
+          state === 'failed' && 'border-danger/40 text-danger'
         )}
         disabled={readOnly || state === 'uploading'}
         onClick={() => (document ? setPreview(true) : input.current?.click())}
@@ -988,7 +978,7 @@ function PdfDocument({
             </Label>
             <DialogFooter>
               <Button
-                className="mr-auto text-red-700 dark:text-red-300"
+                className="mr-auto text-danger"
                 onClick={() => {
                   onChange(undefined)
                   setPreview(false)

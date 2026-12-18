@@ -55,7 +55,7 @@ export function SaveStatus({ state }: { state: SaveState }) {
       aria-live="polite"
       className={cn(
         'min-w-16 text-xs',
-        state === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'
+        state === 'error' ? 'text-danger' : 'text-muted-foreground'
       )}
       role="status"
     >

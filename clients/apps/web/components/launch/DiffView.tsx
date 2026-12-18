@@ -34,17 +34,11 @@ export function DiffView({
             part.type === 'equal' ? (
               <span key={index}>{part.text}</span>
             ) : part.type === 'insert' ? (
-              <ins
-                className="rounded-sm bg-emerald-500/15 text-emerald-700 dark:text-emerald-200 no-underline"
-                key={index}
-              >
+              <ins className="rounded-sm bg-success/15 text-success no-underline" key={index}>
                 {part.text}
               </ins>
             ) : (
-              <del
-                className="rounded-sm bg-red-500/10 text-red-700/80 dark:text-red-300/80"
-                key={index}
-              >
+              <del className="rounded-sm bg-danger/10 text-danger/80" key={index}>
                 {part.text}
               </del>
             )

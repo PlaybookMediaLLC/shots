@@ -47,7 +47,7 @@ export function PublicSubscribeForm({ name, slug }: { name: string; slug: string
     return (
       <div
         aria-live="polite"
-        className="flex items-center gap-3 rounded-[14.4px] border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-emerald-800 dark:text-emerald-200"
+        className="flex items-center gap-3 rounded-card border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-emerald-800 dark:text-emerald-200"
         role="status"
       >
         <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -58,7 +58,7 @@ export function PublicSubscribeForm({ name, slug }: { name: string; slug: string
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-[14.4px] border border-border bg-card p-5"
+      className="flex flex-col gap-4 rounded-card border border-border bg-card p-5"
       onSubmit={submit}
     >
       <div>

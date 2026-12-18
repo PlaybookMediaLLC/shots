@@ -129,7 +129,7 @@ export function ExperimentalSettings({ canManage }: { canManage: boolean }) {
   if (query.isPending) return <p className="text-sm text-muted-foreground">Loading experiments…</p>
   if (query.isError) {
     return (
-      <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+      <p className="text-sm text-danger" role="alert">
         {settingsErrorMessage(query.error)}
       </p>
     )

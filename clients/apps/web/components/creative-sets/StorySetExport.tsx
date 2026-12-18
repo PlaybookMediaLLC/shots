@@ -206,7 +206,11 @@ export function StorySetExport({
       if (assets.length > 0) {
         const draft = await draftsApi.create({
           assetIds: assets.map((asset) => asset.id),
-          body: [postBreak(), { type: 'p', children: [{ text: '' }] }, ...assets.map(draftAssetNode)],
+          body: [
+            postBreak(),
+            { type: 'p', children: [{ text: '' }] },
+            ...assets.map(draftAssetNode),
+          ],
         })
         onClose()
         router.push(`/publish/${encodeURIComponent(draft.id)}`)
@@ -240,7 +244,7 @@ export function StorySetExport({
           {items.map((item) => (
             <article
               key={item.outputId}
-              className="min-w-0 overflow-hidden rounded-xl border bg-foreground/[0.02]"
+              className="min-w-0 overflow-hidden rounded-card border bg-foreground/[0.02]"
             >
               <h3 className="truncate px-4 pt-4 text-ui-lg font-medium" title={item.name}>
                 {

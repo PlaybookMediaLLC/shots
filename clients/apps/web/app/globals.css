@@ -80,6 +80,47 @@
   --canvas-control-surface: #ffffff;
   --canvas-selection: #3b82f6;
   --canvas-destructive: #ef4444;
+
+  /* Console design tokens. Primary actions stay black and white; the brand
+     blue (Typefully's #1880f5) marks focus, links, selection and the one
+     hero action. Status colours each come as text and a soft fill. */
+  --brand: #1880f5;
+  --brand-hover: #0f6fdc;
+  --brand-foreground: #ffffff;
+  --brand-text: #0b63c9; /* 5:1 on white, for links and small text */
+  --brand-subtle: color-mix(in srgb, var(--brand) 10%, transparent);
+  --success: #007e50;
+  --success-subtle: color-mix(in srgb, var(--success) 10%, transparent);
+  --warning: #a35200;
+  --warning-subtle: color-mix(in srgb, #f59e0b 14%, transparent);
+  --danger: #d11a28;
+  --danger-subtle: color-mix(in srgb, var(--danger) 9%, transparent);
+  --info: var(--brand-text);
+  --info-subtle: var(--brand-subtle);
+  --fg-tertiary: #8f8f8f;
+  --divider: #f0f0f0;
+  --border-strong: color-mix(in srgb, var(--foreground) 22%, transparent);
+  --surface-hover: color-mix(in srgb, var(--foreground) 4.5%, transparent);
+  --surface-active: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --radius-control: 6px;
+  --radius-row: 8px;
+  --radius-menu: 10px;
+  --radius-card: 12px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 36px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 160ms;
+  --duration-slow: 240ms;
+  --z-sticky: 10;
+  --z-assistant: 30;
+  --z-floating: 40;
+  --z-header: 50;
+  --z-overlay: 100;
+  --z-toast: 150;
+  --z-progress: 200;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px -4px rgb(0 0 0 / 12%);
 }
 
 /* Polar-style product surfaces, matching the marketing site. */
@@ -145,6 +186,23 @@
   --card-edge-shadow: 0 1px 2px 0 rgba(255, 255, 255, 0.05);
   --preview-ambient-glow: rgba(255, 255, 255, 0.04);
   --preview-shell-shadow: 0 1px 2px rgba(255, 255, 255, 0.04), 0 24px 64px rgba(0, 0, 0, 0.45);
+
+  --brand: #2f8cff;
+  --brand-hover: #4d9dff;
+  --brand-foreground: #ffffff;
+  --brand-text: #5aa5ff;
+  --brand-subtle: color-mix(in srgb, var(--brand) 16%, transparent);
+  --success: #4ade9b;
+  --success-subtle: color-mix(in srgb, var(--success) 13%, transparent);
+  --warning: #fbbf4d;
+  --warning-subtle: color-mix(in srgb, var(--warning) 13%, transparent);
+  --danger: #ff6159;
+  --danger-subtle: color-mix(in srgb, var(--danger) 14%, transparent);
+  --fg-tertiary: #737373;
+  --divider: #1a1a1a;
+  --surface-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --surface-active: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --shadow-float: 0 0 0 1px rgb(255 255 255 / 6%), 0 12px 32px -6px rgb(0 0 0 / 70%);
 }
 
 @theme inline {
@@ -180,6 +238,24 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-brand-subtle: var(--brand-subtle);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-tertiary: var(--fg-tertiary);
+  --color-divider: var(--divider);
+  --color-border-strong: var(--border-strong);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
@@ -189,6 +265,10 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-control: var(--radius-control);
+  --radius-row: var(--radius-row);
+  --radius-menu: var(--radius-menu);
+  --radius-card: var(--radius-card);
 
   --shadow-2xs: var(--shadow-2xs);
   --shadow-xs: var(--shadow-xs);
@@ -199,6 +279,9 @@
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
   --shadow-popover: var(--shadow-popover);
+  --shadow-float: var(--shadow-float);
+
+  --ease-standard: var(--ease-standard);
 
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -536,16 +619,18 @@
   }
 }
 
-/* Keep every scroll container usable without drawing native scrollbar chrome. */
-html,
-html * {
-  scrollbar-width: none !important;
+/* Marketing and editor surfaces draw no native scrollbar chrome. The signed-in
+   console keeps thin, themed scrollbars (platform-shell.css) so mouse users
+   can see and grab them. */
+html:not(:has([data-platform-variant='page'])),
+html:not(:has([data-platform-variant='page'])) * {
+  scrollbar-width: none;
 }
-html::-webkit-scrollbar,
-html *::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+html:not(:has([data-platform-variant='page']))::-webkit-scrollbar,
+html:not(:has([data-platform-variant='page'])) *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .react-flow__attribution {

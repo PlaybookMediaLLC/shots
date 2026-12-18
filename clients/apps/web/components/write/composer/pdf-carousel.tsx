@@ -1,13 +1,21 @@
 'use client'
 
 import * as React from 'react'
+import { InlineError } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { assetContentUrl } from '@/lib/editor/services'
 
 /** LinkedIn's limit on a document's pages. */
 const PAGE_LIMIT = 300
 
-type Loaded = { count: number; destroy: () => Promise<void>; render: (page: number, canvas: HTMLCanvasElement) => { promise: Promise<void>; cancel: () => void } }
+type Loaded = {
+  count: number
+  destroy: () => Promise<void>
+  render: (
+    page: number,
+    canvas: HTMLCanvasElement
+  ) => { promise: Promise<void>; cancel: () => void }
+}
 
 /** Open a PDF with pdf.js, loaded on first use; its worker ships beside the app. */
 async function openPdf(url: string): Promise<Loaded> {
@@ -25,17 +33,23 @@ async function openPdf(url: string): Promise<Loaded> {
       let cancelled = false
       let task: ReturnType<Awaited<ReturnType<typeof document.getPage>>['render']> | undefined
       const promise = (async () => {
-      const loaded = await document.getPage(page)
-      if (cancelled) return
-      const viewport = loaded.getViewport({ scale: 1 })
-      const scale = Math.min(2, 640 / viewport.width)
-      const scaled = loaded.getViewport({ scale })
-      canvas.width = scaled.width
-      canvas.height = scaled.height
-      task = loaded.render({ canvas, viewport: scaled })
-      await task.promise
+        const loaded = await document.getPage(page)
+        if (cancelled) return
+        const viewport = loaded.getViewport({ scale: 1 })
+        const scale = Math.min(2, 640 / viewport.width)
+        const scaled = loaded.getViewport({ scale })
+        canvas.width = scaled.width
+        canvas.height = scaled.height
+        task = loaded.render({ canvas, viewport: scaled })
+        await task.promise
       })()
-      return { promise, cancel: () => { cancelled = true; task?.cancel() } }
+      return {
+        promise,
+        cancel: () => {
+          cancelled = true
+          task?.cancel()
+        },
+      }
     },
   }
 }
@@ -57,7 +71,11 @@ export function PdfCarousel({ assetId }: { assetId: string }) {
     setPdf(null)
     setError(null)
     openPdf(assetContentUrl(assetId))
-      .then((loaded) => { opened = loaded; if (current) setPdf(loaded); else void loaded.destroy() })
+      .then((loaded) => {
+        opened = loaded
+        if (current) setPdf(loaded)
+        else void loaded.destroy()
+      })
       .catch(
         () =>
           current && setError('This PDF could not be read. Upload it again, or use another file.')
@@ -71,21 +89,29 @@ export function PdfCarousel({ assetId }: { assetId: string }) {
     if (!pdf || !canvas.current) return
     let active = true
     const task = pdf.render(page, canvas.current)
-    task.promise.catch(() => { if (active) setError(`Page ${page} could not be drawn.`) })
-    return () => { active = false; task.cancel() }
+    task.promise.catch(() => {
+      if (active) setError(`Page ${page} could not be drawn.`)
+    })
+    return () => {
+      active = false
+      task.cancel()
+    }
   }, [page, pdf])
   if (error) {
-    return (
-      <p className="rounded-lg border border-red-400/30 p-3 text-sm text-red-700 dark:text-red-200" role="alert">
-        {error}
-      </p>
-    )
+    return <InlineError>{error}</InlineError>
   }
   return (
     <div className="grid gap-2" data-testid="pdf-carousel">
       <div className="relative mx-auto w-full max-w-md overflow-hidden rounded-lg bg-foreground/5">
-        {pdf ? null : <p className="p-8 text-center text-sm text-muted-foreground">Reading the PDF…</p>}
-        <canvas aria-label={`Document preview, page ${page}. Use the original PDF for selectable text.`} className="block w-full" ref={canvas} role="img" />
+        {pdf ? null : (
+          <p className="p-8 text-center text-sm text-muted-foreground">Reading the PDF…</p>
+        )}
+        <canvas
+          aria-label={`Document preview, page ${page}. Use the original PDF for selectable text.`}
+          className="block w-full"
+          ref={canvas}
+          role="img"
+        />
         {pdf ? (
           <>
             {/* Where LinkedIn draws the page counter and the next arrow. */}

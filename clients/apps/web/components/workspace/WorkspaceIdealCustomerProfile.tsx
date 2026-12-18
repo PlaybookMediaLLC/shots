@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { SettingsSaveBar } from '@/components/settings/SettingsSaveBar'
 import { useUnsavedSettings } from '@/components/settings/useUnsavedSettings'
-import { Group, Row, Section } from '@/components/platform-ui'
+import { Group, Row, RowsSkeleton, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -242,7 +242,7 @@ export function WorkspaceIdealCustomerProfile({ canManage }: { canManage: boolea
       ) : null}
       {profile === undefined ? (
         error ? null : (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <RowsSkeleton label="Loading…" />
         )
       ) : (
         <IdealCustomerProfileForm

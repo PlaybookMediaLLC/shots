@@ -172,7 +172,7 @@ function VisualCard({
   const approved = visual.approvedVariant !== null
   const changed = approved && visual.approvedVariant?.sourceAssetId !== visual.renderedAssetId
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl bg-foreground/[0.02] ring-1 ring-foreground/[0.08]">
+    <li className="flex flex-col overflow-hidden rounded-card bg-foreground/[0.02] ring-1 ring-foreground/[0.08]">
       <div className="grid place-items-center bg-[radial-gradient(circle_at_center,#1a1a1a,#0c0c0c)] p-3">
         {visual.image?.url ? (
           // Signed, short-lived tenant URLs: next/image would cache them past expiry.
@@ -308,7 +308,7 @@ function PlanAssetVisuals({
 }) {
   if (visuals.length === 0) {
     return (
-      <p className="rounded-xl bg-foreground/[0.015] px-5 py-6 text-center text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
+      <p className="rounded-card bg-foreground/[0.015] px-5 py-6 text-center text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
         Nothing made for this asset yet.
       </p>
     )
@@ -389,7 +389,7 @@ function Captures({ captures }: { captures: BoardCapture[] }) {
     <Accordion type="single" collapsible>
       <AccordionItem
         value="details"
-        className="group/captures rounded-2xl bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
+        className="group/captures rounded-card bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
       >
         <AccordionTrigger className="[&>svg:last-child]:hidden flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">

@@ -40,7 +40,7 @@ export function LengthCounter({
     <p
       className={cn(
         'ml-auto text-xs tabular-nums',
-        length > limit ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'
+        length > limit ? 'text-danger' : 'text-muted-foreground'
       )}
     >
       {length} / {limit} characters
@@ -171,10 +171,7 @@ export function PostEditor({
   return (
     <div className="flex flex-col gap-3">
       {editResetsApproval(post.status) ? (
-        <p
-          className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
-          role="note"
-        >
+        <p className="rounded-lg bg-warning/10 px-3 py-2 text-sm text-warning" role="note">
           Editing sends this post back to draft. It needs approval again before it publishes.
         </p>
       ) : null}
@@ -219,13 +216,11 @@ export function PostEditor({
       </div>
       {state.kind === 'stale' ? (
         <div
-          className="flex flex-col gap-3 rounded-xl bg-amber-500/[0.06] px-4 py-3 ring-1 ring-amber-500/20"
+          className="flex flex-col gap-3 rounded-card bg-warning/[0.06] px-4 py-3 ring-1 ring-warning/20"
           role="alert"
         >
           <div>
-            <p className="text-ui-lg font-medium text-amber-700 dark:text-amber-300">
-              This post changed elsewhere
-            </p>
+            <p className="text-ui-lg font-medium text-warning">This post changed elsewhere</p>
             <p className="mt-0.5 text-xs text-foreground/65">
               Your text is not saved yet. Keep yours to replace theirs, or reload theirs and drop
               your edit.
@@ -263,8 +258,8 @@ export function PostEditor({
         </div>
       ) : null}
       {state.kind === 'prohibited' ? (
-        <div className="rounded-xl bg-red-500/[0.06] px-4 py-3 ring-1 ring-red-500/20" role="alert">
-          <p className="text-ui-lg font-medium text-red-700 dark:text-red-300">
+        <div className="rounded-card bg-danger/[0.06] px-4 py-3 ring-1 ring-danger/20" role="alert">
+          <p className="text-ui-lg font-medium text-danger">
             Not saved: this post uses {state.matches.length === 1 ? 'a term' : 'terms'} your brand
             never uses
           </p>
@@ -282,7 +277,7 @@ export function PostEditor({
       ) : null}
       {state.kind === 'failed' ? (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger"
           role="alert"
         >
           <span>Not saved: {state.message} Your text is kept.</span>

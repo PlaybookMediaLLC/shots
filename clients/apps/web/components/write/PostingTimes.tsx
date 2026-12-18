@@ -66,7 +66,7 @@ export function PostingTimes({
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-6" data-testid="posting-times">
       <header>
-        <h1 className="text-xl font-semibold">Best times to post</h1>
+        <h1 className="text-heading text-foreground">Best times to post</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {set.name} · {set.timeZone} · last 90 days · {measured} measured posts
         </p>
@@ -92,12 +92,12 @@ export function PostingTimes({
           )
           return (
             <section
-              className="rounded-xl border p-4"
+              className="rounded-card border p-4"
               key={weekday}
               aria-label={`${DAYS[weekday]} engagement`}
             >
               <div className="flex items-center justify-between">
-                <h2 className="font-medium">{DAYS[weekday]}</h2>
+                <h2 className="text-ui-lg font-medium text-foreground">{DAYS[weekday]}</h2>
                 <Button
                   size="sm"
                   variant="outline"

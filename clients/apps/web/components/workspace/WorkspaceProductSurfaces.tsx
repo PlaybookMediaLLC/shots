@@ -468,7 +468,7 @@ function SurfaceRow({
             )}
           </p>
           {surface.lastCaptureFailureCode ? (
-            <p className="text-xs text-red-700 dark:text-red-300" role="status">
+            <p className="text-xs text-danger" role="status">
               {captureFailureMessage(surface.lastCaptureFailureCode)}
             </p>
           ) : null}

@@ -49,7 +49,14 @@ import type {
   PlatformVersions,
   VersionOptions,
 } from '@/lib/write/document'
-import { bodyPosts, forkVersion, mainAfterToggle, primaryChanged, resyncVersion, versionFor } from '@/lib/write/versions'
+import {
+  bodyPosts,
+  forkVersion,
+  mainAfterToggle,
+  primaryChanged,
+  resyncVersion,
+  versionFor,
+} from '@/lib/write/versions'
 import { POST_COLUMN } from '@/components/drafts/layout'
 import { platformRefusal } from '@/lib/write/platform-rules'
 import { cn } from '@/lib/utils'
@@ -156,21 +163,21 @@ export function PlatformTabs({
                 {mode === 'primary' ? (
                   <span className="text-label text-muted-foreground">Main</span>
                 ) : own ? (
-                  <span className="rounded-full bg-amber-400/15 px-1.5 text-label text-amber-700 dark:text-amber-200">
+                  <span className="rounded-full bg-warning/15 px-1.5 text-label text-warning">
                     Own text
                   </span>
                 ) : null}
                 {over.includes(channel) ? (
                   <span
                     aria-label="Over its character limit"
-                    className="size-1.5 rounded-full bg-red-500"
+                    className="size-1.5 rounded-full bg-danger"
                     data-testid={`platform-over-${channel}`}
                     role="img"
                   />
                 ) : blocked.includes(channel) ? (
                   <span
                     aria-label="Needs a fix before it can publish"
-                    className="size-1.5 rounded-full bg-red-500"
+                    className="size-1.5 rounded-full bg-danger"
                     data-testid={`platform-blocked-${channel}`}
                     role="img"
                   />
@@ -179,7 +186,7 @@ export function PlatformTabs({
                   <span className="text-label text-muted-foreground">· not connected</span>
                 ) : null}
                 {account && account.health !== 'connected' ? (
-                  <span className="text-amber-700 dark:text-amber-300" title={healthLabel(account.health)}>
+                  <span className="text-warning" title={healthLabel(account.health)}>
                     <WarningIcon aria-label={healthLabel(account.health)} className="size-3.5" />
                   </span>
                 ) : null}
@@ -240,7 +247,7 @@ export function OptionsChip({
       aria-expanded={open}
       className={cn(
         'h-auto min-h-8 max-w-full gap-1.5 text-ui whitespace-normal text-left',
-        blocked && 'text-amber-700 dark:text-amber-300'
+        blocked && 'text-warning'
       )}
       data-testid="options-chip"
       onClick={onClick}
@@ -248,7 +255,7 @@ export function OptionsChip({
       title="Post options for this platform"
       variant="outline"
     >
-      {blocked ? <span aria-hidden className="size-1.5 rounded-full bg-amber-500" /> : null}
+      {blocked ? <span aria-hidden className="size-1.5 rounded-full bg-warning" /> : null}
       {text}
     </Button>
   )
@@ -399,7 +406,7 @@ export function InlineConnectBanner({
   return (
     <section
       aria-label="Connect a social account"
-      className="mx-4 mt-3 grid gap-3 rounded-xl border border-border bg-foreground/[0.025] p-4"
+      className="mx-4 mt-3 grid gap-3 rounded-card border border-border bg-foreground/[0.025] p-4"
       data-testid="inline-connect-banner"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -532,11 +539,7 @@ export function ActivePlatform({
       data-testid="active-platform"
     >
       {own.length > 1 ? (
-        <Select
-          disabled={!canEdit}
-          onValueChange={(id) => onToggle(id, true)}
-          value={account.id}
-        >
+        <Select disabled={!canEdit} onValueChange={(id) => onToggle(id, true)} value={account.id}>
           <SelectTrigger aria-label={`${CHANNEL_META[active].label} account`} size="sm">
             <SelectValue />
           </SelectTrigger>
@@ -560,7 +563,7 @@ export function ActivePlatform({
           : ''}
       </span>
       {account.health !== 'connected' ? (
-        <a className="text-amber-700 underline dark:text-amber-300" href="/settings/channels">
+        <a className="text-warning underline" href="/settings/channels">
           Reconnect in workspace settings
         </a>
       ) : null}
@@ -576,7 +579,7 @@ export function ActivePlatform({
             className={cn(
               'rounded-md border px-2 py-1',
               version.mode === 'manual'
-                ? 'border-amber-400/50 text-amber-700 dark:text-amber-200'
+                ? 'border-warning/50 text-warning'
                 : 'border-border text-muted-foreground'
             )}
             onClick={() =>
@@ -722,23 +725,23 @@ export function SyncedVersion({
   return (
     <div className="py-6" data-testid={`synced-version-${channel}`}>
       <div className={cn('mb-4', POST_COLUMN)}>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
-        <span className="flex-1">
-          {CHANNEL_META[channel].label} follows {CHANNEL_META[primary].label}: what you write there
-          appears here
-          {CAPABILITIES[channel].thread ? ', post by post.' : ', joined into one post.'}
-        </span>
-        {onFork ? (
-          <Button onClick={onFork} size="sm" type="button" variant="outline">
-            Edit for {CHANNEL_META[channel].label} independently
-          </Button>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
+          <span className="flex-1">
+            {CHANNEL_META[channel].label} follows {CHANNEL_META[primary].label}: what you write
+            there appears here
+            {CAPABILITIES[channel].thread ? ', post by post.' : ', joined into one post.'}
+          </span>
+          {onFork ? (
+            <Button onClick={onFork} size="sm" type="button" variant="outline">
+              Edit for {CHANNEL_META[channel].label} independently
+            </Button>
+          ) : null}
+        </div>
+        {hasPoll && !CAPABILITIES[channel].poll ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {CHANNEL_META[channel].label} does not take polls, so the poll is not posted here.
+          </p>
         ) : null}
-      </div>
-      {hasPoll && !CAPABILITIES[channel].poll ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {CHANNEL_META[channel].label} does not take polls, so the poll is not posted here.
-        </p>
-      ) : null}
       </div>
       {posts.length === 0 ? (
         <div className={cn('mb-3', POST_COLUMN)}>
@@ -747,14 +750,18 @@ export function SyncedVersion({
         </div>
       ) : null}
       {posts.map((post, index) => {
-        const over = post.length > limit ? overflowAt(channel, post.caption, limit) : post.caption.length
+        const over =
+          post.length > limit ? overflowAt(channel, post.caption, limit) : post.caption.length
         return (
           <article className={cn('mb-5', POST_COLUMN)} key={index}>
             {header}
             <p className="mt-1 whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">
               {post.caption.slice(0, over)}
               {over < post.caption.length ? (
-                <mark className="rounded-sm bg-destructive/15 text-inherit" data-testid="over-limit-text">
+                <mark
+                  className="rounded-sm bg-destructive/15 text-inherit"
+                  data-testid="over-limit-text"
+                >
                   {post.caption.slice(over)}
                 </mark>
               ) : null}
@@ -793,7 +800,7 @@ export function ManualVersionNotice({
       className={cn(
         'mx-auto mt-3 flex max-w-2xl flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs',
         changed
-          ? 'border-amber-400/30 bg-amber-400/[0.05] text-amber-700 dark:text-amber-100'
+          ? 'border-warning/30 bg-warning/5 text-warning'
           : 'border-border text-muted-foreground'
       )}
       data-testid={`manual-version-${channel}`}
@@ -857,7 +864,7 @@ export function CompareDialog({
               return (
                 <Tag
                   key={index}
-                  className={part.type === 'insert' ? 'bg-emerald-500/20' : 'bg-red-500/20'}
+                  className={part.type === 'insert' ? 'bg-success/20' : 'bg-danger/20'}
                 >
                   <span className="sr-only">
                     {part.type === 'insert' ? 'Inserted ' : 'Deleted '}

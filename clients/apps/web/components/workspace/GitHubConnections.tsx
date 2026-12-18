@@ -285,7 +285,7 @@ function ConnectionRow({
         </AlertDialogContent>
       </AlertDialog>
       {connection.status !== 'ACTIVE' ? (
-        <p className="text-sm text-amber-600">
+        <p className="text-sm text-warning">
           {connection.status === 'SUSPENDED'
             ? 'Resume the Shots GitHub App in GitHub, then reconnect it here.'
             : 'Install or link the GitHub App again, then select the repository to restore access.'}
@@ -353,7 +353,7 @@ function WatchRepositoryForm({ connection }: { connection: Connection }) {
   if (repositories.error) {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-red-700 dark:text-red-300">
+        <p className="text-sm text-danger">
           {getErrorMessage(repositories.error)}
         </p>
         <Button onClick={() => void repositories.refetch()} size="sm" variant="outline">
@@ -421,14 +421,14 @@ function WatchRepositoryForm({ connection }: { connection: Connection }) {
         <p className="text-xs text-muted-foreground">Pick a repository to enable Watch.</p>
       ) : null}
       {message ? (
-        <p className="text-sm text-emerald-700 dark:text-emerald-300">
+        <p className="text-sm text-success">
           {message}{' '}
           <Link className="underline" href="/workflows/new">
             Choose a template
           </Link>
         </p>
       ) : null}
-      {error ? <p className="text-sm text-red-700 dark:text-red-300">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
     </>
   )
 }

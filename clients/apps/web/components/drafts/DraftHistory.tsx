@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { RowsSkeleton } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { LocalTime, WHEN_STYLE } from '@/components/drafts/local-time'
@@ -110,9 +111,9 @@ export function DraftHistory({ draftId, version }: { draftId: string; version?: 
   const groups = React.useMemo(() => groupHistory(items ?? []), [items])
   return (
     <div className="grid gap-2">
-      {items === null ? <p className="text-xs text-muted-foreground">Loading…</p> : null}
+      {items === null ? <RowsSkeleton label="Loading…" /> : null}
       {failed ? (
-        <p className="text-xs text-red-700 dark:text-red-300" role="alert">
+        <p className="text-xs text-danger" role="alert">
           The activity could not be loaded.
         </p>
       ) : null}

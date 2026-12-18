@@ -152,25 +152,36 @@ export function PropertiesPanel({
   return (
     <div className="flex flex-col gap-5 p-4 text-sm" data-testid="properties-panel">
       <Label className="flex items-center justify-between gap-3">
-        <span>Skip Slack publish notice<span className="block text-xs text-muted-foreground">Only this draft’s shared-channel success notice. Failure alerts and personal notifications still follow workspace rules.</span></span>
-        <Switch aria-label="Skip Slack publish notice" checked={skipSlack} disabled={!canEdit || savingSlack} onCheckedChange={(suppressSlackOnPublish) => {
-          setSavingSlack(true)
-          void writeApi
-            .properties(draft.id, { suppressSlackOnPublish })
-            .then((saved) => {
-              setSkipSlack(Boolean(saved.suppressSlackOnPublish))
-              savedCallback.current?.(saved)
-              router.refresh()
-            })
-            .catch((error: unknown) =>
-              toast.error(
-                error instanceof Error
-                  ? error.message
-                  : 'The notification preference was not saved.'
+        <span>
+          Skip Slack publish notice
+          <span className="block text-xs text-muted-foreground">
+            Only this draft’s shared-channel success notice. Failure alerts and personal
+            notifications still follow workspace rules.
+          </span>
+        </span>
+        <Switch
+          aria-label="Skip Slack publish notice"
+          checked={skipSlack}
+          disabled={!canEdit || savingSlack}
+          onCheckedChange={(suppressSlackOnPublish) => {
+            setSavingSlack(true)
+            void writeApi
+              .properties(draft.id, { suppressSlackOnPublish })
+              .then((saved) => {
+                setSkipSlack(Boolean(saved.suppressSlackOnPublish))
+                savedCallback.current?.(saved)
+                router.refresh()
+              })
+              .catch((error: unknown) =>
+                toast.error(
+                  error instanceof Error
+                    ? error.message
+                    : 'The notification preference was not saved.'
+                )
               )
-            )
-            .finally(() => setSavingSlack(false))
-        }}/>
+              .finally(() => setSavingSlack(false))
+          }}
+        />
       </Label>
       <Label className="grid gap-1 text-xs text-muted-foreground">
         Internal title
@@ -185,7 +196,7 @@ export function PropertiesPanel({
           Only you and your team see it; it is never posted.
           {aiEnabled && canEdit ? (
             <Button
-              className="text-sky-700 dark:text-sky-300 hover:text-sky-800 dark:hover:text-sky-200"
+              className="text-info"
               disabled={naming || !plainText.trim()}
               onClick={async () => {
                 setNaming(true)
@@ -290,7 +301,7 @@ export function PropertiesPanel({
               <dt className="flex items-center gap-1 text-muted-foreground">
                 <ChannelIcon channel={channel} /> {CHANNEL_META[channel].label}
               </dt>
-              <dd className={cn(over && 'text-red-700 dark:text-red-300')} data-testid={`platform-count-${channel}`}>
+              <dd className={cn(over && 'text-danger')} data-testid={`platform-count-${channel}`}>
                 {publication.serialized.posts.length > 1
                   ? `longest post ${publication.serialized.length} of ${publication.serialized.limit}`
                   : `${publication.serialized.length} of ${publication.serialized.limit}`}
@@ -304,7 +315,7 @@ export function PropertiesPanel({
           <code className="truncate text-label text-foreground">{draft.id}</code>
           <Button
             aria-label="Copy the draft id"
-            className="text-label text-sky-700 dark:text-sky-300"
+            className="text-label text-info"
             onClick={() => {
               void navigator.clipboard.writeText(draft.id)
               toast.success('Draft id copied.')
@@ -322,7 +333,7 @@ export function PropertiesPanel({
             <dd>
               {/* An edited campaign visual keeps the campaign it was published from. */}
               <Link
-                className="text-sky-700 underline dark:text-sky-300"
+                className="text-info underline"
                 href={`/campaigns/${encodeURIComponent(draft.campaignId)}`}
               >
                 Open the campaign
@@ -336,7 +347,7 @@ export function PropertiesPanel({
             <dd>
               {/* A screenshot opened from a release keeps it, with its evidence. */}
               <Link
-                className="text-sky-700 underline dark:text-sky-300"
+                className="text-info underline"
                 href={`/releases/${encodeURIComponent(draft.releaseId)}`}
               >
                 Open the release

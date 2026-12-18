@@ -261,175 +261,172 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
 
   const scoreTone =
     warnings.length > 0
-      ? 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+      ? 'border-warning/35 bg-warning/10 text-warning'
       : tips.length > 0
         ? 'border-border bg-muted/60 text-foreground'
-        : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+        : 'border-success/35 bg-success/10 text-success'
 
   const scoreBarColor =
-    warnings.length > 0 ? 'bg-amber-500' : tips.length > 0 ? 'bg-sky-500' : 'bg-emerald-500'
+    warnings.length > 0 ? 'bg-warning' : tips.length > 0 ? 'bg-info' : 'bg-success'
 
   return (
     <div className={cn('mb-4', POST_COLUMN)}>
       <div
-        className="rounded-xl border border-border bg-[var(--platform-group,var(--card))] px-3 py-2 text-xs"
+        className="rounded-card border border-border bg-[var(--platform-group,var(--card))] px-3 py-2 text-xs"
         data-testid="audience-coach-bar"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {firstPost.trim() ? (
-            <Button
-              aria-expanded={expanded}
-              className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
-                scoreTone
-              )}
-              onClick={() => setExpanded((prev) => !prev)}
-              size={null}
-              type="button"
-              variant="custom"
-            >
-              {warnings.length > 0 ? (
-                <WarningCircleIcon aria-hidden className="size-3.5 shrink-0" />
-              ) : (
-                <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
-              )}
-              <span>Coach {report.score}/100</span>
-              {warnings.length + tips.length > 0 ? (
-                <span className="opacity-75">
-                  · {warnings.length + tips.length} note
-                  {warnings.length + tips.length === 1 ? '' : 's'}
-                </span>
-              ) : null}
-            </Button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-1 text-caption font-medium text-muted-foreground">
-              <SparkleIcon aria-hidden className="size-3.5" />
-              Audience coach
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          {aiEnabled && canEditText ? (
-            <>
+          <div className="flex items-center gap-2">
+            {firstPost.trim() ? (
               <Button
-                className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                onClick={openHooksModal}
-                size={null}
-                type="button"
-                variant="ghost"
-              >
-                <SparkleIcon aria-hidden className="size-3.5" />
-                4-Angle Hooks
-              </Button>
-              <Button
-                className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => setModal('repurpose')}
-                size={null}
-                type="button"
-                variant="ghost"
-              >
-                <LinkSimpleIcon aria-hidden className="size-3.5" />
-                Repurpose URL
-              </Button>
-              <Button
-                className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                onClick={onReview}
-                size={null}
-                type="button"
-                variant="ghost"
-              >
-                <MagicWandIcon aria-hidden className="size-3.5" />
-                Voice Coach
-              </Button>
-            </>
-          ) : null}
-          <Button
-            className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
-            onClick={openSwipeModal}
-            size={null}
-            type="button"
-            variant="ghost"
-          >
-            <BookmarkSimpleIcon aria-hidden className="size-3.5" />
-            Swipe File
-          </Button>
-        </div>
-      </div>
-
-      {expanded && firstPost.trim() ? (
-        <div className="mt-2.5 flex flex-col gap-2.5 border-t border-[var(--divider,var(--border))] pt-2.5">
-          <div className="flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
+                aria-expanded={expanded}
                 className={cn(
-                  'h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300 motion-reduce:transition-none',
-                  scoreBarColor
+                  'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
+                  scoreTone
                 )}
-                style={{
-                  transform: `scaleX(${Math.max(4, Math.min(100, report.score)) / 100})`,
-                }}
-              />
-            </div>
-            <span className="text-caption font-medium text-muted-foreground">
-              {report.score >= 85
-                ? 'Sharp & authentic'
-                : report.score >= 65
-                  ? 'Good — minor polish'
-                  : 'Needs de-slopping'}
-            </span>
+                onClick={() => setExpanded((prev) => !prev)}
+                size={null}
+                type="button"
+                variant="custom"
+              >
+                {warnings.length > 0 ? (
+                  <WarningCircleIcon aria-hidden className="size-3.5 shrink-0" />
+                ) : (
+                  <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
+                )}
+                <span>Coach {report.score}/100</span>
+                {warnings.length + tips.length > 0 ? (
+                  <span className="opacity-75">
+                    · {warnings.length + tips.length} note
+                    {warnings.length + tips.length === 1 ? '' : 's'}
+                  </span>
+                ) : null}
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-1 text-caption font-medium text-muted-foreground">
+                <SparkleIcon aria-hidden className="size-3.5" />
+                Audience coach
+              </span>
+            )}
           </div>
 
-          {report.findings.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-emerald-700 dark:text-emerald-300">
-              <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
-              <span>All pre-flight checks passed — no clichés or formatting risks detected.</span>
+          <div className="flex flex-wrap items-center gap-1">
+            {aiEnabled && canEditText ? (
+              <>
+                <Button
+                  className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={openHooksModal}
+                  size={null}
+                  type="button"
+                  variant="ghost"
+                >
+                  <SparkleIcon aria-hidden className="size-3.5" />
+                  4-Angle Hooks
+                </Button>
+                <Button
+                  className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => setModal('repurpose')}
+                  size={null}
+                  type="button"
+                  variant="ghost"
+                >
+                  <LinkSimpleIcon aria-hidden className="size-3.5" />
+                  Repurpose URL
+                </Button>
+                <Button
+                  className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={onReview}
+                  size={null}
+                  type="button"
+                  variant="ghost"
+                >
+                  <MagicWandIcon aria-hidden className="size-3.5" />
+                  Voice Coach
+                </Button>
+              </>
+            ) : null}
+            <Button
+              className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              onClick={openSwipeModal}
+              size={null}
+              type="button"
+              variant="ghost"
+            >
+              <BookmarkSimpleIcon aria-hidden className="size-3.5" />
+              Swipe File
+            </Button>
+          </div>
+        </div>
+
+        {expanded && firstPost.trim() ? (
+          <div className="mt-2.5 flex flex-col gap-2.5 border-t border-divider pt-2.5">
+            <div className="flex items-center gap-3">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    'h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300 motion-reduce:transition-none',
+                    scoreBarColor
+                  )}
+                  style={{
+                    transform: `scaleX(${Math.max(4, Math.min(100, report.score)) / 100})`,
+                  }}
+                />
+              </div>
+              <span className="text-caption font-medium text-muted-foreground">
+                {report.score >= 85
+                  ? 'Sharp & authentic'
+                  : report.score >= 65
+                    ? 'Good — minor polish'
+                    : 'Needs de-slopping'}
+              </span>
             </div>
-          ) : (
-            <ul className="divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-lg border border-border bg-background/60">
+
+            {report.findings.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-success">
+                <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
+                <span>All pre-flight checks passed — no clichés or formatting risks detected.</span>
+              </div>
+            ) : (
+              <ul className="divide-y divide-divider overflow-hidden rounded-lg border border-border bg-background/60">
                 {report.findings
                   .filter((f) => !dismissed.includes(channel + f.id))
                   .map((finding) => (
-                <li
-                  className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5"
-                  key={finding.id}
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-2">
-                    {finding.severity === 'warn' ? (
-                      <WarningCircleIcon
-                        aria-hidden
-                        className="mt-0.5 size-3.5 shrink-0 text-amber-500"
-                      />
-                    ) : finding.severity === 'good' ? (
-                      <CheckCircleIcon
-                        aria-hidden
-                        className="mt-0.5 size-3.5 shrink-0 text-emerald-500"
-                      />
-                    ) : (
-                          <SparkleIcon
+                    <li
+                      className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5"
+                      key={finding.id}
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        {finding.severity === 'warn' ? (
+                          <WarningCircleIcon
                             aria-hidden
-                            className="mt-0.5 size-3.5 shrink-0 text-sky-500"
+                            className="mt-0.5 size-3.5 shrink-0 text-warning"
                           />
-                    )}
-                    <div className="min-w-0">
-                      <p
-                        className={cn(
-                          'font-medium [overflow-wrap:anywhere]',
-                          finding.severity === 'warn'
-                            ? 'text-amber-700 dark:text-amber-300'
-                            : finding.severity === 'good'
-                              ? 'text-emerald-700 dark:text-emerald-300'
-                              : 'text-foreground'
+                        ) : finding.severity === 'good' ? (
+                          <CheckCircleIcon
+                            aria-hidden
+                            className="mt-0.5 size-3.5 shrink-0 text-success"
+                          />
+                        ) : (
+                          <SparkleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-info" />
                         )}
-                      >
-                        {finding.label}
-                      </p>
-                      <p className="mt-0.5 text-muted-foreground [overflow-wrap:anywhere]">
-                        {finding.detail}
-                      </p>
-                    </div>
-                  </div>
+                        <div className="min-w-0">
+                          <p
+                            className={cn(
+                              'font-medium [overflow-wrap:anywhere]',
+                              finding.severity === 'warn'
+                                ? 'text-warning'
+                                : finding.severity === 'good'
+                                  ? 'text-success'
+                                  : 'text-foreground'
+                            )}
+                          >
+                            {finding.label}
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground [overflow-wrap:anywhere]">
+                            {finding.detail}
+                          </p>
+                        </div>
+                      </div>
                       {finding.severity === 'tip' ? (
                         <Button
                           size="sm"
@@ -445,45 +442,45 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
                           Try 10 openings
                         </Button>
                       ) : null}
-                  {finding.action === 'move-link-to-reply' && onMoveLinkToReply ? (
-                    <Button
-                      className="h-7 px-2.5 text-xs"
-                      onClick={onMoveLinkToReply}
-                      size={null}
-                      type="button"
-                      variant="outline"
-                    >
-                      Move links to an automatic reply
-                    </Button>
-                  ) : null}
-                  {finding.action === 'open-hooks' && aiEnabled && canEditText ? (
-                    <Button
-                      className="h-7 px-2.5 text-xs"
-                      onClick={openHooksModal}
-                      size={null}
-                      type="button"
-                      variant="outline"
-                    >
-                      Try 4 hooks
-                    </Button>
-                  ) : null}
-                  {finding.action === 'add-visual' && onAddMedia ? (
-                    <Button
-                      className="h-7 px-2.5 text-xs"
-                      onClick={onAddMedia}
-                      size={null}
-                      type="button"
-                      variant="outline"
-                    >
-                      Add visual
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+                      {finding.action === 'move-link-to-reply' && onMoveLinkToReply ? (
+                        <Button
+                          className="h-7 px-2.5 text-xs"
+                          onClick={onMoveLinkToReply}
+                          size={null}
+                          type="button"
+                          variant="outline"
+                        >
+                          Move links to an automatic reply
+                        </Button>
+                      ) : null}
+                      {finding.action === 'open-hooks' && aiEnabled && canEditText ? (
+                        <Button
+                          className="h-7 px-2.5 text-xs"
+                          onClick={openHooksModal}
+                          size={null}
+                          type="button"
+                          variant="outline"
+                        >
+                          Try 4 hooks
+                        </Button>
+                      ) : null}
+                      {finding.action === 'add-visual' && onAddMedia ? (
+                        <Button
+                          className="h-7 px-2.5 text-xs"
+                          onClick={onAddMedia}
+                          size={null}
+                          type="button"
+                          variant="outline"
+                        >
+                          Add visual
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {modal === 'hooks' ? (
@@ -693,7 +690,6 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
           </DialogContent>
         </Dialog>
       ) : null}
-
     </div>
   )
 })

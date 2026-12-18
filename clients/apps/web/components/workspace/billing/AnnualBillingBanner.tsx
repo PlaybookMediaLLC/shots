@@ -93,26 +93,21 @@ export function AnnualBillingBanner({
 
   return (
     <>
-      <div className="relative flex flex-col gap-4 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative flex flex-col gap-4 rounded-card border border-border bg-[var(--platform-group,var(--card))] p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 pr-6">
           <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emerald-500" />
-            <p className="text-sm font-semibold text-foreground">
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+            <p className="text-ui-lg font-medium text-foreground">
               Save {usd(offer.savingsUsd)}/year with annual billing
             </p>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-ui text-muted-foreground">
             {usd(offer.annualPriceUsd)}/year instead of {usd(offer.monthlyAnnualizedUsd)}. Same plan,
             nothing else changes.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button
-            className="rounded-full bg-emerald-600 px-4 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-            onClick={() => void openConfirm()}
-            size="sm"
-            type="button"
-          >
+          <Button onClick={() => void openConfirm()} size="sm" type="button">
             Switch to annual
           </Button>
           <Button
@@ -137,7 +132,7 @@ export function AnnualBillingBanner({
               Unused time on your current monthly cycle is automatically prorated.
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+          <div className="rounded-row border border-border bg-muted/40 p-3 text-ui">
             {loadingPreview ? (
               <p className="text-muted-foreground">Calculating prorated amount…</p>
             ) : preview ? (
@@ -160,7 +155,7 @@ export function AnnualBillingBanner({
             ) : null}
           </div>
           {error ? (
-            <p className="text-sm text-destructive" role="alert">
+            <p className="text-ui text-danger" role="alert">
               {error}
             </p>
           ) : null}
@@ -174,7 +169,6 @@ export function AnnualBillingBanner({
               Cancel
             </Button>
             <Button
-              className="bg-emerald-600 text-white hover:bg-emerald-700"
               disabled={submitting || loadingPreview}
               onClick={() => void confirmSwitch()}
               type="button"

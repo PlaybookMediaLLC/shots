@@ -1022,9 +1022,9 @@ export function AssistantLauncher({
       aria-expanded={open}
       title={`Ask AI about this page or your workspace (${keys.label({ key: 'j', mod: true })})`}
       className={cn(
-        'flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[0.84375rem] text-foreground/85 transition-colors hover:bg-foreground/[0.05] hover:text-foreground',
-        open && 'bg-foreground/[0.06] text-foreground',
-        collapsed && 'mx-auto size-10 justify-center px-0'
+        'flex h-8 w-full items-center gap-2.5 rounded-[var(--radius-row)] px-2.5 text-ui font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground',
+        open && 'bg-surface-active text-foreground',
+        collapsed && 'mx-auto size-9 justify-center px-0'
       )}
       onClick={() => {
         onNavigate?.()

@@ -86,8 +86,8 @@ const ACTION_STEPS: Record<AutomationActionType, { icon: StepIcon; label: string
 
 /** The editor canvas's colors: green starts, amber decides, violet is AI; a person ends it. */
 const TONES = {
-  trigger: 'bg-emerald-500/10 text-emerald-600 ring-emerald-500/25 dark:text-emerald-400',
-  rule: 'bg-amber-500/10 text-amber-600 ring-amber-500/25 dark:text-amber-400',
+  trigger: 'bg-success/10 text-success ring-success/25',
+  rule: 'bg-warning/10 text-warning ring-warning/25',
   ai: 'bg-violet-500/10 text-violet-600 ring-violet-500/25 dark:text-violet-300',
   action: 'bg-background text-foreground ring-border',
   review: 'bg-foreground text-background ring-foreground',
@@ -141,20 +141,20 @@ export function WorkflowTemplateDiagram({ template }: { template: WorkflowTempla
           <Fragment key={id}>
             {index > 0 ? (
               <span
-                className="mt-[17.5px] h-px min-w-1 flex-1 bg-border transition-colors duration-300 group-hover:bg-emerald-500/70 motion-reduce:transition-none"
+                className="mt-[17.5px] h-px min-w-1 flex-1 bg-border transition-colors duration-300 group-hover:bg-success/70 motion-reduce:transition-none"
                 style={{ transitionDelay: `${index * 60}ms` }}
               />
             ) : null}
             <span className="flex w-9 flex-none flex-col items-center gap-1.5 @[24.5rem]:w-15">
               <span
                 className={cn(
-                  'grid size-9 place-items-center rounded-[10px] shadow-xs ring-1 ring-inset',
+                  'grid size-9 place-items-center rounded-menu shadow-xs ring-1 ring-inset',
                   tone
                 )}
               >
                 <Icon className="size-4" />
               </span>
-              <span className="hidden min-h-[2.5em] w-[4.25rem] text-center text-[0.6875rem] leading-tight text-muted-foreground @[24.5rem]:block">
+              <span className="hidden min-h-[2.5em] w-[4.25rem] text-center text-label leading-tight text-muted-foreground @[24.5rem]:block">
                 {label}
               </span>
             </span>

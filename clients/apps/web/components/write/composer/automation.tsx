@@ -411,12 +411,14 @@ function RetweetDialog({
                 <p className="text-xs text-muted-foreground" data-testid="retweet-projection">
                   {at && at.getTime() > publishAt.getTime() ? (
                     <>
-                      If published <LocalTime options={WHEN_STYLE} value={publishAt} zone={timeZone} />:
-                      reposts <LocalTime options={WHEN_STYLE} value={at} zone={timeZone} />
+                      If published{' '}
+                      <LocalTime options={WHEN_STYLE} value={publishAt} zone={timeZone} />: reposts{' '}
+                      <LocalTime options={WHEN_STYLE} value={at} zone={timeZone} />
                     </>
                   ) : at ? (
-                    <span className="text-amber-700 dark:text-amber-300">
-                      This time is before the post publishes — choose a later time or at least 1 day later.
+                    <span className="text-warning">
+                      This time is before the post publishes — choose a later time or at least 1 day
+                      later.
                     </span>
                   ) : (
                     'Set a time between one minute and 30 days after publishing.'
@@ -563,7 +565,10 @@ function PlugDialog({
   const plug = { plugAtLikes: count, plugMetric: metric, plugText: text.trim() }
   return (
     <Dialog onOpenChange={(open) => !open && onClose()} open>
-      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto" data-testid="auto-plug-dialog">
+      <DialogContent
+        className="max-h-[90dvh] max-w-lg overflow-y-auto"
+        data-testid="auto-plug-dialog"
+      >
         <DialogHeader>
           <DialogTitle>Auto-Plug</DialogTitle>
           <DialogDescription>
@@ -640,10 +645,7 @@ function PlugDialog({
             rows={4}
             value={text}
           />
-          <span
-            className={length > 280 ? 'text-red-700 dark:text-red-300' : ''}
-            data-testid="plug-count"
-          >
+          <span className={length > 280 ? 'text-danger' : ''} data-testid="plug-count">
             {length} / 280
           </span>
         </Label>

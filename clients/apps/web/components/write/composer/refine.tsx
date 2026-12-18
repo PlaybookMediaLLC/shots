@@ -392,8 +392,7 @@ export function RefineProvider({
                             'block',
                             line.kind === 'removed' &&
                               'bg-destructive/15 text-destructive line-through',
-                            line.kind === 'added' &&
-                              'bg-emerald-500/15 text-emerald-700 dark:text-emerald-200'
+                            line.kind === 'added' && 'bg-success/15 text-success'
                           )}
                           key={at}
                         >

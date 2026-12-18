@@ -29,13 +29,7 @@ import {
 } from '@/lib/api/contracts/capture'
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import { CAPTURE_RUNTIME_PROVIDERS } from '@/lib/workflows/capture'
-import {
-  CaptureError,
-  CaptureField,
-  EMPTY_OPTION,
-  splitList,
-  useCaptureAction,
-} from './capture-ui'
+import { CaptureError, CaptureField, EMPTY_OPTION, splitList, useCaptureAction } from './capture-ui'
 import { automationSelectClass } from './ConditionEditor'
 import { relativeTime } from './workflow-ui'
 
@@ -62,7 +56,9 @@ const HEADER_PRESETS: Record<string, { label: string; headers: { name: string; h
     },
     custom: {
       label: 'Custom Staging / WAF Header',
-      headers: [{ name: 'X-Shots-Staging-Bypass', hint: 'Header verified by your WAF or ingress.' }],
+      headers: [
+        { name: 'X-Shots-Staging-Bypass', hint: 'Header verified by your WAF or ingress.' },
+      ],
     },
   }
 
@@ -323,7 +319,7 @@ export function EnvironmentProfilesPanel({
                 </div>
                 <p>{probeResult.summary}</p>
                 {probeResult.setupSnippet ? (
-                  <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px]">
+                  <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-label">
                     {probeResult.setupSnippet}
                   </pre>
                 ) : null}
@@ -335,7 +331,7 @@ export function EnvironmentProfilesPanel({
 
       {canManage ? (
         <form
-          className="space-y-4 rounded-lg border p-5"
+          className="space-y-4 rounded-card border p-5"
           onSubmit={(event) => {
             event.preventDefault()
             void handleCreateEnvironment()
@@ -382,7 +378,10 @@ export function EnvironmentProfilesPanel({
                 </SelectContent>
               </Select>
             </CaptureField>
-            <CaptureField hint="Optional repository binding for this environment." label="Repository">
+            <CaptureField
+              hint="Optional repository binding for this environment."
+              label="Repository"
+            >
               <Select
                 onValueChange={(next) => setSourceAppId(next === EMPTY_OPTION ? '' : next)}
                 value={sourceAppId || EMPTY_OPTION}
@@ -514,7 +513,7 @@ export function EnvironmentProfilesPanel({
       ) : null}
 
       <Disclosure
-        className="rounded-lg border p-4"
+        className="rounded-card border p-4"
         onOpenChange={setRunnersOpened}
         open={runnersOpened}
       >
@@ -592,7 +591,7 @@ export function EnvironmentProfilesPanel({
                       One-time runner token created for {createdRunner.runner.name} (shown once —
                       copy now):
                     </p>
-                    <pre className="overflow-x-auto rounded bg-muted p-2 font-mono text-[11px]">
+                    <pre className="overflow-x-auto rounded bg-muted p-2 font-mono text-label">
                       {`docker run --rm -e SHOTS_API_URL="https://api.shots.so" \\\n  -e SHOTS_RUNNER_ID="${createdRunner.runner.id}" \\\n  -e SHOTS_RUNNER_TOKEN="${createdRunner.token}" \\\n  -e SHOTS_RUNNER_TASK_QUEUE="${createdRunner.runner.taskQueue}" \\\n  -e SHOTS_RUNNER_ALLOWED_HOSTS="${createdRunner.runner.allowedHosts.join(',')}" \\\n  -e TEMPORAL_ADDRESS="temporal.shots.so:7233" -e TEMPORAL_TLS="true" \\\n  ghcr.io/playbookmediallc/shots-runner:latest`}
                     </pre>
                   </div>
@@ -623,7 +622,10 @@ export function EnvironmentProfilesPanel({
                     value={runnerHosts}
                   />
                 </CaptureField>
-                <CaptureField hint="Optional private CIDRs (e.g. 10.20.0.0/16)." label="Allowed CIDRs">
+                <CaptureField
+                  hint="Optional private CIDRs (e.g. 10.20.0.0/16)."
+                  label="Allowed CIDRs"
+                >
                   <Input
                     onChange={(event) => setRunnerCidrs(event.target.value)}
                     placeholder="10.20.0.0/16"

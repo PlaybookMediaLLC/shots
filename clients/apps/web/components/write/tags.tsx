@@ -38,7 +38,7 @@ export function TagChip({ tag }: { tag: { color: DraftTagWire['color']; name: st
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.625rem] leading-none',
+        'inline-flex items-center rounded-full px-1.5 py-0.5 text-label leading-none',
         CHIPS[tag.color]
       )}
     >
@@ -86,7 +86,7 @@ export function TagManager({ onClose, setId }: { onClose: () => void; setId: str
               <span className="flex-1" />
               <Button
                 aria-label={`Delete the ${tag.name} tag`}
-                className="text-xs text-muted-foreground hover:text-red-800 dark:hover:text-red-300"
+                className="text-xs text-muted-foreground hover:text-danger"
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {

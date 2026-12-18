@@ -8,7 +8,7 @@ import {
   MoreIcon as MoreHorizontalIcon,
 } from '@/components/platform-shell/icons'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, InlineError, RowsSkeleton } from '@/components/platform-ui'
 import { listProjects, type ProjectSummary } from '@/lib/store-screenshots/persistence/projects'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { Button } from '@/components/ui/button'
@@ -85,16 +85,19 @@ export function LocalStoreProjects({ canEdit }: { canEdit: boolean }) {
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search store projects"
       />
-      <h2 className="text-ui-lg font-semibold">In this workspace</h2>
+      <h2 className="text-body font-medium text-foreground">In this workspace</h2>
       {saved.error ? (
-        <div role="alert">
-          <p>Workspace store projects could not load.</p>
-          <Button variant="outline" onClick={() => void saved.refetch()}>
-            Retry workspace projects
-          </Button>
-        </div>
+        <InlineError
+          action={
+            <Button variant="outline" onClick={() => void saved.refetch()}>
+              Retry workspace projects
+            </Button>
+          }
+        >
+          Workspace store projects could not load.
+        </InlineError>
       ) : saved.isPending ? (
-        <p role="status">Loading workspace projects…</p>
+        <RowsSkeleton label="Loading workspace projects…" />
       ) : shownSaved.length ? (
         <ul className="studio-grid">
           {shownSaved.map((item) => (
@@ -162,28 +165,28 @@ export function LocalStoreProjects({ canEdit }: { canEdit: boolean }) {
           Show more workspace projects
         </Button>
       ) : null}
-      <h2 className="text-ui-lg font-semibold">On this browser</h2>
+      <h2 className="text-body font-medium text-foreground">On this browser</h2>
       <p className="text-sm text-muted-foreground">
         These projects belong to this browser profile. Save one to your workspace to open it on
         other devices.
       </p>
       {error ? (
-        <div role="alert">
-          <p>{error}</p>
-          <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
-            Retry local projects
-          </Button>
-        </div>
+        <InlineError
+          action={
+            <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+              Retry local projects
+            </Button>
+          }
+        >
+          {error}
+        </InlineError>
       ) : projects === null ? (
-        <p role="status">Loading local projects…</p>
+        <RowsSkeleton label="Loading local projects…" />
       ) : shown?.length ? (
         <ul className="studio-grid">
           {shown.map((item) => (
             <li className="studio-shot" key={item.id}>
-              <SidebarLink
-                href={projectHref(item.id)}
-                className="block"
-              >
+              <SidebarLink href={projectHref(item.id)} className="block">
                 <span className="studio-shot-media">
                   {item.thumbnail ? (
                     <img src={item.thumbnail} alt="" className="size-full object-contain" />
@@ -218,7 +221,9 @@ export function LocalStoreProjects({ canEdit }: { canEdit: boolean }) {
               ? 'No local projects match this search.'
               : 'Store screenshot projects are saved on the browser that made them. Build one to see it here.'
           }
-          action={<ButtonLink href={STORE_SCREENSHOTS.href}>Open {STORE_SCREENSHOTS.label}</ButtonLink>}
+          action={
+            <ButtonLink href={STORE_SCREENSHOTS.href}>Open {STORE_SCREENSHOTS.label}</ButtonLink>
+          }
         />
       )}
       <AlertDialog

@@ -169,7 +169,7 @@ export function PipelineSteps({
         Launch pipeline
       </h2>
       {/* The 1px gap over a hairline background draws the dividers at any column count. */}
-      <ol className="grid gap-px overflow-hidden rounded-2xl bg-foreground/[0.07] ring-1 ring-foreground/[0.08] md:grid-cols-2 xl:grid-cols-4">
+      <ol className="grid gap-px overflow-hidden rounded-card bg-foreground/[0.07] ring-1 ring-foreground/[0.08] md:grid-cols-2 xl:grid-cols-4">
         {steps.map((step, index) => (
           <li
             className={cn(
@@ -184,7 +184,7 @@ export function PipelineSteps({
                 className={cn(
                   'grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium ring-1 ring-inset',
                   step.done
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/25'
+                    ? 'bg-success/10 text-success ring-success/25'
                     : index === next
                       ? 'bg-foreground text-background ring-white'
                       : 'text-muted-foreground ring-foreground/[0.12]'
@@ -202,9 +202,7 @@ export function PipelineSteps({
               <p
                 className={cn(
                   'text-xs leading-5',
-                  step.note.tone === 'red'
-                    ? 'text-red-700 dark:text-red-300'
-                    : 'text-amber-700 dark:text-amber-300'
+                  step.note.tone === 'red' ? 'text-danger' : 'text-warning'
                 )}
               >
                 {step.note.text}

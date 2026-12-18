@@ -1211,6 +1211,75 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     assert.ok(utilityRail)
     assert.ok(navPanel)
     assert.ok(utilityRail.querySelector('nav[aria-label="Utilities"]'))
+    const feedback = utilityRail.querySelector(
+      'button[aria-label="Send feedback"]'
+    ) as HTMLButtonElement | null
+    assert.ok(feedback)
+    act(() => feedback.click())
+    const dialog = document.querySelector('[role="dialog"]')
+    assert.ok(dialog)
+    assert.match(dialog.textContent ?? '', /Anyone can read your ideas and bug reports/)
+    assert.match(dialog.textContent ?? '', /Anyone signed in to the Albus portal/)
+    assert.match(dialog.textContent ?? '', /directly with the support team/)
+    const portal = 'https://app.usealbus.app/portal/5Th51TanAtF33eyTB3O34wYw3gKE7aIR'
+    const board = new URL(`${portal}/boards/board_01ma2y81p8exwv0wvwc5ykp3en?product=shots`)
+    const links = Array.from(dialog.querySelectorAll('a'))
+    assert.deepEqual(
+      links.map((link) => [link.textContent?.trim(), link.href]),
+      [
+        ['Open public board', `${portal}/boards/board_01ma2y7kb6exwv0wv8j7z4sg55?product=shots`],
+        [
+          'Sign in to Albus',
+          `${board.origin}/auth/sign-in?redirect=${encodeURIComponent(board.pathname + board.search)}`,
+        ],
+        ['Open signed-in board', board.href],
+        ['Message support', `${portal}/support?product=shots`],
+      ]
+    )
+    for (const link of links) {
+      assert.equal(link.target, '_blank')
+      assert.equal(link.rel, 'noopener noreferrer')
+    }
+    assert.equal(dialog.querySelector('iframe'), null)
+    const widgetButton = Array.from(dialog.querySelectorAll('button')).find(
+      (button) => button.textContent === 'Open feedback widget'
+    )
+    assert.ok(widgetButton)
+    act(() => widgetButton.click())
+    const frame = dialog.querySelector('iframe')
+    assert.ok(frame)
+    const url = new URL(frame.src)
+    assert.equal(url.origin, board.origin)
+    assert.equal(url.pathname, '/api/quills-public/5Th51TanAtF33eyTB3O34wYw3gKE7aIR/widget')
+    assert.deepEqual(Array.from(url.searchParams.keys()).sort(), [
+      'boardScope',
+      'boardScope',
+      'hideTab',
+      'hideTab',
+      'inline',
+      'product',
+    ])
+    assert.deepEqual(url.searchParams.getAll('boardScope'), [
+      'board_01ma2y7kb6exwv0wv8j7z4sg55',
+      'board_01ma2y81p8exwv0wvwc5ykp3en',
+    ])
+    assert.equal(url.searchParams.get('product'), 'shots')
+    assert.equal(url.searchParams.get('inline'), '1')
+    assert.deepEqual(url.searchParams.getAll('hideTab'), ['updates', 'help'])
+    assert.equal(frame.getAttribute('referrerpolicy'), 'no-referrer')
+    assert.equal(
+      frame.getAttribute('sandbox'),
+      'allow-scripts allow-forms allow-same-origin allow-popups allow-downloads'
+    )
+    const close = dialog.querySelector<HTMLButtonElement>('[data-slot="dialog-close"]')
+    assert.ok(close)
+    act(() => close.click())
+    assert.equal(document.querySelector('[role="dialog"]'), null)
+    // Radix restores focus on the next task.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    assert.equal(document.activeElement, feedback)
     assert.equal(aside.querySelectorAll('[data-tour-id="nav-settings"]').length, 1)
     const workspaceNav = navPanel.querySelector('nav[aria-label="Workspace"]')
     assert.ok(workspaceNav)
@@ -1251,6 +1320,7 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     // 5. Compact mode omits dual-rail containers and restores SharedBottomRail inside Workspace nav.
     renderSidebar({ initialNavigation: 'compact', pathname: '/home' })
     assert.equal(aside.getAttribute('data-navigation'), 'compact')
+    assert.equal(aside.querySelectorAll('button[aria-label="Send feedback"]').length, 1)
     assert.equal(aside.querySelector('[data-dual-rail="utility"]'), null)
     assert.ok(aside.querySelector('nav[aria-label="Workspace"] a[href="/settings"]'))
     assert.ok(aside.querySelector('nav[aria-label="Workspace"] a[href="/hub"]'))

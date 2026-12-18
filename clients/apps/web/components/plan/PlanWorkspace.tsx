@@ -624,12 +624,12 @@ export function PlanWorkspace({
       : item.status === 'Planned'
         ? 'border-dashed border-violet-400 bg-background'
         : item.status === 'Published'
-          ? 'border-emerald-500 bg-background'
+          ? 'border-success bg-background'
           : item.status === 'Failed'
-            ? 'border-red-500 bg-background'
+            ? 'border-danger bg-background'
             : item.status === 'Needs check' || item.status === 'Overdue'
-              ? 'border-amber-500 bg-background'
-              : 'border-sky-500 bg-background'
+              ? 'border-warning bg-background'
+              : 'border-info bg-background'
     return (
       <div
         key={item.id}
@@ -708,7 +708,7 @@ export function PlanWorkspace({
         {item.campaignId ? (
           <div className="border-t border-indigo-500/20 px-1.5 py-1">
             <Link
-              className="inline-flex max-w-full items-center gap-1 rounded bg-indigo-500/12 px-1.5 py-0.5 text-[0.6875rem] font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+              className="inline-flex max-w-full items-center gap-1 rounded bg-indigo-500/12 px-1.5 py-0.5 text-label font-medium text-indigo-700 hover:underline dark:text-indigo-300"
               data-testid="calendar-campaign-link"
               href={`/campaigns/${item.campaignId}`}
             >
@@ -1004,7 +1004,7 @@ export function PlanWorkspace({
                       >
                         {option.label}
                         {option.count > 0 ? (
-                          <span className="ml-1 text-[0.6875rem] text-muted-foreground tabular-nums">
+                          <span className="ml-1 text-label text-muted-foreground tabular-nums">
                             {option.count}
                           </span>
                         ) : null}
@@ -1312,7 +1312,7 @@ export function PlanWorkspace({
                   })}
                   data-testid={`calendar-day-${Number(day.slice(8))}`}
                   data-calendar-date={day}
-                  className={`@container relative min-w-0 border-b border-r p-1 ${prefs.view === 'week' ? '' : 'min-h-40'} ${day.slice(0, 7) !== anchor.slice(0, 7) && prefs.view === 'month' ? 'bg-muted/30' : ''} ${over === day ? 'bg-sky-500/10' : ''}`}
+                  className={`@container relative min-w-0 border-b border-r p-1 ${prefs.view === 'week' ? '' : 'min-h-40'} ${day.slice(0, 7) !== anchor.slice(0, 7) && prefs.view === 'month' ? 'bg-muted/30' : ''} ${over === day ? 'bg-info-subtle' : ''}`}
                   onDragOver={(e) => {
                     if (e.dataTransfer.types.includes(DRAG)) {
                       e.preventDefault()
@@ -1330,7 +1330,7 @@ export function PlanWorkspace({
                     <time
                       dateTime={day}
                       aria-current={day === today ? 'date' : undefined}
-                      className={`whitespace-nowrap ${day === today ? 'rounded-full bg-sky-600 px-1.5 py-0.5 text-white' : ''}`}
+                      className={`whitespace-nowrap ${day === today ? 'rounded-full bg-brand px-1.5 py-0.5 text-brand-foreground' : ''}`}
                     >
                       {readable(
                         day,
@@ -1382,13 +1382,13 @@ export function PlanWorkspace({
                       {Array.from({ length: 24 }, (_, hour) => (
                         <div
                           key={hour}
-                          className="absolute w-full border-t text-[0.625rem] text-muted-foreground"
+                          className="absolute w-full border-t text-label text-muted-foreground"
                           style={{ top: hour * 60, height: 60 }}
                           onDragOver={(e) => e.preventDefault()}
                           onDrop={(e) => drop(e, day, hour)}
                         >
                           <Button
-                            className="h-auto px-1 py-0 text-[0.625rem] font-normal text-muted-foreground"
+                            className="h-auto px-1 py-0 text-label font-normal text-muted-foreground"
                             disabled={!canEdit || day < today}
                             onClick={() => create(day, `${String(hour).padStart(2, '0')}:00`)}
                             size={null}
@@ -1740,7 +1740,7 @@ function PlanComposer({
                     variant="custom"
                     aria-pressed={selected?.id === d.id}
                     key={d.id}
-                    className="mb-2 block h-auto w-full rounded border p-2 text-left text-sm font-normal whitespace-normal aria-pressed:border-sky-500"
+                    className="mb-2 block h-auto w-full rounded border p-2 text-left text-sm font-normal whitespace-normal aria-pressed:border-info"
                     disabled={
                       busy ||
                       creationInput.current !== null ||
@@ -1858,7 +1858,7 @@ function PlanComposer({
           Open in editor
         </Label>
         {error ? (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         ) : null}
@@ -2024,7 +2024,7 @@ function PlanDetail({
           </p>
           {['Failed', 'Needs check', 'Cancelled'].includes(item.status) &&
           postFailureReason(item.failureCode) ? (
-            <p className="text-xs text-red-700 dark:text-red-300" role="status">
+            <p className="text-xs text-danger" role="status">
               {postFailureReason(item.failureCode)}
             </p>
           ) : null}
@@ -2361,7 +2361,7 @@ function PlanDetail({
             </Button>
           )}
           {error ? (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger">
               {error}{' '}
               <Button onClick={() => setReload((value) => value + 1)} size="sm" variant="link">
                 Retry details

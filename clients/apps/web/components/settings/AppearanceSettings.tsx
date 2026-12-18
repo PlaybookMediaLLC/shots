@@ -20,7 +20,7 @@ export function AppearanceSettings() {
 
   if (status === 'error') {
     return (
-      <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+      <p className="text-sm text-danger" role="alert">
         Your appearance settings could not be loaded. Reload the page to try again.
       </p>
     )

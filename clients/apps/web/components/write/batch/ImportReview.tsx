@@ -115,7 +115,10 @@ export function FileThumb({
             // A video's facts came with its frame; an image's come from the image.
             if (!video)
               setFacts({
-                shape: shapeName(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight),
+                shape: shapeName(
+                  event.currentTarget.naturalWidth,
+                  event.currentTarget.naturalHeight
+                ),
               })
           }}
           src={url}
@@ -204,7 +207,7 @@ export function ImportReview({
               const [first] = row.input.media
               return (
                 <li
-                  className="grid min-w-0 content-start overflow-hidden rounded-xl border border-border bg-card"
+                  className="grid min-w-0 content-start overflow-hidden rounded-card border border-border bg-card"
                   key={row.input.importKey}
                 >
                   <div className="relative aspect-[4/5]">

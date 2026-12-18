@@ -84,7 +84,8 @@ function buildCoreEditors(creativeSetsEnabled: boolean): CoreEditorCard[] {
     },
     {
       add: true,
-      description: 'Lay out multiple artboards side by side with live collaboration for visual systems.',
+      description:
+        'Lay out multiple artboards side by side with live collaboration for visual systems.',
       href: '/canvas/new',
       pages: [
         { kind: 'hero', ratio: '16:9' },
@@ -147,10 +148,10 @@ function CoreEditorsGrid({ items }: { items: readonly CoreEditorCard[] }) {
       data-testid="create-core-editors"
     >
       <div className="grid gap-0.5">
-        <h2 id="create-core-editors" className="text-sm font-semibold text-foreground">
+        <h2 id="create-core-editors" className="text-body font-medium text-foreground">
           Core Editors
         </h2>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           Start in Screenshot Studio for single visuals, or pick a specialized workspace for store
           listings, multi-artboard layouts, code, or video.
         </p>
@@ -158,7 +159,7 @@ function CoreEditorsGrid({ items }: { items: readonly CoreEditorCard[] }) {
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <li
-            className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-foreground/25"
+            className="group relative flex flex-col overflow-hidden rounded-card border border-border bg-card transition-colors hover:border-foreground/25"
             key={item.href}
           >
             <div
@@ -188,7 +189,7 @@ function CoreEditorsGrid({ items }: { items: readonly CoreEditorCard[] }) {
                 <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                   {item.title}
                   {item.badge ? (
-                    <Badge className="h-4.5 px-1.5 text-[0.625rem]" variant="secondary">
+                    <Badge className="h-4.5 px-1.5 text-label" variant="secondary">
                       {item.badge}
                     </Badge>
                   ) : null}
@@ -200,13 +201,13 @@ function CoreEditorsGrid({ items }: { items: readonly CoreEditorCard[] }) {
                 />
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">{item.description}</p>
-              <span className="mt-auto pt-1.5 text-[0.6875rem] text-muted-foreground/80">
+              <span className="mt-auto pt-1.5 text-label text-muted-foreground/80">
                 {item.scope}
               </span>
             </div>
             <SidebarLink
               aria-label={`${item.title} — ${item.scope}`}
-              className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-0 rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               href={item.href}
             />
           </li>
@@ -224,10 +225,10 @@ function QuickUtilitiesGrid({ items }: { items: readonly QuickUtilityCard[] }) {
       data-testid="create-quick-utilities"
     >
       <div className="grid gap-0.5">
-        <h2 id="create-quick-utilities" className="text-sm font-semibold text-foreground">
+        <h2 id="create-quick-utilities" className="text-body font-medium text-foreground">
           Quick Utilities
         </h2>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           Single-task browser tools — nothing is uploaded. Crop and Remove background are also built
           straight into Screenshot Studio.
         </p>
@@ -235,7 +236,7 @@ function QuickUtilitiesGrid({ items }: { items: readonly QuickUtilityCard[] }) {
       <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((item) => (
           <li
-            className="group relative flex flex-col gap-1 rounded-xl border border-border bg-card/70 p-3.5 transition-colors hover:border-foreground/25 hover:bg-card"
+            className="group relative flex flex-col gap-1 rounded-card border border-border bg-card/70 p-3.5 transition-colors hover:border-foreground/25 hover:bg-card"
             key={item.href}
           >
             <div className="flex items-center justify-between gap-2">
@@ -247,12 +248,10 @@ function QuickUtilitiesGrid({ items }: { items: readonly QuickUtilityCard[] }) {
               />
             </div>
             <p className="text-xs leading-snug text-muted-foreground">{item.description}</p>
-            <span className="mt-auto pt-1 text-[0.6875rem] text-muted-foreground/75">
-              {item.scope}
-            </span>
+            <span className="mt-auto pt-1 text-label text-muted-foreground/75">{item.scope}</span>
             <SidebarLink
               aria-label={`${item.title} — ${item.scope}`}
-              className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-0 rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               href={item.href}
             />
           </li>
@@ -308,7 +307,7 @@ export default async function CreatePage({ params, searchParams }: CreatePagePro
           // The front page of the editors: start from a finished look as well as a blank.
           <section aria-labelledby="create-templates" className="grid gap-3 pt-2">
             <div className="flex items-end justify-between gap-3">
-              <h2 id="create-templates" className="text-[0.8125rem] text-muted-foreground">
+              <h2 id="create-templates" className="text-body font-medium text-foreground">
                 Start from a template
               </h2>
               <SidebarLink

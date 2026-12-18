@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 /**
@@ -10,8 +11,9 @@ import { cn } from '@/lib/utils'
  * empty state. Fork-owned so upstream editor files stay untouched.
  */
 
-// full spans the entire content panel width inside the 40px gutters.
-const PAGE_WIDTH = { md: 'max-w-3xl', sm: 'max-w-2xl', full: '' } as const
+// full spans the entire content panel width inside the 40px gutters; wide
+// suits dashboards and tables; md reading-width forms; sm narrow forms.
+const PAGE_WIDTH = { full: '', wide: 'max-w-6xl', md: 'max-w-3xl', sm: 'max-w-2xl' } as const
 
 /**
  * A page with Polar's dashboard header: the title in medium 22px type on one
@@ -101,7 +103,7 @@ export function Group({ children, className }: { children: ReactNode; className?
   return (
     <div
       className={cn(
-        '@container/platform-group flex w-full min-w-0 flex-col divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))]',
+        '@container/platform-group flex w-full min-w-0 flex-col divide-y divide-divider overflow-hidden rounded-card border border-border bg-[var(--platform-group,var(--card))]',
         className
       )}
     >
@@ -162,14 +164,15 @@ export function Row({
   )
 }
 
-// Soft tints with the status colour as text; the shell sets --danger and --success.
+// Soft tints with the status colour as text, from the console status tokens
+// (app/globals.css), so every tone reads in light and dark.
 const PILL_TONES = {
-  blue: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  gray: 'bg-foreground/[0.06] text-muted-foreground',
-  green: 'bg-[var(--success,#047857)]/10 text-[var(--success,#047857)]',
+  blue: 'bg-info-subtle text-info',
+  gray: 'bg-surface-active text-muted-foreground',
+  green: 'bg-success-subtle text-success',
   purple: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  red: 'bg-[var(--danger,#b91c1c)]/10 text-[var(--danger,#b91c1c)]',
-  yellow: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  red: 'bg-danger-subtle text-danger',
+  yellow: 'bg-warning-subtle text-warning',
 } as const
 
 export type PillTone = keyof typeof PILL_TONES
@@ -179,7 +182,7 @@ export function Pill({ children, tone = 'gray' }: { children: ReactNode; tone?: 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-1.5 py-1 text-label whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-label whitespace-nowrap',
         PILL_TONES[tone]
       )}
     >
@@ -193,24 +196,128 @@ export function EmptyState({
   action,
   description,
   icon: Icon,
+  size = 'page',
   title,
 }: {
   action?: ReactNode
   description: ReactNode
   icon: ComponentType<{ className?: string; size?: number }>
+  /** `page` fills an empty page; `inline` sits inside a section or panel. */
+  size?: 'inline' | 'page'
   title: string
 }) {
-  // Polar's empty state (ShadowBoxOnMd): a quiet panel one step below the page.
+  // Polar's empty state: a quiet panel one step below the page.
   return (
-    <div className="flex min-h-[22rem] w-full flex-col items-center justify-center gap-6 rounded-xl border border-transparent bg-[var(--platform-group,var(--muted))] px-5 py-12 text-center md:p-8 lg:rounded-4xl dark:border-border">
-      <Icon aria-hidden="true" className="text-muted-foreground/50" size={48} />
-      <div className="flex max-w-md min-w-0 flex-col items-center gap-2">
-        <h3 className="text-body font-medium text-foreground">{title}</h3>
+    <div
+      className={cn(
+        'flex w-full flex-col items-center justify-center text-center',
+        size === 'page'
+          ? 'min-h-[20rem] gap-5 rounded-card border border-dashed border-border px-5 py-12 md:p-10'
+          : 'gap-3 rounded-card border border-dashed border-border px-5 py-8'
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'grid place-items-center rounded-full bg-surface-active text-muted-foreground',
+          size === 'page' ? 'size-11' : 'size-9'
+        )}
+      >
+        <Icon className={size === 'page' ? 'size-5' : 'size-4'} size={size === 'page' ? 20 : 16} />
+      </span>
+      <div className="flex max-w-md min-w-0 flex-col items-center gap-1.5">
+        <h3 className="text-ui-lg font-medium text-foreground">{title}</h3>
         <p className="text-ui leading-relaxed text-pretty text-muted-foreground">{description}</p>
       </div>
       {action ? (
-        <div className="flex max-w-full flex-wrap justify-center gap-2">{action}</div>
+        <div className="mt-1 flex max-w-full flex-wrap justify-center gap-2">{action}</div>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * A filter bar above a list: search on the left, filters beside it, and the
+ * list's actions at the far end. Wraps on narrow screens.
+ */
+export function Toolbar({
+  actions,
+  children,
+  className,
+}: {
+  actions?: ReactNode
+  children?: ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      className={cn('flex min-w-0 flex-wrap items-center justify-between gap-2', className)}
+      role="toolbar"
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  )
+}
+
+/**
+ * Placeholder rows while a list or Group loads, sized like Row so nothing
+ * jumps when the content arrives.
+ */
+export function RowsSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
+  return (
+    <div aria-busy="true" aria-live="polite" role="status">
+      <span className="sr-only">{label}</span>
+      <Group>
+        {Array.from({ length: rows }, (_, index) => (
+          <div className="flex items-center gap-4 px-4 py-3.5" key={index}>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-3.5 w-1/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+            <Skeleton className="h-7 w-20" />
+          </div>
+        ))}
+      </Group>
+    </div>
+  )
+}
+
+/** A short inline loading line for a Row's control while its value loads. */
+export function LoadingValue({ label }: { label: string }) {
+  return (
+    <span aria-live="polite" className="inline-flex items-center" role="status">
+      <span className="sr-only">{label}</span>
+      <Skeleton aria-hidden="true" className="h-4 w-24" />
+    </span>
+  )
+}
+
+/**
+ * A failure inside a section, in the danger tone, with an optional retry.
+ * Says what failed; never hides the error behind a default.
+ */
+export function InlineError({
+  action,
+  children,
+  title,
+}: {
+  action?: ReactNode
+  children: ReactNode
+  title?: string
+}) {
+  return (
+    <div
+      className="flex flex-wrap items-start justify-between gap-3 rounded-card border border-danger/25 bg-danger-subtle px-4 py-3"
+      role="alert"
+    >
+      <div className="min-w-0">
+        {title ? <p className="text-ui font-medium text-danger">{title}</p> : null}
+        <div className={cn('text-ui text-pretty text-danger', title && 'mt-0.5 opacity-90')}>
+          {children}
+        </div>
+      </div>
+      {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>
   )
 }

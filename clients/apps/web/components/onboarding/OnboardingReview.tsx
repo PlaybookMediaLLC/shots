@@ -4,6 +4,7 @@ import { CheckIcon as Check } from '@phosphor-icons/react/dist/ssr/Check'
 import { SpinnerGapIcon as Loader2 } from '@phosphor-icons/react/dist/ssr/SpinnerGap'
 import { PencilIcon as Pencil } from '@phosphor-icons/react/dist/ssr/Pencil'
 import { useEffect, useState } from 'react'
+import { RowsSkeleton } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -48,9 +49,9 @@ export function SourceBadge({ entry }: { entry: Provenance | undefined }) {
       className={cn(
         'inline-flex items-center rounded-full border px-2 py-0.5 text-xs',
         entry.editedByUser
-          ? 'border-emerald-400/30 text-emerald-700 dark:text-emerald-300'
+          ? 'border-success/30 text-success'
           : entry.source === 'enrichment'
-            ? 'border-amber-400/30 text-amber-700 dark:text-amber-200'
+            ? 'border-warning/30 text-warning'
             : 'border-foreground/[0.12] text-foreground/80'
       )}
       data-source={entry.source}
@@ -83,7 +84,7 @@ function RunProgress({
   return (
     <section
       aria-label="Background read"
-      className="flex flex-col gap-3 rounded-xl border border-foreground/[0.08] p-4"
+      className="flex flex-col gap-3 rounded-card border border-foreground/[0.08] p-4"
     >
       <div className="flex items-center justify-between gap-3">
         <p aria-live="polite" className="text-sm text-foreground/80" role="status">
@@ -337,7 +338,7 @@ function EnrichmentFacts({ findings }: { findings: StoredEnrichment[] }) {
   if (facts.length === 0) return null
   return (
     <section aria-label="Found elsewhere" className="flex flex-col gap-2">
-      <h2 className="text-base font-medium text-foreground">Found elsewhere</h2>
+      <h2 className="text-body font-medium text-foreground">Found elsewhere</h2>
       <ul className="flex flex-col gap-1 text-sm text-foreground/65">
         {facts.map((fact) => (
           <li key={`${fact.finding.id}-${fact.label}`}>
@@ -482,7 +483,7 @@ export function OnboardingReview({
         </Alert>
       ) : null}
       <section aria-label="Your product" className="flex flex-col">
-        <h2 className="text-base font-medium text-foreground">Your product</h2>
+        <h2 className="text-body font-medium text-foreground">Your product</h2>
         <ul>
           {PRODUCT_FIELDS.map((spec) => (
             <ReviewField
@@ -498,7 +499,7 @@ export function OnboardingReview({
         </ul>
       </section>
       <section aria-label="Your ideal customer" className="flex flex-col">
-        <h2 className="text-base font-medium text-foreground">Your ideal customer</h2>
+        <h2 className="text-body font-medium text-foreground">Your ideal customer</h2>
         <ul>
           {ICP_FIELDS.map((spec) => (
             <ReviewField
@@ -528,11 +529,7 @@ export function OnboardingReview({
           </AlertDescription>
         </Alert>
       ) : null}
-      {findingsLoading ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading findings…
-        </p>
-      ) : null}
+      {findingsLoading ? <RowsSkeleton label="Loading findings…" /> : null}
       {findings?.runId === run.id ? <EnrichmentFacts findings={findings.data} /> : null}
       {!findingsLoading &&
       !findingsError &&

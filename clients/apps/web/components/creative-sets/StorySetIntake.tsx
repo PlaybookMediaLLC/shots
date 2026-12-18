@@ -128,7 +128,7 @@ export function StorySetIntake({
           <p className="mb-3 text-xs font-medium text-muted-foreground">
             One benefit · three formats
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">Tell a product story</h1>
+          <h1 className="text-heading text-foreground">Tell a product story</h1>
           <p className="mt-2 text-muted-foreground">
             One clear benefit, the screenshot that proves it, and three connected formats.
           </p>
@@ -138,7 +138,7 @@ export function StorySetIntake({
         </Button>
       </div>
       <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
-        <div className="space-y-5 rounded-xl border bg-foreground/[0.02] p-5">
+        <div className="space-y-5 rounded-card border bg-foreground/[0.02] p-5">
           <Label className="grid gap-2 text-sm" hidden={Boolean(onAdd)}>
             Story Set name
             <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={200} />
@@ -192,7 +192,7 @@ export function StorySetIntake({
           {image ? (
             <FocusPicker src={image.url} value={focus} onChange={setFocus} />
           ) : (
-            <div className="grid min-h-72 place-items-center rounded-xl border border-dashed bg-foreground/[0.02] text-sm text-muted-foreground">
+            <div className="grid min-h-72 place-items-center rounded-card border border-dashed bg-foreground/[0.02] text-sm text-muted-foreground">
               Your screenshot becomes the evidence.
             </div>
           )}
@@ -200,7 +200,7 @@ export function StorySetIntake({
       </div>
       {image ? (
         <div className="mt-8 border-t pt-6">
-          <h2 className="mb-4 text-ui-lg font-medium">Choose a visual treatment</h2>
+          <h2 className="mb-4 text-body font-medium text-foreground">Choose a visual treatment</h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {previews.map(({ id, document }) => (
               <Button
@@ -210,7 +210,7 @@ export function StorySetIntake({
                 type="button"
                 aria-pressed={treatment === id}
                 onClick={() => setTreatment(id)}
-                className={`overflow-hidden rounded-xl border text-left ${treatment === id ? 'border-emerald-500/70 ring-1 ring-emerald-500/30' : 'border-foreground/10 hover:border-foreground/30'}`}
+                className={`overflow-hidden rounded-card border text-left ${treatment === id ? 'border-success/70 ring-1 ring-success/30' : 'border-foreground/10 hover:border-foreground/30'}`}
               >
                 <div className="aspect-video">
                   <ProjectPreview alt={TREATMENTS[id]} document={document} />
@@ -219,7 +219,7 @@ export function StorySetIntake({
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-ui-lg font-medium">{TREATMENTS[id]}</strong>
                     {treatment === id ? (
-                      <span className="text-xs text-emerald-400">Selected</span>
+                      <span className="text-xs text-success">Selected</span>
                     ) : null}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">

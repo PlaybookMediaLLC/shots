@@ -30,7 +30,7 @@ const commentSchema = z.object({
 const threadSchema = z.object({
   id: z.string(),
   userId: z.string(),
-  scope: z.enum(['draft','post','text']).optional(),
+  scope: z.enum(['draft', 'post', 'text']).optional(),
   documentContent: z.string().optional(),
   isResolved: z.boolean(),
   comments: z.array(commentSchema),
@@ -176,7 +176,7 @@ export function MemberComments({
         </Button>
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-amber-700 dark:text-amber-200">
+        <p role="alert" className="text-sm text-warning">
           {error}
         </p>
       ) : null}
@@ -317,7 +317,7 @@ export function MemberComments({
             </Button>
           </div>
           {thread.documentContent ? (
-            <blockquote className="border-l-2 border-amber-300/50 pl-2 text-xs text-muted-foreground">
+            <blockquote className="border-l-2 border-warning/50 pl-2 text-xs text-muted-foreground">
               {thread.documentContent}
             </blockquote>
           ) : null}

@@ -56,7 +56,7 @@ export function ApiKeysCard({
     >
       {newKey ? (
         <div
-          className="flex flex-col gap-3 rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-500/25"
+          className="flex flex-col gap-3 rounded-card bg-success/5 p-5 ring-1 ring-success/25"
           role="status"
         >
           <p className="text-sm font-medium text-foreground">
@@ -158,7 +158,7 @@ export function ApiKeysCard({
                         <TableCell className="py-3.5 pr-5 text-right">
                           <Button
                             aria-label={`Revoke ${key.name ?? 'API key'}`}
-                            className="text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                            className="text-danger hover:text-danger"
                             disabled={pendingId === key.id}
                             onClick={() => setRevokeTarget(key)}
                             size="sm"

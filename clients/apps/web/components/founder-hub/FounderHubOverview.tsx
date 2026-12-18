@@ -77,8 +77,7 @@ const WORKSPACE_ROWS = [
   {
     href: '/hub/crm',
     title: 'CRM & Contacts',
-    description:
-      'Sync meeting contacts, notes, and follow-ups across your Founder Hub workspace.',
+    description: 'Sync meeting contacts, notes, and follow-ups across your Founder Hub workspace.',
     icon: AddressBook,
   },
   {
@@ -148,7 +147,7 @@ export function FounderHubOverview({
       {/* Full-width hairline-divided live workspace status strip */}
       <section
         aria-label="Founder Hub status"
-        className="grid w-full min-w-0 divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-[14.4px] border border-border bg-card lg:grid-cols-3 lg:divide-x lg:divide-y-0"
+        className="grid w-full min-w-0 divide-y divide-divider overflow-hidden rounded-card border border-border bg-card lg:grid-cols-3 lg:divide-x lg:divide-y-0"
       >
         <div className="flex min-w-0 flex-col justify-between gap-4 p-5">
           <div className="space-y-2">
@@ -175,7 +174,9 @@ export function FounderHubOverview({
               className="group inline-flex items-center gap-1 text-ui font-medium text-foreground transition-colors hover:text-foreground/80"
               href={hasFounderHubCloud ? '/hub/billing' : '/settings/billing?plan=founder_hub'}
             >
-              {hasFounderHubCloud ? 'Manage plan & credits' : `Upgrade · ${FOUNDER_HUB_MONTHLY_PRICE}`}
+              {hasFounderHubCloud
+                ? 'Manage plan & credits'
+                : `Upgrade · ${FOUNDER_HUB_MONTHLY_PRICE}`}
               <ArrowRight
                 aria-hidden="true"
                 className="size-3.5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
@@ -350,10 +351,10 @@ export function FounderHubOverview({
         aria-label="Capture and sync workflow"
         className="grid w-full min-w-0 gap-4 xl:grid-cols-12"
       >
-        <div className="flex min-w-0 flex-col justify-between gap-6 rounded-[14.4px] border border-border bg-card p-6 xl:col-span-7">
+        <div className="flex min-w-0 flex-col justify-between gap-6 rounded-card border border-border bg-card p-6 xl:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-xl space-y-2">
-              <h2 className="text-lg font-medium tracking-tight text-foreground">
+              <h2 className="text-body font-medium text-foreground">
                 Turn voice notes and meetings into Shots drafts
               </h2>
               <p className="text-ui leading-relaxed text-muted-foreground">
@@ -367,7 +368,7 @@ export function FounderHubOverview({
             </div>
           </div>
 
-          <div className="grid gap-2 border-t border-[var(--divider,var(--border))] pt-4 sm:grid-cols-3">
+          <div className="grid gap-2 border-t border-divider pt-4 sm:grid-cols-3">
             <div className="min-w-0">
               <p className="text-caption text-muted-foreground">Meeting templates</p>
               <p className="mt-0.5 text-ui-lg font-medium text-foreground tabular-nums">
@@ -382,9 +383,7 @@ export function FounderHubOverview({
             </div>
             <div className="min-w-0">
               <p className="text-caption text-muted-foreground">Send to Shots</p>
-              <p className="mt-0.5 text-ui-lg font-medium text-foreground">
-                Direct draft handoff
-              </p>
+              <p className="mt-0.5 text-ui-lg font-medium text-foreground">Direct draft handoff</p>
             </div>
           </div>
 
@@ -404,12 +403,10 @@ export function FounderHubOverview({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between rounded-[14.4px] border border-border bg-card xl:col-span-5">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--divider,var(--border))] px-5 py-4">
+        <div className="flex min-w-0 flex-col justify-between rounded-card border border-border bg-card xl:col-span-5">
+          <div className="flex items-center justify-between gap-3 border-b border-divider px-5 py-4">
             <div className="min-w-0">
-              <h2 className="text-ui-lg font-medium text-foreground">
-                Desktop &amp; Mobile Sync
-              </h2>
+              <h2 className="text-body font-medium text-foreground">Desktop &amp; Mobile Sync</h2>
               <p className="text-caption text-muted-foreground">
                 {devices.isPending
                   ? 'Checking linked desktop and mobile devices…'
@@ -450,7 +447,7 @@ export function FounderHubOverview({
               </Button>
             </div>
           ) : deviceList && deviceList.length > 0 ? (
-            <ul className="flex flex-1 flex-col divide-y divide-[var(--divider,var(--border))]">
+            <ul className="flex flex-1 flex-col divide-y divide-divider">
               {deviceList.slice(0, 4).map((device) => (
                 <li
                   key={device.deviceId}
@@ -485,16 +482,14 @@ export function FounderHubOverview({
               ) : null}
             </ul>
           ) : (
-            <ol className="flex flex-1 flex-col divide-y divide-[var(--divider,var(--border))]">
+            <ol className="flex flex-1 flex-col divide-y divide-divider">
               <li className="flex items-center justify-between gap-4 px-5 py-3.5">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-background text-label font-medium text-foreground tabular-nums">
                     1
                   </span>
                   <div className="min-w-0">
-                    <p className="text-ui font-medium text-foreground">
-                      Install Shots Founder Hub
-                    </p>
+                    <p className="text-ui font-medium text-foreground">Install Shots Founder Hub</p>
                     <p className="text-caption text-muted-foreground">
                       Download the macOS, Linux, or Windows app for local-first audio capture.
                     </p>
@@ -514,7 +509,8 @@ export function FounderHubOverview({
                       Sign in with your Shots account
                     </p>
                     <p className="text-caption text-muted-foreground">
-                      Your templates, shortcuts, AI models, and E2EE vault stay automatically in sync.
+                      Your templates, shortcuts, AI models, and E2EE vault stay automatically in
+                      sync.
                     </p>
                   </div>
                 </div>
@@ -533,7 +529,7 @@ export function FounderHubOverview({
         description="Configure templates, AI providers, calendar automations, and encrypted sync from one workspace."
         title="Capture, AI & Automation"
       >
-        <div className="grid w-full min-w-0 overflow-hidden rounded-[14.4px] border border-border bg-card md:grid-cols-2">
+        <div className="grid w-full min-w-0 overflow-hidden rounded-card border border-border bg-card md:grid-cols-2">
           {CAPTURE_AND_AI_ROWS.map((item, idx) => {
             const Icon = item.icon
             const isTopRow = idx < 2
@@ -544,9 +540,9 @@ export function FounderHubOverview({
                 href={item.href}
                 className={[
                   'group flex min-w-0 items-start justify-between gap-4 p-5 transition-colors hover:bg-foreground/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                  !isTopRow ? 'border-t border-[var(--divider,var(--border))]' : '',
-                  idx === 1 ? 'border-t border-[var(--divider,var(--border))] md:border-t-0' : '',
-                  !isLeftCol ? 'md:border-s md:border-[var(--divider,var(--border))]' : '',
+                  !isTopRow ? 'border-t border-divider' : '',
+                  idx === 1 ? 'border-t border-divider md:border-t-0' : '',
+                  !isLeftCol ? 'md:border-s md:border-divider' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -581,7 +577,7 @@ export function FounderHubOverview({
         description="Manage contacts, referral invites, and your Founder Hub plan."
         title="Workspace, CRM & Account"
       >
-        <div className="grid w-full min-w-0 divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-[14.4px] border border-border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid w-full min-w-0 divide-y divide-divider overflow-hidden rounded-card border border-border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
           {WORKSPACE_ROWS.map((item) => {
             const Icon = item.icon
             return (

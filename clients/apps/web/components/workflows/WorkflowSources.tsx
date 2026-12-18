@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
-import { Group, Pill, Row, Section } from '@/components/platform-ui'
+import { Group, LoadingValue, Pill, Row, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -77,9 +77,7 @@ export function WorkflowSources({ canManage }: { canManage: boolean }) {
         <Group>
           {!overview.data ? (
             <Row>
-              <p className="text-sm text-muted-foreground" role="status">
-                Loading repositories…
-              </p>
+              <LoadingValue label="Loading repositories…" />
             </Row>
           ) : overview.data.sources.length === 0 ? (
             <Row>
@@ -153,7 +151,7 @@ function SourceRow({
         Production policy and event history
       </ButtonLink>
       {!connected ? (
-        <p className="text-sm text-amber-700 dark:text-amber-300">
+        <p className="text-sm text-warning">
           Restore access in GitHub, reconnect GitHub above, and watch this repository again. Runs
           cancelled by the outage stay cancelled; history is kept.
         </p>

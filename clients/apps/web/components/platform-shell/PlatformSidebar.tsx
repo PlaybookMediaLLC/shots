@@ -73,6 +73,7 @@ import type { navigationLayoutSchema } from '@/lib/api/contracts/settings-platfo
 import type { z } from 'zod'
 import { surface } from './shell-config'
 import { Button } from '@/components/ui/button'
+import { FeedbackButton } from './FeedbackButton'
 import { NavRow, type NavIcon } from './NavRow'
 import { ProductTourMenu } from './ProductTour'
 import { SidebarLink } from './SidebarLink'
@@ -127,7 +128,7 @@ function ModeSwitcher({
         <TooltipTrigger asChild>
           <Button
             aria-label={`Workspace mode: ${mode === 'studio' ? 'Studio' : 'Launches'}. Switch to ${next === 'studio' ? 'Studio' : 'Launches'}`}
-            className="mx-auto grid size-9 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-foreground/[0.06]"
+            className="mx-auto grid size-9 place-items-center rounded-[var(--radius-row)] border border-border bg-card text-foreground transition-colors hover:bg-surface-hover"
             data-testid="workspace-mode-switcher"
             data-tour-id="mode-switcher"
             onClick={() => onSelect(next)}
@@ -150,7 +151,7 @@ function ModeSwitcher({
   return (
     <div
       aria-label="Workspace mode"
-      className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1"
+      className="grid grid-cols-2 gap-0.5 rounded-[var(--radius-row)] bg-surface-hover p-0.5"
       data-testid="workspace-mode-switcher"
       data-tour-id="mode-switcher"
       role="group"
@@ -158,9 +159,9 @@ function ModeSwitcher({
       <Button
         aria-pressed={mode === 'studio'}
         className={cn(
-          'flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+          'flex h-7 items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium transition-colors',
           mode === 'studio'
-            ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+            ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/8%)] ring-1 ring-border dark:bg-surface-active dark:ring-transparent'
             : 'text-muted-foreground hover:text-foreground'
         )}
         onClick={() => onSelect('studio')}
@@ -174,9 +175,9 @@ function ModeSwitcher({
       <Button
         aria-pressed={mode === 'launches'}
         className={cn(
-          'flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+          'flex h-7 items-center justify-center gap-1.5 rounded-md px-2.5 text-caption font-medium transition-colors',
           mode === 'launches'
-            ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+            ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/8%)] ring-1 ring-border dark:bg-surface-active dark:ring-transparent'
             : 'text-muted-foreground hover:text-foreground'
         )}
         onClick={() => onSelect('launches')}
@@ -387,7 +388,7 @@ function NavigationToggleButton({
         <Button
           aria-expanded={expanded}
           aria-label={label}
-          className="touch-hitbox grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+          className="touch-hitbox grid size-8 shrink-0 place-items-center rounded-[var(--radius-row)] text-muted-foreground hover:bg-surface-hover hover:text-foreground"
           disabled={!ready}
           onClick={onToggle}
           ref={buttonRef}
@@ -460,6 +461,7 @@ function DualRailUtilityBar({
         <SearchButton />
         <NotificationCenter initialIdentity={notificationIdentity} side="right" />
         {inSettings || inFounderHub ? null : <ProductTourMenu align="start" />}
+        <FeedbackButton key={JSON.stringify(notificationIdentity)} />
       </div>
 
       <div className="mt-auto flex shrink-0 flex-col items-center gap-1.5">
@@ -744,14 +746,14 @@ function WorkspaceSwitcher({
 }) {
   const { data: session, isPending } = useHydratedSession()
   const triggerClassName = cn(
-    'flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl px-2 text-start transition-colors hover:bg-foreground/[0.05]',
+    'flex h-11 w-full min-w-0 items-center gap-2.5 rounded-[var(--radius-row)] px-2 text-start transition-colors hover:bg-surface-hover',
     collapsed && 'mx-auto size-9 justify-center px-0'
   )
   const row = (
     <>
       <span
         aria-hidden="true"
-        className="grid size-7 shrink-0 place-items-center rounded-lg bg-foreground text-xs font-medium text-background"
+        className="grid size-7 shrink-0 place-items-center rounded-[var(--radius-row)] bg-foreground text-xs font-medium text-background"
       >
         {organizationName.trim().charAt(0).toUpperCase() || 'W'}
       </span>
@@ -793,7 +795,7 @@ function WorkspaceSwitcher({
 /** Polar's plan card: a workspace without a plan, and the way up. */
 function PlanCard() {
   return (
-    <div className="rounded-xl border border-border bg-card p-3.5">
+    <div className="rounded-card border border-border bg-card p-3.5">
       <p className="text-sm text-foreground">No plan yet</p>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         Pro opens Publish, Create, Library, Campaigns and Automate.
@@ -817,6 +819,7 @@ function SidebarFooter({
   organizationName,
   paidPlan,
   toggleButtonRef,
+  userId,
   workspaceId,
 }: {
   collapsed: boolean
@@ -826,6 +829,7 @@ function SidebarFooter({
   organizationName: string
   paidPlan: boolean
   toggleButtonRef?: RefObject<HTMLButtonElement | null>
+  userId?: string
   workspaceId?: string
 }) {
   const pathname = usePathname()
@@ -863,6 +867,7 @@ function SidebarFooter({
         )}
         {/* The settings sidebar lists its own sections, not the places the tours show. */}
         {settings ? null : <ProductTourMenu />}
+        <FeedbackButton key={JSON.stringify([userId, workspaceId])} />
         <ThemeToggle />
         {navigation && onToggleNavigation ? (
           <NavigationToggleButton
@@ -900,7 +905,7 @@ function Brand({ brand, collapsed }: { brand: SidebarBrand; collapsed: boolean }
         />
       )}
       {collapsed ? null : (
-        <span className="truncate text-[0.9375rem] font-medium text-foreground">{brand.name}</span>
+        <span className="truncate text-ui-lg font-medium text-foreground">{brand.name}</span>
       )}
     </SidebarLink>
   )
@@ -991,7 +996,7 @@ function useNavigationExpanded(
 function PanelHeading({ brandName }: { brandName: string }) {
   const pathname = usePathname()
   return (
-    <span className="truncate text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground">
+    <span className="truncate text-ui-lg font-semibold text-foreground">
       {isFounderHubAppPath(pathname) ? 'Founder Hub' : brandName}
     </span>
   )
@@ -1129,6 +1134,7 @@ export function PlatformSidebar({
               organizationName={organizationName}
               paidPlan={paidPlan}
               toggleButtonRef={toggleButtonRef}
+              userId={notificationIdentity?.userId}
               workspaceId={notificationIdentity?.workspaceId}
             />
           </>
@@ -1202,7 +1208,7 @@ export function PlatformSidebar({
                 variant="custom"
                 size={null}
                 aria-label={t('openNavigation')}
-                className="grid size-11 place-items-center rounded-lg text-foreground/65 hover:bg-foreground/[0.04] hover:text-foreground"
+                className="grid size-11 place-items-center rounded-[var(--radius-row)] text-muted-foreground hover:bg-surface-hover hover:text-foreground"
                 type="button"
               >
                 <MenuIcon aria-hidden="true" className="size-5" />
@@ -1249,6 +1255,7 @@ export function PlatformSidebar({
                 onNavigate={() => setMobileOpen(false)}
                 organizationName={organizationName}
                 paidPlan={paidPlan}
+                userId={notificationIdentity?.userId}
                 workspaceId={notificationIdentity?.workspaceId}
               />
             </SheetContent>

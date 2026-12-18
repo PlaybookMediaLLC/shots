@@ -14,13 +14,7 @@ import {
   UploadIcon,
   VideoIcon,
 } from '@/components/platform-shell/icons'
-import {
-  Group,
-  Page,
-  Pill,
-  type PillTone,
-  Section,
-} from '@/components/platform-ui'
+import { Group, Page, Pill, type PillTone, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -281,10 +275,7 @@ function MediaTile({
         ) : null}
         {upload && !upload.error ? (
           <span className="absolute inset-x-0 bottom-0 h-1 bg-black/30">
-            <span
-              className="block h-full bg-emerald-500"
-              style={{ width: `${upload.progress}%` }}
-            />
+            <span className="block h-full bg-success" style={{ width: `${upload.progress}%` }} />
           </span>
         ) : null}
       </div>
@@ -293,7 +284,7 @@ function MediaTile({
       </span>
       <span
         className={cn(
-          'text-[0.6875rem] leading-tight',
+          'text-label leading-tight',
           problem ? 'text-destructive' : 'text-muted-foreground'
         )}
       >
@@ -508,7 +499,11 @@ function PasteBox({
           size="sm"
           title={`Add to the batch (${mod}↵)`}
         >
-          {adding ? 'Adding…' : addCount ? `Add ${addCount} post${addCount === 1 ? '' : 's'}` : 'Add post'}
+          {adding
+            ? 'Adding…'
+            : addCount
+              ? `Add ${addCount} post${addCount === 1 ? '' : 's'}`
+              : 'Add post'}
         </Button>
       </div>
     </div>
@@ -1082,7 +1077,13 @@ export function BatchWorkspace({
         const at = `${index}\u0000${caption}`
         const key = pasteKeys.current.get(at) ?? importKey()
         pasteKeys.current.set(at, key)
-        return { importKey: key, caption, media: [], channelConnectionIds: sharedAccounts, timing: {} }
+        return {
+          importKey: key,
+          caption,
+          media: [],
+          channelConnectionIds: sharedAccounts,
+          timing: {},
+        }
       })
       const next = await call<ContentBatch>(`${base}/items`, {
         body: { items: inputs },
@@ -1091,7 +1092,9 @@ export function BatchWorkspace({
       setBatch(next)
       itemsRef.current = next.items ?? []
       const keys = new Set(inputs.map((input) => input.importKey))
-      const ids = (next.items ?? []).filter((item) => keys.has(item.importKey)).map((item) => item.id)
+      const ids = (next.items ?? [])
+        .filter((item) => keys.has(item.importKey))
+        .map((item) => item.id)
       setLastImport({ as, ids })
       pasteKeys.current.clear()
       focusRow.current = ids[0] ?? null
@@ -1119,11 +1122,13 @@ export function BatchWorkspace({
       const removed: BatchItem[] = []
       for (let at = 0; at < targets.length; at += 5) {
         const results = await Promise.allSettled(
-          targets.slice(at, at + 5).map((item) =>
-            call(`${base}/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' }).then(
-              () => item
+          targets
+            .slice(at, at + 5)
+            .map((item) =>
+              call(`${base}/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' }).then(
+                () => item
+              )
             )
-          )
         )
         for (const result of results) if (result.status === 'fulfilled') removed.push(result.value)
       }
@@ -1418,7 +1423,9 @@ export function BatchWorkspace({
       })
       const timings = timesMode === 'queue' ? queueTimings(times) : spreadTimings(times, zone)
       // One change for every proposed time; a refusal leaves every post as it was.
-      await applyChanges(targets.map((item, index) => ({ itemId: item.id, timing: timings[index] })))
+      await applyChanges(
+        targets.map((item, index) => ({ itemId: item.id, timing: timings[index] }))
+      )
       const planned = new Set(targets.map((item) => item.id))
       const stale = ([key]: [string, unknown]) => !planned.has(key.slice(0, key.lastIndexOf('/')))
       setVerdicts((current) => Object.fromEntries(Object.entries(current).filter(stale)))
@@ -1558,7 +1565,10 @@ export function BatchWorkspace({
       for (const result of results)
         next[verdictKey(result.itemId, result.channelConnectionId)] = result
       const chosen = Object.fromEntries(
-        results.map((result) => [verdictKey(result.itemId, result.channelConnectionId), result.valid])
+        results.map((result) => [
+          verdictKey(result.itemId, result.channelConnectionId),
+          result.valid,
+        ])
       )
       if (only) {
         const outside = ([key]: [string, unknown]) =>
@@ -1743,11 +1753,7 @@ export function BatchWorkspace({
   return (
     <Page
       title={batch.title}
-      description={
-        <>
-          Each post becomes its own draft. Times in {zone}. Saved as you go.
-        </>
-      }
+      description={<>Each post becomes its own draft. Times in {zone}. Saved as you go.</>}
       actions={
         <>
           <DropdownMenu>
@@ -1837,9 +1843,9 @@ export function BatchWorkspace({
           </AlertTitle>
           <AlertDescription className="grid gap-3">
             <p>
-              {[...new Set(missingFiles.map(({ entry }) => entry.fileName))].join(', ')}. Select
-              the same files again to continue; large files resume where they stopped, and nothing
-              else is lost.
+              {[...new Set(missingFiles.map(({ entry }) => entry.fileName))].join(', ')}. Select the
+              same files again to continue; large files resume where they stopped, and nothing else
+              is lost.
             </p>
             <FilePicker
               accept={ACCEPT}
@@ -2102,9 +2108,7 @@ export function BatchWorkspace({
                 <ImportReview accountName={accountName} rows={preview.staged} />
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    disabled={
-                      busy !== null || !preview.staged.some((row) => !row.problems.length)
-                    }
+                    disabled={busy !== null || !preview.staged.some((row) => !row.problems.length)}
                     onClick={() => void addValid()}
                   >
                     Add {preview.staged.filter((row) => !row.problems.length).length} ready rows
@@ -2112,11 +2116,7 @@ export function BatchWorkspace({
                       ? ` (${preview.staged.filter((row) => row.problems.length).length} need fixing first)`
                       : ''}
                   </Button>
-                  <Button
-                    disabled={busy !== null}
-                    variant="ghost"
-                    onClick={() => setPreview(null)}
-                  >
+                  <Button disabled={busy !== null} variant="ghost" onClick={() => setPreview(null)}>
                     Cancel
                   </Button>
                 </div>
@@ -2142,7 +2142,7 @@ export function BatchWorkspace({
           >
             {/* The posts read as Write shows a post: who it goes out as, its words,
                 its length and when it is planned. The writing box ends the list. */}
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="overflow-hidden rounded-card border border-border bg-card">
               {items.length ? (
                 <ol aria-label="Batch items" className="divide-y divide-border">
                   {items.map((item, index) => {
@@ -2171,13 +2171,15 @@ export function BatchWorkspace({
                     // live post opens in its draft.
                     const editsDraft = Boolean(
                       item.draftId &&
-                        item.draft &&
-                        !item.media.length &&
-                        !item.grid &&
-                        !hasLivePosts(item.posts)
+                      item.draft &&
+                      !item.media.length &&
+                      !item.grid &&
+                      !hasLivePosts(item.posts)
                     )
                     const author = destinationsOf(accountIds)[0]
-                    const otherAccounts = accounts.filter((account) => !accountIds.includes(account.id))
+                    const otherAccounts = accounts.filter(
+                      (account) => !accountIds.includes(account.id)
+                    )
                     const open = Boolean(expanded[item.id])
                     const next = items[index + 1]
                     return (
@@ -2188,7 +2190,10 @@ export function BatchWorkspace({
                         data-testid="batch-item"
                         // Alt+Up and Alt+Down move between posts without leaving the keyboard.
                         onKeyDown={(event) => {
-                          if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
+                          if (
+                            !event.altKey ||
+                            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+                          )
                             return
                           const target = items[index + (event.key === 'ArrowUp' ? -1 : 1)]
                           if (!target) return
@@ -2225,13 +2230,19 @@ export function BatchWorkspace({
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem
-                                onSelect={() => setExpanded((current) => ({ ...current, [item.id]: true }))}
+                                onSelect={() =>
+                                  setExpanded((current) => ({ ...current, [item.id]: true }))
+                                }
                               >
                                 Change time or accounts
                               </DropdownMenuItem>
                               {item.draftId ? (
                                 <DropdownMenuItem asChild>
-                                  <a href={`/publish/${item.draftId}`} rel="noreferrer" target="_blank">
+                                  <a
+                                    href={`/publish/${item.draftId}`}
+                                    rel="noreferrer"
+                                    target="_blank"
+                                  >
                                     Open draft in a new tab
                                   </a>
                                 </DropdownMenuItem>
@@ -2298,7 +2309,11 @@ export function BatchWorkspace({
                             onBlur={(event) => void saveDraftText(item, event.target.value)}
                           />
                         ) : item.draftId || item.grid ? (
-                          <p className="draft-prose whitespace-pre-wrap text-body" data-row-focus tabIndex={-1}>
+                          <p
+                            className="draft-prose whitespace-pre-wrap text-body"
+                            data-row-focus
+                            tabIndex={-1}
+                          >
                             {text ||
                               (item.grid
                                 ? { grid: 'Grid video', single: 'Fade-in video', ugc: 'UGC video' }[
@@ -2355,7 +2370,9 @@ export function BatchWorkspace({
                                 : 'border-border text-muted-foreground hover:text-foreground'
                             )}
                             data-testid={`batch-item-time-${index + 1}`}
-                            onClick={() => setExpanded((current) => ({ ...current, [item.id]: !open }))}
+                            onClick={() =>
+                              setExpanded((current) => ({ ...current, [item.id]: !open }))
+                            }
                             size={null}
                             title="Change time or accounts"
                             variant="custom"
@@ -2364,7 +2381,9 @@ export function BatchWorkspace({
                             {planned}
                           </Button>
                           {/* A plain saved draft says so through Open draft; other states are named. */}
-                          {status.text === 'Draft' ? null : <Pill tone={status.tone}>{status.text}</Pill>}
+                          {status.text === 'Draft' ? null : (
+                            <Pill tone={status.tone}>{status.text}</Pill>
+                          )}
                           {problems.length ? (
                             <Pill tone="red">Needs attention</Pill>
                           ) : ready ? (
@@ -2420,7 +2439,9 @@ export function BatchWorkspace({
                                   )
                                 }
                                 label={`Item ${index + 1}`}
-                                value={item.timing.mode === 'time' ? (item.timing.localTime ?? '') : ''}
+                                value={
+                                  item.timing.mode === 'time' ? (item.timing.localTime ?? '') : ''
+                                }
                                 onChange={(edit) =>
                                   void updateItem(item, (latest) => ({
                                     timing: {
@@ -2495,9 +2516,12 @@ export function BatchWorkspace({
                                                 // Toggles made before the last save lands each apply in turn.
                                                 onCheckedChange={(checked) =>
                                                   void updateItem(item, (latest) => ({
-                                                    channelConnectionIds: latest.channelConnectionIds
-                                                      .filter((id) => id !== account.id)
-                                                      .concat(checked === true ? [account.id] : []),
+                                                    channelConnectionIds:
+                                                      latest.channelConnectionIds
+                                                        .filter((id) => id !== account.id)
+                                                        .concat(
+                                                          checked === true ? [account.id] : []
+                                                        ),
                                                   }))
                                                 }
                                               />
@@ -2506,7 +2530,9 @@ export function BatchWorkspace({
                                           </TableCell>
                                           <TableCell className="whitespace-normal">
                                             {!on ? (
-                                              <span className="text-muted-foreground">Not chosen</span>
+                                              <span className="text-muted-foreground">
+                                                Not chosen
+                                              </span>
                                             ) : verdict ? (
                                               <Label className="items-start text-xs font-normal">
                                                 <Checkbox
@@ -2533,7 +2559,10 @@ export function BatchWorkspace({
                                                   >
                                                     {verdict.valid
                                                       ? verdict.scheduledFor
-                                                        ? when(verdict.scheduledFor, verdict.timeZone)
+                                                        ? when(
+                                                            verdict.scheduledFor,
+                                                            verdict.timeZone
+                                                          )
                                                         : ''
                                                       : verdict.error}
                                                   </span>
@@ -2652,7 +2681,7 @@ export function BatchWorkspace({
                             role={settledWell(outcomes[item.id]) ? 'status' : 'alert'}
                             className={
                               outcomes[item.id] === 'Scheduled'
-                                ? 'text-emerald-700 dark:text-emerald-300'
+                                ? 'text-success'
                                 : settledWell(outcomes[item.id])
                                   ? 'text-muted-foreground'
                                   : 'text-destructive'
@@ -2702,7 +2731,7 @@ export function BatchWorkspace({
         {/* Full width on wide screens: its actions sit clear of the bottom-centre toasts. */}
         {items.length ? (
           <section
-            className="sticky bottom-2 z-10 grid gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-popover backdrop-blur sm:bottom-4 sm:p-4 xl:col-span-2"
+            className="sticky bottom-2 z-10 grid gap-3 rounded-card border border-border bg-card/95 p-3 shadow-popover backdrop-blur sm:bottom-4 sm:p-4 xl:col-span-2"
             aria-label="Save and schedule"
           >
             <div className="grid gap-0.5">
@@ -2807,9 +2836,7 @@ export function BatchWorkspace({
                       Time between posts
                       <Select
                         value={String(spread.spacing)}
-                        onValueChange={(value) =>
-                          setSpread({ ...spread, spacing: Number(value) })
-                        }
+                        onValueChange={(value) => setSpread({ ...spread, spacing: Number(value) })}
                       >
                         <SelectTrigger aria-label="Time between posts">
                           <SelectValue />
@@ -2888,7 +2915,9 @@ export function BatchWorkspace({
                   <Button
                     size={compact}
                     variant={checked ? 'default' : 'outline'}
-                    disabled={busy !== null || submitting || (chosenCount === 0 && !unanswered.current)}
+                    disabled={
+                      busy !== null || submitting || (chosenCount === 0 && !unanswered.current)
+                    }
                     onClick={() => void schedule()}
                   >
                     {busy === 'schedule'
@@ -2914,7 +2943,10 @@ export function BatchWorkspace({
               </p>
             ) : null}
             {summary.first && summary.last ? (
-              <p className="hidden text-label text-muted-foreground sm:block" data-testid="batch-summary">
+              <p
+                className="hidden text-label text-muted-foreground sm:block"
+                data-testid="batch-summary"
+              >
                 {batchAudience(items, accounts)}, first {shortWhen(summary.first, zone)}, last{' '}
                 {shortWhen(summary.last, zone)}, on {summary.calendarDays} calendar day
                 {summary.calendarDays === 1 ? '' : 's'}.

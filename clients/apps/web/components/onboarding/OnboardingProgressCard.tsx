@@ -101,7 +101,7 @@ function StatusPill({ initial }: { initial: StoredOnboardingRun }) {
   return (
     <aside
       aria-label="Product brief setup"
-      className="fixed right-4 bottom-4 z-30 flex max-w-sm items-center gap-2.5 rounded-full border border-border bg-background/95 py-2 pr-2.5 pl-3.5 text-xs shadow-md backdrop-blur"
+      className="fixed right-4 bottom-4 z-40 flex max-w-sm items-center gap-2.5 rounded-full border border-border bg-popover py-2 pr-2.5 pl-3.5 text-xs shadow-[var(--shadow-float)]"
       data-testid="onboarding-progress-pill"
     >
       {running ? (
@@ -115,7 +115,7 @@ function StatusPill({ initial }: { initial: StoredOnboardingRun }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium text-foreground">{label}</p>
         <div className="mt-0.5 flex items-center gap-2">
-          <span aria-live="polite" className="truncate text-[0.6875rem] text-muted-foreground">
+          <span aria-live="polite" className="truncate text-label text-muted-foreground">
             {detail}
           </span>
           <div
@@ -134,7 +134,12 @@ function StatusPill({ initial }: { initial: StoredOnboardingRun }) {
         </div>
       </div>
       {lost ? (
-        <Button className="h-6 rounded-full px-2 text-xs" onClick={retry} size="sm" variant="outline">
+        <Button
+          className="h-6 rounded-full px-2 text-xs"
+          onClick={retry}
+          size="sm"
+          variant="outline"
+        >
           Retry
         </Button>
       ) : (

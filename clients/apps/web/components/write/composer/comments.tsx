@@ -13,7 +13,11 @@ import { commentAnchorExists, commentText } from '@/lib/write/comment-anchors'
 import { commentThreads } from '@/lib/write/versions'
 import { useKeys } from '../shortcuts'
 
-type Thread = TDiscussion & {scope?: 'draft'|'post'|'text';platform?: string;postId?:string}
+type Thread = TDiscussion & {
+  scope?: 'draft' | 'post' | 'text'
+  platform?: string
+  postId?: string
+}
 
 /**
  * The comments panel (RFC 025): every thread on the draft, open and
@@ -62,9 +66,18 @@ export function CommentsPanel({
     ...versions.versions.flatMap((version) => commentThreads(version.body)),
   ])
   for (const thread of threads) {
-    if (commentAnchorExists(thread, primary, versions, draft.primaryPlatform ?? 'x')) anchored.add(thread.id)
+    if (commentAnchorExists(thread, primary, versions, draft.primaryPlatform ?? 'x'))
+      anchored.add(thread.id)
   }
-  const names = {...Object.fromEntries(Object.entries(readDiscussions(draft.discussions).users).map(([id, person]) => [id,person.name])),...users}
+  const names = {
+    ...Object.fromEntries(
+      Object.entries(readDiscussions(draft.discussions).users).map(([id, person]) => [
+        id,
+        person.name,
+      ])
+    ),
+    ...users,
+  }
   const reopen = (id: string) => {
     if (!editor) return
     const current = editor.getOption(discussionPlugin, 'discussions') ?? []
@@ -125,9 +138,7 @@ export function CommentsPanel({
                   <span className="text-foreground">{comment.name}</span> ·{' '}
                   <LocalTime value={comment.createdAt} />
                 </p>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-foreground">
-                  {comment.text}
-                </p>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm text-foreground">{comment.text}</p>
               </li>
             ))}
           </ul>
@@ -170,12 +181,12 @@ function ThreadList({
               key={thread.id}
             >
               {thread.documentContent ? (
-                <p className="mb-1 line-clamp-2 border-l-2 border-amber-400/50 pl-2 text-xs text-muted-foreground">
+                <p className="mb-1 line-clamp-2 border-l-2 border-warning/50 pl-2 text-xs text-muted-foreground">
                   “{thread.documentContent}”
                 </p>
               ) : null}
               {orphaned ? (
-                <p className="mb-1 text-label text-amber-700 dark:text-amber-300" data-testid="orphaned-thread">
+                <p className="mb-1 text-label text-warning" data-testid="orphaned-thread">
                   The text this comment was on was removed. It stays here; it is not moved to other
                   text.
                 </p>
@@ -214,7 +225,7 @@ function ThreadList({
                     </Popover>
                   ) : null}
                   <Button
-                    className="text-sky-700 dark:text-sky-300 hover:text-sky-800 dark:hover:text-sky-200"
+                    className="text-info"
                     onClick={() => onAction(thread.id)}
                     size={null}
                     type="button"

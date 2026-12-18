@@ -11,6 +11,7 @@ import * as React from 'react'
 // Hover-intent prefetch: the rail lists up to 100 drafts.
 import { SidebarLink as Link } from '@/components/platform-shell/SidebarLink'
 import { ProductTourButton } from '@/components/platform-shell/ProductTour'
+import { InlineError } from '@/components/platform-ui'
 import { toast } from 'sonner'
 import { PlusIcon as Add01Icon } from '@phosphor-icons/react/dist/ssr/Plus'
 import { PushPinIcon as PinIcon } from '@phosphor-icons/react/dist/ssr/PushPin'
@@ -119,7 +120,7 @@ export const SEARCH_LABELS: Record<(typeof TABS)[number]['tab'], string> = {
 }
 
 /** A menu's group heading: quieter than its items, so it does not read as one. */
-const MENU_GROUP = 'pt-2 pb-1 text-[0.6875rem] font-normal uppercase tracking-wide text-muted-foreground'
+const MENU_GROUP = 'pt-2 pb-1 text-label font-normal uppercase tracking-wide text-muted-foreground'
 
 /** The date presets, by the label the picker shows. */
 const DATE_PRESETS = { Today: 'today', 'This week': 'week', 'This month': 'month' } as const
@@ -225,11 +226,11 @@ export function useLibraryView() {
   }, [canPublish, series, setQuery])
   const filtered = Boolean(
     data.query.q ||
-      data.query.tag ||
-      data.query.kind ||
-      data.query.account ||
-      data.query.from ||
-      data.query.to
+    data.query.tag ||
+    data.query.kind ||
+    data.query.account ||
+    data.query.from ||
+    data.query.to
   )
   // Drafts with a queued post are still drafts, but they are not unfinished
   // work; the Drafts tab can set them aside without changing what a draft is.
@@ -296,9 +297,9 @@ export function useLibraryView() {
       }),
     [canReview, data.counts?.inReview, data.failedCount, tab]
   )
-  const tabRefs = React.useRef<Partial<Record<(typeof TABS)[number]['tab'], HTMLButtonElement | null>>>(
-    {}
-  )
+  const tabRefs = React.useRef<
+    Partial<Record<(typeof TABS)[number]['tab'], HTMLButtonElement | null>>
+  >({})
   const selectTab = React.useCallback(
     (nextTab: (typeof TABS)[number]['tab']) => {
       clearSelection()
@@ -481,7 +482,7 @@ export function WriteRail() {
                 {item.tab === 'failed' && data.failedCount > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="ml-1 text-[0.6875rem] leading-none font-semibold text-red-700 tabular-nums dark:text-red-300"
+                    className="ml-1 text-label leading-none font-semibold text-danger tabular-nums"
                     data-testid="failed-count"
                   >
                     {data.failedCount}
@@ -489,7 +490,7 @@ export function WriteRail() {
                 ) : count !== null && count > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="ml-1 text-[0.6875rem] leading-none font-semibold text-muted-foreground tabular-nums"
+                    className="ml-1 text-label leading-none font-semibold text-muted-foreground tabular-nums"
                   >
                     {count}
                   </span>
@@ -567,17 +568,16 @@ export function WriteRail() {
             ))}
           </div>
         ) : libraryError ? (
-          <div className="px-4 py-6 text-xs text-muted-foreground" role="alert">
-            <p className="text-red-700 dark:text-red-300">{libraryError}</p>
-            <Button
-              className="mt-2"
-              onClick={retryLibrary}
-              size="sm"
-              type="button"
-              variant="outline"
+          <div className="px-4 py-6">
+            <InlineError
+              action={
+                <Button onClick={retryLibrary} size="sm" type="button" variant="outline">
+                  Try again
+                </Button>
+              }
             >
-              Try again
-            </Button>
+              {libraryError}
+            </InlineError>
           </div>
         ) : data.library.length === 0 ? (
           <div className="px-4 py-6 text-xs text-muted-foreground">
@@ -596,7 +596,7 @@ export function WriteRail() {
         ) : (
           <ul>
             {tab === 'failed' && canPublish ? (
-              <li className="flex flex-wrap items-center gap-2 px-4 py-2 text-[0.6875rem] text-muted-foreground">
+              <li className="flex flex-wrap items-center gap-2 px-4 py-2 text-label text-muted-foreground">
                 <span>
                   {failedTotal} draft{failedTotal === 1 ? '' : 's'} with a failed post.
                 </span>
@@ -607,13 +607,13 @@ export function WriteRail() {
                 belongs here — but "Drafts" then stops meaning unfinished work.
                 The list says how many are queued and hides them on request. */}
             {tab === 'drafts' && queuedInList > 0 ? (
-              <li className="flex flex-wrap items-center gap-2 px-4 py-2 text-[0.6875rem] text-muted-foreground">
+              <li className="flex flex-wrap items-center gap-2 px-4 py-2 text-label text-muted-foreground">
                 <span>
                   {queuedInList} of these {queuedInList === 1 ? 'is' : 'are'} already scheduled.
                 </span>
                 <Button
                   aria-pressed={hideQueued}
-                  className="h-6 px-2 text-[0.6875rem]"
+                  className="h-6 px-2 text-label"
                   onClick={() => setHideQueued((current) => !current)}
                   size={null}
                   variant="ghost"
@@ -703,151 +703,157 @@ export function LibraryFilters({
   const activeTag = data.tags.find((tag) => tag.id === data.query.tag)
   return (
     <>
-    <div className={cn('flex items-center gap-1.5 px-3 pt-2', className)}>
-      <Input
-        aria-label={SEARCH_LABELS[data.query.tab]}
-        className="h-8 min-w-0 flex-1"
-        onChange={(event) => {
-          const value = event.target.value
-          setSearch(value)
-          if (timer.current) clearTimeout(timer.current)
-          timer.current = setTimeout(() => setQuery({ q: value.trim() || undefined }), 300)
-        }}
-        placeholder={SEARCH_LABELS[data.query.tab]}
-        type="search"
-        value={search}
-      />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            aria-label="Draft filters"
-            className={cn(
-              'h-8 rounded-md border border-border px-3 text-ui text-muted-foreground hover:text-foreground',
-              (account ||
-                from ||
-                to ||
-                (!queue && (activeTag || data.query.kind || hasNonDefaultSort))) &&
-                'border-sky-400/50 text-sky-700 dark:text-sky-200'
+      <div className={cn('flex items-center gap-1.5 px-3 pt-2', className)}>
+        <Input
+          aria-label={SEARCH_LABELS[data.query.tab]}
+          className="h-8 min-w-0 flex-1"
+          onChange={(event) => {
+            const value = event.target.value
+            setSearch(value)
+            if (timer.current) clearTimeout(timer.current)
+            timer.current = setTimeout(() => setQuery({ q: value.trim() || undefined }), 300)
+          }}
+          placeholder={SEARCH_LABELS[data.query.tab]}
+          type="search"
+          value={search}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label="Draft filters"
+              className={cn(
+                'h-8 rounded-md border border-border px-3 text-ui text-muted-foreground hover:text-foreground',
+                (account ||
+                  from ||
+                  to ||
+                  (!queue && (activeTag || data.query.kind || hasNonDefaultSort))) &&
+                  'border-info/50 text-info'
+              )}
+              size={null}
+              type="button"
+              variant="custom"
+            >
+              Filters
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-[70dvh] w-64 overflow-y-auto">
+            <DropdownMenuLabel>Account</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              onValueChange={(value) => filter({ account: value || undefined })}
+              value={account ?? ''}
+            >
+              <DropdownMenuRadioItem value="">All accounts</DropdownMenuRadioItem>
+              {accounts.map((item) => (
+                <DropdownMenuRadioItem key={item.id} value={item.id}>
+                  {item.displayName} · {platformLabel(item.platform)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Dates</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              onValueChange={(label) => {
+                if (label === 'custom') return setCustomDates(true)
+                setCustomDates(false)
+                filter(
+                  label
+                    ? datePreset(
+                        DATE_PRESETS[label as keyof typeof DATE_PRESETS],
+                        today,
+                        data.weekStart
+                      )
+                    : { from: undefined, to: undefined }
+                )
+              }}
+              value={preset ?? (from || to || customDates ? 'custom' : '')}
+            >
+              <DropdownMenuRadioItem value="">Any time</DropdownMenuRadioItem>
+              {Object.keys(DATE_PRESETS).map((label) => (
+                <DropdownMenuRadioItem key={label} value={label}>
+                  {label}
+                </DropdownMenuRadioItem>
+              ))}
+              <DropdownMenuRadioItem value="custom">Pick dates…</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+            {queue ? null : (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Sort</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  onValueChange={(value) =>
+                    setQuery({ sort: value === defaultSort ? undefined : value })
+                  }
+                  value={effectiveSort}
+                >
+                  {SORTS.map((item) => (
+                    <DropdownMenuRadioItem key={item.sort} value={item.sort}>
+                      {item.label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                {/* Tags are an experiment (RFC 024): shown only when it is on. */}
+                {data.experiments.tags ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Tags</DropdownMenuLabel>
+                    {data.tags.length === 0 ? (
+                      <DropdownMenuItem disabled>No tags yet</DropdownMenuItem>
+                    ) : (
+                      data.tags.map((tag) => (
+                        <DropdownMenuCheckboxItem
+                          checked={tag.id === data.query.tag}
+                          key={tag.id}
+                          onCheckedChange={(checked) =>
+                            setQuery({ tag: checked ? tag.id : undefined })
+                          }
+                        >
+                          <TagChip tag={tag} />
+                        </DropdownMenuCheckboxItem>
+                      ))
+                    )}
+                    <DropdownMenuItem onSelect={onManageTags}>Manage tags…</DropdownMenuItem>
+                  </>
+                ) : null}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Kind</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  onValueChange={(value) => setQuery({ kind: value || undefined })}
+                  value={data.query.kind ?? ''}
+                >
+                  <DropdownMenuRadioItem value="">Every kind</DropdownMenuRadioItem>
+                  {(Object.keys(KIND_LABELS) as DraftKind[]).map((kind) => (
+                    <DropdownMenuRadioItem key={kind} value={kind}>
+                      {KIND_LABELS[kind]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </>
             )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {showTagClear && activeTag && !queue ? (
+          <Button
+            aria-label={`Clear the ${activeTag.name} filter`}
+            className="grid size-8 place-items-center rounded-md text-xs text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+            onClick={() => setQuery({ tag: undefined })}
             size={null}
             type="button"
             variant="custom"
           >
-            Filters
+            <XIcon aria-hidden className="size-3.5" />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[70dvh] w-64 overflow-y-auto">
-          <DropdownMenuLabel>Account</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            onValueChange={(value) => filter({ account: value || undefined })}
-            value={account ?? ''}
-          >
-            <DropdownMenuRadioItem value="">All accounts</DropdownMenuRadioItem>
-            {accounts.map((item) => (
-              <DropdownMenuRadioItem key={item.id} value={item.id}>
-                {item.displayName} · {platformLabel(item.platform)}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>Dates</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            onValueChange={(label) => {
-              if (label === 'custom') return setCustomDates(true)
-              setCustomDates(false)
-              filter(
-                label
-                  ? datePreset(DATE_PRESETS[label as keyof typeof DATE_PRESETS], today, data.weekStart)
-                  : { from: undefined, to: undefined }
-              )
-            }}
-            value={preset ?? (from || to || customDates ? 'custom' : '')}
-          >
-            <DropdownMenuRadioItem value="">Any time</DropdownMenuRadioItem>
-            {Object.keys(DATE_PRESETS).map((label) => (
-              <DropdownMenuRadioItem key={label} value={label}>
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
-            <DropdownMenuRadioItem value="custom">Pick dates…</DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-          {queue ? null : (
-            <>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>Sort</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            onValueChange={(value) =>
-              setQuery({ sort: value === defaultSort ? undefined : value })
-            }
-            value={effectiveSort}
-          >
-            {SORTS.map((item) => (
-              <DropdownMenuRadioItem key={item.sort} value={item.sort}>
-                {item.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-          {/* Tags are an experiment (RFC 024): shown only when it is on. */}
-          {data.experiments.tags ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Tags</DropdownMenuLabel>
-              {data.tags.length === 0 ? (
-                <DropdownMenuItem disabled>No tags yet</DropdownMenuItem>
-              ) : (
-                data.tags.map((tag) => (
-                  <DropdownMenuCheckboxItem
-                    checked={tag.id === data.query.tag}
-                    key={tag.id}
-                    onCheckedChange={(checked) => setQuery({ tag: checked ? tag.id : undefined })}
-                  >
-                    <TagChip tag={tag} />
-                  </DropdownMenuCheckboxItem>
-                ))
-              )}
-              <DropdownMenuItem onSelect={onManageTags}>Manage tags…</DropdownMenuItem>
-            </>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>Kind</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            onValueChange={(value) => setQuery({ kind: value || undefined })}
-            value={data.query.kind ?? ''}
-          >
-            <DropdownMenuRadioItem value="">Every kind</DropdownMenuRadioItem>
-            {(Object.keys(KIND_LABELS) as DraftKind[]).map((kind) => (
-              <DropdownMenuRadioItem key={kind} value={kind}>
-                {KIND_LABELS[kind]}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {showTagClear && activeTag && !queue ? (
-        <Button
-          aria-label={`Clear the ${activeTag.name} filter`}
-          className="grid size-8 place-items-center rounded-md text-xs text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
-          onClick={() => setQuery({ tag: undefined })}
-          size={null}
-          type="button"
-          variant="custom"
-        >
-          <XIcon aria-hidden className="size-3.5" />
-        </Button>
-      ) : null}
-    </div>
-    {customDates || (!preset && (from || to)) ? (
-      <div className={cn('px-3 pt-2', dateRangeClassName)}>
-        <DateRangePicker
-          aria-label="Dates"
-          className="h-7 w-full min-w-0 text-xs"
-          onChange={(range) => filter(range)}
-          value={{ from: from ?? '', to: to ?? '' }}
-        />
+        ) : null}
       </div>
-    ) : null}
+      {customDates || (!preset && (from || to)) ? (
+        <div className={cn('px-3 pt-2', dateRangeClassName)}>
+          <DateRangePicker
+            aria-label="Dates"
+            className="h-7 w-full min-w-0 text-xs"
+            onChange={(range) => filter(range)}
+            value={{ from: from ?? '', to: to ?? '' }}
+          />
+        </div>
+      ) : null}
     </>
   )
 }
@@ -949,7 +955,9 @@ export function NewDraftMenu({ compact = false }: { compact?: boolean }) {
           {kinds.some((item) => item.kind === 'quote') ? (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className={MENU_GROUP}>X, LinkedIn, Bluesky and Mastodon</DropdownMenuLabel>
+              <DropdownMenuLabel className={MENU_GROUP}>
+                X, LinkedIn, Bluesky and Mastodon
+              </DropdownMenuLabel>
               {kinds
                 .filter((item) => item.kind === 'quote')
                 .map((item) => (
@@ -1062,7 +1070,7 @@ export function TargetDialog({
           value={url}
         />
         {url && !valid ? (
-          <p className="text-xs text-amber-700 dark:text-amber-300" role="alert">
+          <p className="text-xs text-warning" role="alert">
             {kind.kind === 'reply'
               ? 'Use the URL of an X post (x.com/…/status/…).'
               : 'Use the URL of an X post or a LinkedIn post.'}
@@ -1112,7 +1120,7 @@ function DraftRow({
         active
           ? 'border-l-foreground bg-foreground/[0.04]'
           : 'border-l-transparent hover:bg-foreground/[0.02]',
-        selected && 'bg-sky-400/[0.06]'
+        selected && 'bg-info/6'
       )}
       data-selecting={selecting || undefined}
       data-testid="draft-row"
@@ -1143,12 +1151,9 @@ function DraftRow({
             />
           ) : null}
           {shown.pinned ? (
-            <PinIcon
-              aria-label="Pinned"
-              className="mt-0.5 size-3.5 shrink-0 text-sky-700 dark:text-sky-300"
-            />
+            <PinIcon aria-label="Pinned" className="mt-0.5 size-3.5 shrink-0 text-info" />
           ) : null}
-          <span className="line-clamp-2 text-[0.8125rem] leading-snug text-foreground">
+          <span className="line-clamp-2 text-ui leading-snug text-foreground">
             {shown.excerpt || <span className="text-muted-foreground">{draftName(shown)}</span>}
           </span>
         </p>
@@ -1191,7 +1196,7 @@ function DraftRow({
       {data.query.tab === 'posted' && draft.publishedPosts > 0 ? (
         <Button
           aria-expanded={showingLinks}
-          className="mx-4 mb-2 h-6 px-0 text-[0.6875rem] text-sky-700 underline dark:text-sky-300"
+          className="mx-4 mb-2 h-6 px-0 text-label text-info underline"
           onClick={() => setShowingLinks((current) => !current)}
           size={null}
           variant="ghost"
@@ -1225,11 +1230,7 @@ export function RowStatus({
   if (attention) {
     parts.push(
       <span
-        className={
-          attention.state === 'Failed'
-            ? 'text-red-700 dark:text-red-300'
-            : 'text-amber-700 dark:text-amber-300'
-        }
+        className={attention.state === 'Failed' ? 'text-danger' : 'text-warning'}
         key="attention"
       >
         {stateLabel(attention.state, attention.count, attention.total)}
@@ -1247,17 +1248,13 @@ export function RowStatus({
   const overdue = draft.nextPostAt && postState('SCHEDULED', draft.nextPostAt) === 'Overdue'
   if (draft.nextPostAt && (overdue || draft.publishingPosts === 0)) {
     parts.push(
-      <span
-        className={overdue ? 'text-amber-700 dark:text-amber-300' : 'text-sky-700 dark:text-sky-300'}
-        key="next"
-      >
-        {overdue ? 'Overdue' : 'Scheduled'}{' '}
-        <LocalTime value={draft.nextPostAt} zone={timeZone} />
+      <span className={overdue ? 'text-warning' : 'text-info'} key="next">
+        {overdue ? 'Overdue' : 'Scheduled'} <LocalTime value={draft.nextPostAt} zone={timeZone} />
       </span>
     )
   } else if (draft.publishingPosts > 0) {
     parts.push(
-      <span className="text-sky-700 dark:text-sky-300" key="next">
+      <span className="text-info" key="next">
         Publishing
       </span>
     )
@@ -1292,14 +1289,14 @@ export function RowStatus({
     )
   if (draft.reviewStatus === 'pending')
     parts.push(
-      <span className="text-amber-700 dark:text-amber-300" key="review">
+      <span className="text-warning" key="review">
         In review
       </span>
     )
   if (draft.shared) parts.push(<span key="shared">Public link on</span>)
   if (parts.length === 0) return fallback
   return (
-    <p className="mt-1 flex flex-wrap gap-x-2 text-[0.6875rem] text-muted-foreground">
+    <p className="mt-1 flex flex-wrap gap-x-2 text-label text-muted-foreground">
       {parts.map((part, index) => (
         <React.Fragment key={index}>{part}</React.Fragment>
       ))}
@@ -1515,10 +1512,7 @@ export function DraftRowMenu({ draft, onSelect }: { draft: LibraryDraft; onSelec
                   Restore draft
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem
-                className="text-red-700 dark:text-red-300"
-                onSelect={() => setConfirm('delete')}
-              >
+              <DropdownMenuItem className="text-danger" onSelect={() => setConfirm('delete')}>
                 Delete…
               </DropdownMenuItem>
             </>
@@ -1541,7 +1535,7 @@ export function DraftRowMenu({ draft, onSelect }: { draft: LibraryDraft; onSelec
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className={
-                confirm === 'delete' ? 'bg-red-500 text-white hover:bg-red-400' : undefined
+                confirm === 'delete' ? 'bg-danger text-white hover:bg-danger/90' : undefined
               }
               onClick={() =>
                 confirm === 'delete'
@@ -1701,7 +1695,7 @@ export function BulkBar({
   return (
     <div
       className={cn(
-        'mx-3 mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-400/[0.05] px-2 py-1.5 text-xs',
+        'mx-3 mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-info/30 bg-info/5 px-2 py-1.5 text-xs',
         className
       )}
       aria-busy={progress !== null}
@@ -1723,7 +1717,7 @@ export function BulkBar({
           Schedule
         </Button>
       )}
-      <span className="mr-auto text-sky-700 dark:text-sky-200">
+      <span className="mr-auto text-info">
         {progress === null
           ? `${selected.length} selected`
           : `${progress} of ${selected.length} completed…`}
@@ -1802,7 +1796,7 @@ export function BulkBar({
           </Button>
           <Button
             disabled={progress !== null}
-            className="text-red-700 dark:text-red-300"
+            className="text-danger"
             onClick={() => setConfirm(true)}
             size="sm"
             type="button"
@@ -1836,7 +1830,7 @@ export function BulkBar({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-red-500 text-white hover:bg-red-400"
+              className="bg-danger text-white hover:bg-danger/90"
               onClick={() => void run('Deleted', (id) => draftsApi.remove(id))}
             >
               Delete drafts
@@ -1865,7 +1859,10 @@ export function QueueList() {
   const [picked, setPicked] = React.useState<string[]>([])
   const [dragging, setDragging] = React.useState<string | null>(null)
   const selectable = React.useMemo(
-    () => new Map(data.queue.filter((item) => item.kind === 'scheduled').map((item) => [item.id, item])),
+    () =>
+      new Map(
+        data.queue.filter((item) => item.kind === 'scheduled').map((item) => [item.id, item])
+      ),
     [data.queue]
   )
   const chosen = picked.flatMap((id) => {
@@ -1886,7 +1883,9 @@ export function QueueList() {
       shut ? [...new Set([...current, name])] : current.filter((item) => item !== name)
     )
   const toggleRow = (id: string, on: boolean) =>
-    setPicked((current) => (on ? [...new Set([...current, id])] : current.filter((item) => item !== id)))
+    setPicked((current) =>
+      on ? [...new Set([...current, id])] : current.filter((item) => item !== id)
+    )
   // Dropping one queued post on another exchanges their times, which is what
   // editing the order of a written sequence actually means.
   const swap = (fromId: string, toId: string) => {
@@ -1910,9 +1909,9 @@ export function QueueList() {
   const rowProps = (item: WriteLibrary['queue'][number]) => ({
     accepts: Boolean(
       dragged &&
-        dragged.id !== item.id &&
-        item.kind === 'scheduled' &&
-        item.accountIds.some((id) => dragged.accountIds.includes(id))
+      dragged.id !== item.id &&
+      item.kind === 'scheduled' &&
+      item.accountIds.some((id) => dragged.accountIds.includes(id))
     ),
     dragging: dragging === item.id,
     onDragEnd: () => setDragging(null),
@@ -1976,13 +1975,11 @@ export function QueueList() {
     )
   return (
     <div data-testid="queue">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-1 text-[0.6875rem] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-1 text-label text-muted-foreground">
         {/* What is queued leads: recurring slots are a separate, smaller fact. */}
         <span data-testid="queue-goal">
           {`${scheduledCount} ${scheduledCount === 1 ? 'post' : 'posts'} scheduled`}
-          {plannedCount > 0
-            ? ` · ${plannedCount} planned`
-            : ''}
+          {plannedCount > 0 ? ` · ${plannedCount} planned` : ''}
           {' · '}
           {filtered
             ? 'filtered, so free slots are hidden'
@@ -2016,9 +2013,7 @@ export function QueueList() {
       ) : null}
       {earlier.length > 0 ? (
         <section aria-label="Needs a look">
-          <h3 className="px-4 pt-3 text-[0.6875rem] font-medium text-amber-700 dark:text-amber-300">
-            Needs a look
-          </h3>
+          <h3 className="px-4 pt-3 text-label font-medium text-warning">Needs a look</h3>
           <QueueRows
             collapsed={collapsed}
             items={earlier}
@@ -2033,7 +2028,7 @@ export function QueueList() {
       {days.map(({ day, free: open, items }) =>
         items.length === 0 && open.length === 0 ? null : (
           <section aria-label={day} key={day}>
-            <h3 className="px-4 pt-3 text-[0.6875rem] font-medium text-muted-foreground">
+            <h3 className="px-4 pt-3 text-label font-medium text-muted-foreground">
               <LocalTime
                 options={{ day: 'numeric', month: 'short', timeZone: 'UTC', weekday: 'short' }}
                 value={`${day}T12:00:00Z`}
@@ -2056,7 +2051,7 @@ export function QueueList() {
       )}
       {later.length > 0 ? (
         <section aria-label="Later">
-          <h3 className="px-4 pt-3 text-[0.6875rem] font-medium text-muted-foreground">Later</h3>
+          <h3 className="px-4 pt-3 text-label font-medium text-muted-foreground">Later</h3>
           <QueueRows
             collapsed={collapsed}
             items={later}
@@ -2165,7 +2160,7 @@ function QueueRows({
         if (!group)
           return (
             <li
-              className="m-2 flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-1.5 text-[0.6875rem] text-muted-foreground"
+              className="m-2 flex items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-1.5 text-label text-muted-foreground"
               data-testid="queue-free-slot"
               key={`free-${slot}`}
             >
@@ -2174,7 +2169,7 @@ function QueueRows({
               </span>
               {onNew ? (
                 <Button
-                  className="h-6 px-2 text-[0.6875rem]"
+                  className="h-6 px-2 text-label"
                   onClick={() => onNew(slot as string)}
                   size={null}
                   variant="ghost"
@@ -2199,12 +2194,12 @@ function QueueRows({
         return (
           <li key={group.name}>
             <div
-              className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-foreground/[0.03] px-2 py-1 text-[0.6875rem]"
+              className="mx-2 mt-2 flex items-center gap-2 rounded-lg bg-foreground/[0.03] px-2 py-1 text-label"
               data-testid="queue-group"
             >
               <Button
                 aria-expanded={!shut}
-                className="h-6 min-w-0 flex-1 justify-start gap-1 px-1 text-[0.6875rem] font-medium"
+                className="h-6 min-w-0 flex-1 justify-start gap-1 px-1 text-label font-medium"
                 onClick={() => onCollapse(name, !shut)}
                 size={null}
                 variant="ghost"
@@ -2220,7 +2215,7 @@ function QueueRows({
                 </span>
               </Button>
               <Button
-                className="h-6 px-2 text-[0.6875rem]"
+                className="h-6 px-2 text-label"
                 onClick={() =>
                   onPick((current) => [
                     ...new Set([
@@ -2282,9 +2277,9 @@ function QueueItem({
       className={cn(
         'm-2 rounded-lg border',
         item.kind === 'planned' ? 'border-dashed border-violet-400/40' : 'border-border',
-        selected && 'border-sky-400/60 bg-sky-400/[0.06]',
-        warned && !selected && 'border-amber-400/50',
-        over && 'border-sky-500',
+        selected && 'border-info/60 bg-info/6',
+        warned && !selected && 'border-warning/50',
+        over && 'border-info',
         dragging && 'opacity-50'
       )}
       draggable={item.kind === 'scheduled' && Boolean(onDrop)}
@@ -2330,10 +2325,8 @@ function QueueItem({
         >
           <p
             className={cn(
-              'flex flex-wrap items-center gap-1.5 text-[0.6875rem]',
-              item.kind === 'planned'
-                ? 'text-violet-700 dark:text-violet-300'
-                : 'text-sky-700 dark:text-sky-300'
+              'flex flex-wrap items-center gap-1.5 text-label',
+              item.kind === 'planned' ? 'text-violet-700 dark:text-violet-300' : 'text-info'
             )}
           >
             <LocalTime
@@ -2355,12 +2348,12 @@ function QueueItem({
               </span>
             ) : null}
             {item.state && item.state !== 'Scheduled' ? (
-              <span className="text-amber-700 dark:text-amber-300">· {item.state}</span>
+              <span className="text-warning">· {item.state}</span>
             ) : null}
           </p>
           <p
             className={cn(
-              'mt-0.5 text-[0.8125rem] leading-snug text-foreground',
+              'mt-0.5 text-ui leading-snug text-foreground',
               open ? 'whitespace-pre-wrap' : 'line-clamp-2'
             )}
           >
@@ -2379,7 +2372,7 @@ function QueueItem({
         </Button>
       </div>
       {open ? (
-        <p className="px-2 pb-2 text-[0.6875rem] text-muted-foreground">
+        <p className="px-2 pb-2 text-label text-muted-foreground">
           {counted ? (
             <span className="tabular-nums">
               {length}

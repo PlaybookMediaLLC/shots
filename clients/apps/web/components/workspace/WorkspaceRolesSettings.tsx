@@ -17,7 +17,7 @@ export function WorkspaceRolesSettings() {
       <p className="text-sm text-muted-foreground">
         Choose the smallest role that covers a teammate’s work. Change roles in Members.
       </p>
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-card border border-border">
         <Table className="w-full text-left text-sm">
           <TableCaption className="sr-only">Workspace role capabilities</TableCaption>
           <TableHeader>

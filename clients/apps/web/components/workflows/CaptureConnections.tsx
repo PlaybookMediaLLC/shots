@@ -150,9 +150,7 @@ function ConnectionRow({
             {connection.runtimeProvider ? (
               <Pill tone="blue">{CAPTURE_RUNTIME_PROVIDERS[connection.runtimeProvider]}</Pill>
             ) : null}
-            {connection.hasBrowserbaseContext ? (
-              <Pill tone="green">Persistent Context</Pill>
-            ) : null}
+            {connection.hasBrowserbaseContext ? <Pill tone="green">Persistent Context</Pill> : null}
             {connection.authStrategy && connection.authStrategy !== 'live_view' ? (
               <Pill>{CAPTURE_AUTH_STRATEGIES[connection.authStrategy]}</Pill>
             ) : null}
@@ -458,7 +456,7 @@ function ConnectionForm({
     })
   return (
     <form
-      className="space-y-4 rounded-lg border p-5"
+      className="space-y-4 rounded-card border p-5"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -660,7 +658,7 @@ function ConnectionForm({
             <code className="font-mono">auth.api.signInEmail</code>, Clerk Sign-In Token, or
             Supabase <code className="font-mono">generateLink</code>) and return cookies:
           </p>
-          <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px]">{`// POST /api/internal/shots-bootstrap (staging only)
+          <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-label">{`// POST /api/internal/shots-bootstrap (staging only)
 const sig = crypto.createHmac('sha256', process.env.SHOTS_BOOTSTRAP_SECRET!)
   .update(req.headers.get('x-shots-timestamp') + '.' + rawBody).digest('hex')
 // Return { cookies: [{ name, value, domain, path: '/', httpOnly: true, secure: true }] }`}</pre>

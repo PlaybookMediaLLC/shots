@@ -458,9 +458,9 @@ export function ReviewDialog({
               </div>
             ) : null}
             {coachReply.memorySuggestion ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-success/30 bg-success/10 p-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                  <p className="text-xs font-medium text-success">
                     Voice Memory suggestion
                   </p>
                   <p className="text-xs text-foreground">{coachReply.memorySuggestion}</p>

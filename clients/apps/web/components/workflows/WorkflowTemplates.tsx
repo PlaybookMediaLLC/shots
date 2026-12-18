@@ -51,10 +51,9 @@ import {
   WorkflowTemplateSample,
 } from './WorkflowTemplatePreview'
 
-const WorkflowEditor = dynamic(
-  () => import('./WorkflowEditor').then((mod) => mod.WorkflowEditor),
-  { ssr: false }
-)
+const WorkflowEditor = dynamic(() => import('./WorkflowEditor').then((mod) => mod.WorkflowEditor), {
+  ssr: false,
+})
 
 /** A workflow the editor holds until it is saved, so a look at a template leaves nothing behind. */
 function newDefinition(
@@ -129,7 +128,7 @@ function TemplateStart({ template }: { template: WorkflowTemplate }) {
       ) : overview.data ? (
         <GitHubSetup returnTo={`/workflows/new?template=${template.id}`} />
       ) : (
-        <Skeleton aria-label="Loading" className="h-24 w-full rounded-xl" role="status" />
+        <Skeleton aria-label="Loading" className="h-24 w-full rounded-card" role="status" />
       )}
     </Page>
   )
@@ -200,7 +199,7 @@ function TemplatePicker() {
               <ButtonLink
                 aria-describedby={`template-${candidate.id}`}
                 aria-labelledby={`template-${candidate.id}-name`}
-                className="group row-span-7 grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-3 rounded-xl border border-border bg-card p-4 text-left transition-[border-color,box-shadow] duration-200 hover:border-foreground/20 hover:shadow-[0_6px_20px_-12px_rgb(0_0_0/0.25)] motion-reduce:transition-none"
+                className="group row-span-7 grid grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-3 rounded-card border border-border bg-card p-4 text-left transition-[border-color,box-shadow] duration-200 hover:border-foreground/20 hover:shadow-[0_6px_20px_-12px_rgb(0_0_0/0.25)] motion-reduce:transition-none"
                 href={`/workflows/new?template=${candidate.id}`}
                 size={null}
                 variant="custom"
@@ -230,13 +229,13 @@ function TemplatePicker() {
             <Button
               aria-describedby="template-blank"
               aria-labelledby="template-blank-name"
-              className="group flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-foreground/20 p-5 text-center text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40 hover:text-foreground"
+              className="group flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-foreground/20 p-5 text-center text-sm text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-muted/40 hover:text-foreground"
               onClick={() => setBlank(true)}
               size={null}
               type="button"
               variant="custom"
             >
-              <span className="mb-1 grid size-9 place-items-center rounded-[10px] bg-background text-foreground shadow-xs ring-1 ring-border ring-inset transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
+              <span className="mb-1 grid size-9 place-items-center rounded-menu bg-background text-foreground shadow-xs ring-1 ring-border ring-inset transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
                 <PlusIcon aria-hidden="true" className="size-4" />
               </span>
               <span className="text-ui-lg font-medium text-foreground" id="template-blank-name">
@@ -288,7 +287,7 @@ function BlankWorkflowDialog({
             <AlertDescription>{getErrorMessage(overview.error)}</AlertDescription>
           </Alert>
         ) : !overview.data ? (
-          <Skeleton aria-label="Loading" className="h-24 w-full rounded-xl" role="status" />
+          <Skeleton aria-label="Loading" className="h-24 w-full rounded-card" role="status" />
         ) : sources.length === 0 ? (
           <GitHubSetup returnTo="/workflows/new" />
         ) : (

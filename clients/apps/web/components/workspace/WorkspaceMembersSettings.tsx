@@ -213,7 +213,7 @@ export function WorkspaceMembersSettings({
       ) : null}
       {message ? (
         <p
-          className="rounded-lg bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20"
+          className="rounded-lg bg-success-subtle px-4 py-3 text-sm text-success ring-1 ring-success/20"
           role="status"
         >
           {message}
@@ -221,7 +221,7 @@ export function WorkspaceMembersSettings({
       ) : null}
       {error ? (
         <p
-          className="rounded-lg bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300 ring-1 ring-red-500/20"
+          className="rounded-lg bg-danger-subtle px-4 py-3 text-sm text-danger ring-1 ring-danger/20"
           role="alert"
         >
           {error}
@@ -312,7 +312,7 @@ export function WorkspaceMembersSettings({
                       Resend
                     </Button>
                     <Button
-                      className="text-red-700 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+                      className="text-danger hover:text-danger"
                       disabled={pendingId === invitation.id}
                       onClick={() => setConfirmation({ invitation, type: 'revoke' })}
                       size="sm"
@@ -440,7 +440,7 @@ function MemberRow({
             </Button>
           ) : null}
           <Button
-            className="text-red-700 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+            className="text-danger hover:text-danger"
             disabled={isPending}
             onClick={isCurrentUser ? onLeave : onRemove}
             size="sm"
@@ -454,7 +454,7 @@ function MemberRow({
         <div className="flex items-center gap-2">
           {rolePill}
           <Button
-            className="text-red-700 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+            className="text-danger hover:text-danger"
             disabled={isPending}
             onClick={onLeave}
             size="sm"

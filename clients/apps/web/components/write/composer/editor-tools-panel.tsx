@@ -206,7 +206,7 @@ function Calculator({
           </Label>
         ))}
       </div>
-      <div className="grid gap-2 rounded-xl bg-muted/60 p-4" role="status">
+      <div className="grid gap-2 rounded-card bg-muted/60 p-4" role="status">
         <small>
           {money ? 'Estimated earned media value' : 'Engagement by ' + base.toLowerCase()}
         </small>
@@ -778,7 +778,7 @@ function ToolForm({
             </>
           ) : (
             answers.map((a, i) => (
-              <div key={i} className="grid gap-2 rounded-xl border p-3">
+              <div key={i} className="grid gap-2 rounded-card border p-3">
                 <span className="text-xs text-muted-foreground">
                   {tool.id === 'tiktok-username' ? (i < 5 ? 'Top pick · ' : 'Alternative · ') : ''}
                   {Array.from(a).length} characters
