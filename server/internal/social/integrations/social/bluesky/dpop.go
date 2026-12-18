@@ -102,8 +102,8 @@ func (t *proofTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if readErr != nil {
 			return nil, errConnection
 		}
-		if (json.Unmarshal(data, &failure) != nil || failure.Error != "use_dpop_nonce") &&
-			!(response.StatusCode == http.StatusUnauthorized && strings.Contains(response.Header.Get("WWW-Authenticate"), `error="use_dpop_nonce"`)) {
+		challenge := response.StatusCode == http.StatusUnauthorized && strings.Contains(response.Header.Get("WWW-Authenticate"), `error="use_dpop_nonce"`)
+		if !challenge && (json.Unmarshal(data, &failure) != nil || failure.Error != "use_dpop_nonce") {
 			response.Body = io.NopCloser(strings.NewReader(string(data)))
 			return response, nil
 		}

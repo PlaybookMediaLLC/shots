@@ -936,6 +936,19 @@
       "goldenPaths": ["GP-07", "GP-14"],
       "invariants": ["INV-01", "INV-02"],
       "regressionTests": ["clients/apps/web/test/e2e/write-media.spec.ts"]
+    },
+    {
+      "id": "REG-78",
+      "title": "The combined worker uses the same publishing capabilities as the API",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The worker environment omitted the frontend origin used for Bluesky OAuth and the two X capability flags when starting the embedded worker.",
+      "systemicFix": "Forward those three values through the existing allowlist and keep tenant overrides authoritative. Exercise the combined environment and a challenged Bluesky refresh.",
+      "goldenPaths": ["GP-08", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/cmd/combined/main_test.go",
+        "server/internal/social/integrations/social/bluesky/oauth_test.go"
+      ]
     }
   ]
 }

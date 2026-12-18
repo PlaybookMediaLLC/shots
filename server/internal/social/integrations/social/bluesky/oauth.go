@@ -108,9 +108,9 @@ func (g *oauthGrant) submit(ctx context.Context, p *Provider, endpoint string, f
 	if err != nil {
 		return integrations.ErrRefreshUnavailable
 	}
-	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, connectionResponseLimit+1))
-	if err != nil || len(data) > connectionResponseLimit || response.StatusCode < 200 || response.StatusCode > 201 || json.Unmarshal(data, out) != nil {
+	closeErr := response.Body.Close()
+	if err != nil || closeErr != nil || len(data) > connectionResponseLimit || response.StatusCode < 200 || response.StatusCode > 201 || json.Unmarshal(data, out) != nil {
 		return errConnection
 	}
 	return nil

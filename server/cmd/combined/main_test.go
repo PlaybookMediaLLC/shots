@@ -69,14 +69,32 @@ func TestPublishingEnvSharesSocialCredentials(t *testing.T) {
 		"TENANT_RUN_CRON=true", "TENANT_RUN_MAINTENANCE=true", "TENANT_PUBLISHING_SERVICE_TOKEN=private-token",
 		"PLATFORM_SOCIAL_ENCRYPTION_KEY=sealing-key", "TIKTOK_CLIENT_ID=tiktok-client", "TEMPORAL_API_KEY=social-temporal",
 		"THREADS_APP_SECRET=threads-secret",
+		"FRONTEND_URL=https://shots.example", "PLATFORM_X_ENTERPRISE_QUOTES_ENABLED=true", "PLATFORM_X_MIXED_MEDIA_ENABLED=true",
 	}
 	result, err := publishingEnv(environ)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{"PLATFORM_SOCIAL_ENCRYPTION_KEY=sealing-key", "TIKTOK_CLIENT_ID=tiktok-client", "THREADS_APP_SECRET=threads-secret"} {
+	for _, expected := range []string{"PLATFORM_SOCIAL_ENCRYPTION_KEY=sealing-key", "TIKTOK_CLIENT_ID=tiktok-client", "THREADS_APP_SECRET=threads-secret",
+		"FRONTEND_URL=https://shots.example", "PLATFORM_X_ENTERPRISE_QUOTES_ENABLED=true", "PLATFORM_X_MIXED_MEDIA_ENABLED=true"} {
 		if !hasEntry(result, expected) {
 			t.Errorf("missing %s", expected)
+		}
+	}
+	overridden := append(environ, "TENANT_FRONTEND_URL=https://tenant.example", "TENANT_PLATFORM_X_ENTERPRISE_QUOTES_ENABLED=false", "TENANT_PLATFORM_X_MIXED_MEDIA_ENABLED=false")
+	tenant, err := publishingEnv(overridden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, child := range [][]string{tenant, apiEnv(overridden, tenant)} {
+		for _, name := range []string{"FRONTEND_URL", "PLATFORM_X_ENTERPRISE_QUOTES_ENABLED", "PLATFORM_X_MIXED_MEDIA_ENABLED"} {
+			expected := "false"
+			if name == "FRONTEND_URL" {
+				expected = "https://tenant.example"
+			}
+			if !hasValue(child, name, expected) {
+				t.Errorf("missing tenant override for %s", name)
+			}
 		}
 	}
 	if hasEntry(result, "TEMPORAL_API_KEY=social-temporal") {
