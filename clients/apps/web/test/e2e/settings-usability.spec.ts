@@ -140,7 +140,7 @@ test('settings search groups destinations and workspace creation lives in the wo
       return range.getClientRects().length
     })
   ).toBe(1)
-  await expect(page.locator('html')).toHaveCSS('font-size', '13.6px')
+  await expect(page.locator('html')).toHaveCSS('font-size', '16px')
   await expect(navigation.getByRole('link', { name: 'Create workspace' })).toHaveCount(0)
   await navigation.getByRole('searchbox', { name: 'Search settings' }).fill('billing')
   await expect(navigation.getByRole('link')).toHaveCount(1)

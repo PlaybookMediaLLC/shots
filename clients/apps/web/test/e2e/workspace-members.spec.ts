@@ -1,4 +1,13 @@
-import { db, expect, getE2EUrl, openWorkspaceSetting, signUp, test, trpcQuery } from './framework'
+import {
+  db,
+  expect,
+  getE2EUrl,
+  openEditor,
+  openWorkspaceSetting,
+  signUp,
+  test,
+  trpcQuery,
+} from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -32,8 +41,7 @@ test('an owner can invite a viewer and remove their workspace access', async ({
     await memberPage.getByRole('button', { name: 'Accept invitation' }).click()
     await expect.poll(() => new URL(memberPage.url()).pathname).toBe('/settings')
 
-    await memberPage.goto(getE2EUrl('/'))
-    await expect(memberPage.getByRole('button', { exact: true, name: 'Export' })).toBeVisible()
+    await openEditor(memberPage)
     expect((await trpcQuery(memberPage, 'apiKey.list')).status).toBe(403)
 
     await openWorkspaceSetting(page, 'Members')

@@ -124,6 +124,18 @@ test('ranking respects the query, pins nothing, and matches aliases', () => {
   assert.equal(rankCommands(commands, 'split')[0].id, 'post-split', 'a label match beats an alias')
 })
 
+test('the initial slash menu stays short with editor tools and keeps every tool searchable', () => {
+  const commands = commandsFor(context({ editorTools: () => undefined, giphy: true }))
+  const menu = rankCommands(commands, '')
+  assert.ok(menu.length <= 24)
+  assert.ok(ids(menu).includes('insert-poll'))
+  assert.ok(ids(menu).includes('editor-tools'))
+  assert.ok(ids(rankCommands(commands, 'engagement rate')).includes('editor-x-rate'))
+  for (const { id, label } of commands.filter((command) => command.id.startsWith('editor-'))) {
+    assert.ok(ids(rankCommands(commands, label)).includes(id), label)
+  }
+})
+
 test('recent commands come first when nothing is typed', () => {
   const commands = commandsFor(context())
   const ranked = rankCommands(commands, '', ['insert-table', 'missing', 'post-split'])

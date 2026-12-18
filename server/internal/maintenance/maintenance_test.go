@@ -188,8 +188,8 @@ func TestAccountDeletionWaitsForHubCleanupAndPreservesOtherWorkspaceCiphertext(t
 	}
 	expect(t, s.DB, "REQUESTED", `SELECT status FROM account_deletion_request WHERE id='delete-user'`)
 	expect(t, s.DB, 1, `SELECT count(*) FROM session WHERE id='active'`)
-	blockers, err := profiles.GetAccountDeletion(context.Background(), product.Actor{UserID: "user", SessionID: "active"})
-	if err != nil || len(blockers.Blockers) != 1 || blockers.Blockers[0].Code != "shared_attachments" {
+	blockers, err := profiles.GetAccountDeletion(context.Background(), product.Actor{OrganizationID: "a", UserID: "user", SessionID: "active"})
+	if err != nil || len(blockers.Blockers) != 1 || blockers.Blockers[0].Code != "shared_attachments" || blockers.Blockers[0].WorkspaceID != "a" || blockers.Blockers[0].WorkspaceName != "a" {
 		t.Fatalf("missing actionable attachment blocker: %+v %v", blockers, err)
 	}
 	exec(t, s.DB, `INSERT INTO "user"(id,name,email,"updatedAt") VALUES('next','Next','next@example.invalid',now())`)

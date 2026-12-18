@@ -104,7 +104,7 @@ func postSettings(platform string, base map[string]any, options *postoptions.Pub
 			delete(settings, "quote_post_id")
 			if options.QuoteRemoteID != "" {
 				if !socialidentity.ThreadsQuotesEnabled() || !socialidentity.ValidQuoteTarget("threads", options.QuoteRemoteID) {
-					return nil, fmt.Errorf("Threads quote delivery is unavailable")
+					return nil, fmt.Errorf("quote delivery on Threads is unavailable")
 				}
 				settings["quote_post_id"] = options.QuoteRemoteID
 			}

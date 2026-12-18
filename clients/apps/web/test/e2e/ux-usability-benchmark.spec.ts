@@ -79,7 +79,9 @@ test.describe('UX-11 5-task usability benchmark (Pro workspace without channels)
       await expect(dialog).toBeVisible()
       await dialog.getByLabel(/name/i).first().fill('Benchmark Brand')
       await dialog.getByRole('button', { name: /create|save/i }).click()
-      await expect(page.getByText('Benchmark Brand')).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: 'Benchmark Brand', exact: true })
+      ).toBeVisible()
       // Stayed inline on /library?view=brand without bouncing to Settings.
       await expect(page).toHaveURL(/\/library\?view=brand/)
 
@@ -184,7 +186,12 @@ test.describe('UX-11 5-task usability benchmark (Pro workspace with connected X 
       await dockSchedule.click()
       clicks += 1
 
-      await expect(page.getByText(/Scheduled for/i).first()).toBeVisible({ timeout: 30_000 })
+      await expect(workspace.getByTestId('draft-status')).toHaveText('Scheduled', {
+        timeout: 30_000,
+      })
+      await expect(
+        workspace.getByTestId('schedule-dock').getByRole('button', { name: 'Reschedule…' })
+      ).toBeVisible()
       expect(clicks).toBeLessThanOrEqual(TASK_2_MAX_CLICKS)
       expect(Date.now() - startedAt).toBeLessThan(TASK_2_BUDGET_MS)
     }

@@ -77,6 +77,7 @@ test('Workflow D: redacted work publishes without the sensitive text or face', a
     { bytes: [...bytes], contentType, fileName }
   )
   await expect(page.locator('img[alt="Main image"]')).toHaveCount(1)
+  await page.getByRole('button', { exact: true, name: 'Redact' }).click()
   await page.getByRole('button', { exact: true, name: 'Scan screenshot' }).click()
   const progress = dialog.locator('[aria-live="polite"]')
   await expect(progress).toBeVisible()

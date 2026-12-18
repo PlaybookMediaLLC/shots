@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -10,6 +11,22 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthauthorization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
+
+type integrationTarget struct{ mutation *ent.IntegrationMutation }
+
+// ExecIntegrationUpdate scopes a write to one integration without Ent's
+// UpdateOne readback. Bind the audit ID to this exact mutation and predicate.
+func ExecIntegrationUpdate(ctx context.Context, update *ent.IntegrationUpdate, org, id string) error {
+	ctx = context.WithValue(ctx, integrationTarget{update.Mutation()}, id)
+	n, err := update.Where(integration.OrganizationID(org), integration.ID(id)).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("update integration: %w", &ent.NotFoundError{})
+	}
+	return nil
+}
 
 // SecurityAuditEvent captures secret-free structured security telemetry for
 // sensitive social mutations (Integration, OAuthApp, OAuthAuthorization).
@@ -98,6 +115,14 @@ func SecurityAuditHook(opts ...AuditOption) ent.Hook {
 				return nil, err
 			}
 
+			if mutation, ok := m.(*ent.IntegrationMutation); ok {
+				if id, scoped := ctx.Value(integrationTarget{mutation}).(string); scoped {
+					if val == 0 {
+						return val, nil
+					}
+					event.EntityID = id
+				}
+			}
 			if event.EntityID == "" {
 				event.EntityID = extractEntityIDFromValue(val)
 			}

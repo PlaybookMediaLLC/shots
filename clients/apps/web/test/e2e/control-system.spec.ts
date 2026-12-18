@@ -1,4 +1,4 @@
-import { borderContrastOf, expect, test } from './framework'
+import { apiRequest, borderContrastOf, expect, test } from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -74,12 +74,17 @@ test('one time-zone picker finds a city, and times read the way they are typed',
   // The main label never shows a raw IANA name.
   await expect(zone).not.toContainText('/')
 
+  const profile = await apiRequest(page, '/api/v1/social-sets', {
+    method: 'POST',
+    body: { name: 'Queue times', visibility: 'PRIVATE' },
+  })
+  expect(profile.status).toBe(201)
   await app.open('/settings/queue-schedule')
   const time = page.getByLabel('Time to add', { exact: true })
   await time.fill('930p')
   await time.blur()
   await expect(time).toHaveValue('9:30 PM')
-  await page.getByRole('button', { name: 'Choose a time', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose time to add', exact: true }).click()
   const chosen = page.getByRole('option', { name: '9:30 PM', exact: true })
   await expect(chosen).toHaveAttribute('data-selected', 'true')
   await expect(chosen).toBeInViewport()

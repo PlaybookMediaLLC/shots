@@ -46,7 +46,7 @@ test('leaving the editor flushes a pending draft', async ({ app, page }) => {
   await page.getByLabel('Text content', { exact: true }).fill('Saved before leaving')
   await page.getByRole('link', { name: 'Library', exact: true }).click()
   await expect.poll(() => savedText(page), { timeout: 5_000 }).toBe('Saved before leaving')
-  await app.open('/')
+  await app.openEditor()
   await expect(page.locator('[data-text-overlay-id]')).toContainText('Saved before leaving')
 })
 
@@ -219,8 +219,8 @@ test(
 )
 
 test('mobile editor navigation works with the keyboard and browser back', async ({ app, page }) => {
-  await app.openEditor()
   await page.setViewportSize({ width: 390, height: 844 })
+  await app.openEditor()
   await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
   const navigation = page.getByRole('dialog', { name: 'Navigation', exact: true })
   await navigation.getByRole('link', { name: 'Create', exact: true }).press('Enter')
@@ -228,7 +228,7 @@ test('mobile editor navigation works with the keyboard and browser back', async 
   await expect(page).toHaveURL(/\/create$/)
   await page
     .getByRole('main')
-    .getByRole('link', { name: /^Store screenshots App Store studio/ })
+    .getByRole('link', { name: /^Store screenshots — Store Studio/ })
     .press('Enter')
   await expect(page.getByRole('button', { name: 'Use the sample set' })).toBeVisible()
   await expect(page).toHaveTitle('Store screenshots · Create | Shots')

@@ -73,7 +73,9 @@ export type App = {
 export async function openEditor(page: Page): Promise<void> {
   await page.goto('/editor')
   await waitForHydration(page)
-  await expect(page.getByRole('button', { exact: true, name: 'Export' })).toBeVisible()
+  await expect(
+    page.getByTestId('editor-header').getByRole('button', { exact: true, name: 'More' })
+  ).toBeVisible()
 }
 
 /** Open the editor's overflow menu before selecting or inspecting its commands. */

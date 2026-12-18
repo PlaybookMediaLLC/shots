@@ -119,6 +119,7 @@ test('Home and command search find releases and campaigns beyond the recent wind
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true)
     const posts = recent.getByRole('button', { name: 'Posts', exact: true })
+    await posts.scrollIntoViewIfNeeded()
     await posts.focus()
     await expect(posts).toBeInViewport()
     await page.keyboard.press('Enter')
@@ -172,7 +173,7 @@ test('Home sends each recent-work kind to its owning collection', async ({ app, 
   await app.open('/create')
   await expect(
     page.getByRole('link', {
-      name: 'Store screenshots App Store studio · Browser and workspace projects',
+      name: 'Store screenshots — Store Studio · Local + workspace sync',
       exact: true,
     })
   ).toBeVisible()

@@ -1037,6 +1037,87 @@
         "server/internal/social/tenantpublishing/options_test.go",
         "clients/apps/web/test/write-publication.test.ts"
       ]
+    },
+    {
+      "id": "REG-86",
+      "title": "Integration writes respect SQL budgets and retain audit identity",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Ent UpdateOne reads the updated row even when the caller discards it. Channel changes and credential refresh exceeded their query budgets.",
+      "systemicFix": "Scope each write by organization and ID. Record the matching audit identity only for an affected row and retain the linked-account batch.",
+      "goldenPaths": [
+        "GP-08"
+      ],
+      "invariants": [
+        "INV-01",
+        "INV-02"
+      ],
+      "regressionTests": [
+        "server/internal/social/database/integration/query_count_test.go"
+      ]
+    },
+    {
+      "id": "REG-87",
+      "title": "Account deletion checks use the active workspace for attachment blockers",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "The maintenance fixture omitted the organization from the actor used to load the blocking workspace name.",
+      "systemicFix": "Supply the workspace where the user is still a member and verify both the ID and the displayed name under tenant policy.",
+      "goldenPaths": [
+        "GP-03"
+      ],
+      "invariants": [
+        "INV-01",
+        "INV-14"
+      ],
+      "regressionTests": [
+        "server/internal/maintenance/maintenance_test.go"
+      ]
+    },
+    {
+      "id": "REG-88",
+      "title": "Editor readiness and the export handoff follow the active design",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Empty designs hide Export. On populated designs, restoring focus to Export could dismiss Publish as it opened.",
+      "systemicFix": "Wait for the persistent editor More control and transfer focus to Publish after the export popover closes. Verify real exported media in a saved post.",
+      "goldenPaths": [
+        "GP-07",
+        "GP-14"
+      ],
+      "invariants": [
+        "INV-16"
+      ],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/editor-publish.spec.ts",
+        "clients/apps/web/test/e2e/editor-export.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-89",
+      "title": "The initial slash menu stays within the command budget",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "Every platform-specific tool was listed separately alongside the editor tools launcher.",
+      "systemicFix": "Keep the launcher in the short initial list and allow the full command registry in search and recent selections.",
+      "goldenPaths": [
+        "GP-07"
+      ],
+      "invariants": [
+        "INV-16"
+      ],
+      "regressionTests": [
+        "clients/apps/web/test/write-commands.test.ts",
+        "clients/apps/web/test/e2e/write-post-editor.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-90",
+      "title": "Release screenshots retain the release brief when preparing a post",
+      "discoveredDate": "2026-12-18",
+      "rootCause": "The generic publish handoff bypassed release-specific caption preparation for screenshots.",
+      "systemicFix": "Route single-slide raster exports from releases through the existing release preparation dialog. Keep draft returns and video exports on their existing paths.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-16"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/release-screenshot-post.spec.ts"
+      ]
     }
   ]
 }

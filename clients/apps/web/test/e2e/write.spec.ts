@@ -125,7 +125,8 @@ test(
     // Previews: each platform's own text, labelled as not published, no engagement.
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
     const preview = page.getByTestId('preview-panel')
-    await expect(preview).toContainText('not published')
+    await expect(preview).toContainText('Preview · X')
+    expect(await draftPosts(draftId)).toEqual([])
     await expect(page.getByTestId('preview-x')).toContainText('Launch day is here. Today!')
     await snap(page, 'write-preview-x')
     await preview.getByRole('button', { name: 'LinkedIn' }).click()
@@ -352,6 +353,7 @@ test('closing a dialog opened from a dialog returns focus to each launcher in tu
 
   // ⌘⇧↵ opens the review from the editor, adds no block, and the caret comes back.
   const blocks = () => editor.locator('[data-slate-node="element"]').count()
+  await expectSaved(page)
   const before = await blocks()
   await page.keyboard.press('ControlOrMeta+Shift+Enter')
   await holdsFocus(review)
@@ -449,8 +451,10 @@ test(
     // content-drafts.spec.ts and typefully-lifecycle.spec.ts; worker outcome
     // semantics in the Go state-machine tests.
     await publish.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expectSaved(page)
     await page.getByTestId('queue-button').click()
     const queue = page.getByTestId('schedule-dialog')
+    await expect(queue).toBeVisible()
     await queue.getByLabel('Open a new draft after scheduling').uncheck()
     await queue.getByRole('button', { name: 'Add to queue', exact: true }).click()
     await expect(page.getByTestId('draft-post')).toHaveCount(2, { timeout: 30_000 })
@@ -892,8 +896,12 @@ test(
     await expect(schedule.getByLabel('Time', { exact: true })).toBeVisible()
     await expect(schedule.getByLabel('When, in words')).toBeHidden()
     await schedule.getByText('More options', { exact: true }).click()
+    const time = schedule.getByLabel('Time', { exact: true })
+    const selectedTime = await time.inputValue()
     await schedule.getByLabel('When, in words').fill('definitely not a time')
-    await expect(schedule.getByTestId('when-reading')).toContainText('Still selected:')
+    await expect(schedule.getByTestId('when-reading')).toContainText('Could not read that time.')
+    await expect(time).toHaveValue(selectedTime)
+    await schedule.getByTestId('when-reading').getByRole('button', { name: 'Clear' }).click()
     await schedule.getByRole('button', { name: /^Tomorrow 9:00/ }).click()
     await schedule.getByRole('button', { name: 'Save as planned' }).click()
     await page.getByRole('button', { name: 'More draft actions' }).click()

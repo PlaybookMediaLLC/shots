@@ -160,6 +160,13 @@ function SecondsField({
   )
 }
 
+/** The selected format and renderer to use after the export menu closes. */
+export type PostExport = {
+  kind: PublishKind
+  createExport: () => Promise<Blob>
+  mediaType: string
+}
+
 /** Props of {@link ExportPanel}. */
 export type ExportPanelProps = {
   /** Called after a file was downloaded, to close the menu. */
@@ -169,7 +176,7 @@ export type ExportPanelProps = {
   /** Opens the batch workspace; the entry is shown only when given. */
   onOpenBatch?: () => void
   /** Hands off to the canonical Publish flow with the matching export kind. */
-  onUseInPost?: (kind: PublishKind) => void
+  onUseInPost?: (output: PostExport) => void
   /** When opened from Timeline or animated views, default to MP4 unless already animated. */
   preferAnimated?: boolean
 }
@@ -634,14 +641,16 @@ export function ExportPanel({
                 className="w-full"
                 disabled={missingSize}
                 onClick={() =>
-                  onUseInPost(
-                    publishKindForExport({
+                  onUseInPost({
+                    createExport: createWorkspaceExport,
+                    mediaType: info.mime,
+                    kind: publishKindForExport({
                       allSlides: settings.allSlides,
                       canAnimate: hasAnimation || editor.slideCount > 0,
                       format,
                       slideCount: editor.slideCount,
-                    })
-                  )
+                    }),
+                  })
                 }
                 type="button"
                 variant="outline"

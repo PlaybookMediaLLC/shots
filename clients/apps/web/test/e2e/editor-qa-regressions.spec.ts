@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { expect, openEditorMenu, type Page, removeScreenshot, test, trpcQuery } from './framework'
+import {
+  expect,
+  openEditor,
+  openEditorMenu,
+  type Page,
+  removeScreenshot,
+  test,
+  trpcQuery,
+} from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -162,7 +170,7 @@ test('a stale tab cannot overwrite a newer local draft', async ({ app, page }) =
   await page.getByLabel('Text content', { exact: true }).fill('Original draft')
   await expect.poll(() => draftText(page)).toBe('Original draft')
   const other = await page.context().newPage()
-  await other.goto('/')
+  await openEditor(other)
   await expect(canvasText(other)).toContainText('Original draft')
   await page.getByLabel('Text content', { exact: true }).fill('Newer draft from first tab')
   await expect.poll(() => draftText(page)).toBe('Newer draft from first tab')
