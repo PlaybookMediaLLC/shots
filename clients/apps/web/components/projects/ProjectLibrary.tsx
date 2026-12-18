@@ -9,7 +9,7 @@ import { FolderIcon as Folder01Icon } from '@/components/platform-shell/icons'
 import { MoreIcon as MoreHorizontalIcon } from '@/components/platform-shell/icons'
 import { SearchIcon as Search01Icon } from '@/components/platform-shell/icons'
 import { toast } from 'sonner'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, RowsSkeleton } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -377,7 +377,7 @@ export function ProjectLibrary({ canEdit }: { canEdit: boolean }) {
         </ul>
       )}
 
-      {page.loading ? <p className="text-sm text-muted-foreground">Loading projects…</p> : null}
+      {page.loading ? <RowsSkeleton label="Loading projects…" /> : null}
       {page.next && !page.loading ? (
         <div className="flex justify-center">
           <Button onClick={() => void projects.fetchNextPage()} variant="outline">

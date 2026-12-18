@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { getErrorMessage } from './settings-client'
+import { RowsSkeleton } from '@/components/platform-ui'
 
 /**
  * The work a workspace has in flight: projects, releases, campaigns,
@@ -191,10 +192,10 @@ function ActivitySection({ section }: { section: Section }) {
 
   return (
     <section>
-      <h2 className="text-base font-semibold">{section.title}</h2>
+      <h2 className="text-body font-medium text-foreground">{section.title}</h2>
       <div className="mt-3">
         {state.rows === null && state.error === null ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <RowsSkeleton label="Loading…" />
         ) : state.forbidden ? (
           <p className="text-sm text-muted-foreground">
             Your role does not have access to {section.title.toLowerCase()}.

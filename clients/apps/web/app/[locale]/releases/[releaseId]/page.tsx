@@ -11,7 +11,15 @@ import { AssistantPageContext } from '@/components/assistant/AssistantProvider'
 import { CampaignStatusPill } from '@/components/campaigns/CampaignStatusPill'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { ShellBreadcrumb } from '@/components/platform-shell/ShellBreadcrumb'
-import { Group, Page, Pill, type PillTone, Row, Section } from '@/components/platform-ui'
+import {
+  Group,
+  Page,
+  Pill,
+  type PillTone,
+  Row,
+  RowsSkeleton,
+  Section,
+} from '@/components/platform-ui'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { MediaThumb } from '@/components/write/composer/media-thumb'
 import { releaseStatusSchema } from '@/lib/api/contracts/releases'
@@ -108,15 +116,14 @@ export default async function ReleasePage({
     >
       <AssistantPageContext
         entities={[{ id: release.id, name: release.title, type: 'release' }]}
-        facts={[`A release, status ${status.label}. Its evidence and approvals are decided on this page.`]}
+        facts={[
+          `A release, status ${status.label}. Its evidence and approvals are decided on this page.`,
+        ]}
       />
       <Page
         breadcrumb={
           <ShellBreadcrumb
-            items={[
-              { href: '/campaigns/releases', label: 'Releases' },
-              { label: release.title },
-            ]}
+            items={[{ href: '/campaigns/releases', label: 'Releases' }, { label: release.title }]}
           />
         }
         title={release.title}
@@ -160,7 +167,7 @@ export default async function ReleasePage({
             </ButtonLink>
           </Section>
         ) : null}
-        <Suspense fallback={<p role="status">Loading release facts…</p>}>
+        <Suspense fallback={<RowsSkeleton label="Loading release facts…" />}>
           <ReleaseQualificationSection
             tenant={tenant}
             releaseId={release.id}
@@ -262,7 +269,7 @@ export default async function ReleasePage({
               {screenshots.map((assetId, index) => (
                 <li key={assetId}>
                   <Link
-                    className="group block overflow-hidden rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                    className="group block overflow-hidden rounded-card border border-border bg-[var(--platform-group,var(--card))] transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                     data-testid={merged ? 'release-view-original' : 'release-open-editor'}
                     href={
                       merged
@@ -314,7 +321,7 @@ export default async function ReleasePage({
         {release.features?.length ? (
           <Section title="Changes">
             <Group>
-              <ul className="divide-y divide-[var(--divider,var(--border))]">
+              <ul className="divide-y divide-divider">
                 {release.features.map((feature, index) => (
                   <li
                     className="flex min-w-0 items-center justify-between gap-4 px-4 py-3"
@@ -366,7 +373,7 @@ export default async function ReleasePage({
         ) : null}
 
         {release.notes ? (
-          <Disclosure className="rounded-[14.4px] border border-border px-4 py-3">
+          <Disclosure className="rounded-card border border-border px-4 py-3">
             <DisclosureTrigger>Source notes</DisclosureTrigger>
             <DisclosureContent>
               <pre className="mt-3 font-sans text-ui leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">

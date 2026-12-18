@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Group, Pill, PlanRequired, Row, Section } from '@/components/platform-ui'
+import { Group, LoadingValue, Pill, PlanRequired, Row, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   AlertDialog,
@@ -103,7 +103,7 @@ export function WorkspaceSharedLinks({ canEdit }: { canEdit: boolean }) {
                   Try again
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">Loading…</p>
+                <LoadingValue label="Loading…" />
               )}
             </Row>
           ) : links.length === 0 ? (

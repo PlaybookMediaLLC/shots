@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Group, Section } from '@/components/platform-ui'
+import { Group, InlineError, Section } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { type ReleaseSpecContent, SPEC_SECTION_LABELS } from '@/lib/launch/spec-schema'
 import { Textarea } from '@/components/ui/textarea'
@@ -128,14 +128,7 @@ export function OpenQuestions({
           </div>
         ) : null}
       </Group>
-      {error ? (
-        <p
-          className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError>{error}</InlineError> : null}
     </Section>
   )
 }

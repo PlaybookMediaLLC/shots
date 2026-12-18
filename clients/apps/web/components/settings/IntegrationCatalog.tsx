@@ -248,14 +248,14 @@ export function IntegrationCatalog({ canManage }: { canManage: boolean }) {
     >
       {/* A plan refusal is explained once, by the provider sections below. */}
       {integrations.isError && !isPlanRefusal(integrations.error) ? (
-        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {settingsErrorMessage(integrations.error)}
         </p>
       ) : null}
       {/* A list, not headings: the provider sections below already head "Slack" and "Notion". */}
       <ul
         aria-label="Agents and integrations"
-        className="flex w-full flex-col divide-y divide-foreground/[0.07] overflow-hidden rounded-2xl bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
+        className="flex w-full flex-col divide-y divide-foreground/[0.07] overflow-hidden rounded-card bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
       >
         {entries.map((entry) => {
           // Without a plan nothing here works yet, whatever its own state.

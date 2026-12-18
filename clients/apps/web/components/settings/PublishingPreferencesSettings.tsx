@@ -298,7 +298,7 @@ export function PublishingPreferencesSettings({
               </p>
             ) : null}
             {savedGoal !== null && progress.isError ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-red-700 dark:text-red-300" role="alert">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">
                 <span>Could not load weekly goal progress.</span>
                 <Button
                   disabled={progress.isFetching}

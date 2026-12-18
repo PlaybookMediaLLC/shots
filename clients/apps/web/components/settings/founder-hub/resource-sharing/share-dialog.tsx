@@ -443,7 +443,7 @@ function AuthenticatedResourceShareButton({
               </div>
 
               {teamUpsell ? (
-                <div className="border-border bg-accent/45 space-y-2 rounded-2xl border p-3">
+                <div className="border-border bg-accent/45 space-y-2 rounded-card border p-3">
                   <p className="text-sm font-medium">
                     {teamUpsell === 'guest' ? (
                       <_Trans
@@ -604,7 +604,7 @@ function AuthenticatedResourceShareButton({
 }
 function ShareGate({ description, action }: { description: string; action: React.ReactNode }) {
   return (
-    <div className="bg-accent/45 flex items-center justify-between gap-3 rounded-2xl p-3">
+    <div className="bg-accent/45 flex items-center justify-between gap-3 rounded-card p-3">
       <p className="text-muted-foreground text-xs leading-5">{description}</p>
       <div className="shrink-0">{action}</div>
     </div>

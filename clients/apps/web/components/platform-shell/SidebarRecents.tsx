@@ -36,7 +36,7 @@ export function SidebarRecents({
     <section aria-labelledby="sidebar-recents" className="grid gap-0.5">
       <h2
         id="sidebar-recents"
-        className="px-2.5 pt-2 pb-1.5 text-[0.78125rem] text-muted-foreground"
+        className="platform-eyebrow px-2.5 pt-3 pb-1.5"
       >
         Recents
       </h2>
@@ -49,9 +49,9 @@ export function SidebarRecents({
                 href={item.href}
                 onClick={onNavigate}
                 title={`${item.title} · ${item.type}`}
-                className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[0.84375rem] text-foreground/85 transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
+                className="flex h-8 items-center gap-2.5 rounded-[var(--radius-row)] px-2.5 text-ui text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
               >
-                <Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                <Icon aria-hidden="true" className="size-4 shrink-0 text-tertiary" />
                 <span className="truncate">{item.title}</span>
               </SidebarLink>
             </li>
@@ -61,7 +61,7 @@ export function SidebarRecents({
       <SidebarLink
         href="/library"
         onClick={onNavigate}
-        className="px-2.5 pt-2 text-[0.78125rem] text-muted-foreground hover:text-foreground"
+        className="px-2.5 pt-1.5 text-caption text-tertiary transition-colors hover:text-foreground"
       >
         Show more
       </SidebarLink>

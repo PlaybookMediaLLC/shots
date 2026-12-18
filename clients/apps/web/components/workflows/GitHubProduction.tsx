@@ -175,7 +175,9 @@ export function GitHubProduction({
         Back to repositories
       </ButtonLink>
       <div>
-        <h2 className="text-xl font-semibold">{source?.name ?? 'Watched repository'}</h2>
+        <h2 className="text-body font-medium text-foreground">
+          {source?.name ?? 'Watched repository'}
+        </h2>
         <p className="text-sm text-muted-foreground">
           GitHub access: {catalog.data?.access.replaceAll('_', ' ') ?? 'checking'}
         </p>
@@ -186,8 +188,8 @@ export function GitHubProduction({
         </Alert>
       ) : null}
       {message ? <p role="status">{message}</p> : null}
-      <section className="space-y-3 rounded-lg border p-5" aria-label="GitHub access">
-        <h2 className="text-lg font-semibold">What Shots can read from GitHub</h2>
+      <section className="space-y-3 rounded-card border p-5" aria-label="GitHub access">
+        <h2 className="text-body font-medium text-foreground">What Shots can read from GitHub</h2>
         <p>{catalog.data?.reason}</p>
         <p>
           Deployments: {catalog.data?.capabilities?.deployments ? 'can read' : 'cannot read yet'}.
@@ -209,10 +211,10 @@ export function GitHubProduction({
           Refresh access
         </Button>
       </section>
-      <section className="space-y-4 rounded-lg border p-5" aria-label="Production policy">
-        <h2 className="text-lg font-semibold">What counts as production</h2>
+      <section className="space-y-4 rounded-card border p-5" aria-label="Production policy">
+        <h2 className="text-body font-medium text-foreground">What counts as production</h2>
         {latest?.policy.schemaVersion === 0 ? (
-          <p className="text-amber-700">
+          <p className="text-warning">
             This repository still uses the older rule, which goes by a deployment&apos;s production
             flag or environment name. Saving a policy replaces it for new events. Past events and
             queued runs do not change.
@@ -382,7 +384,7 @@ export function GitHubProduction({
                 (selected) => !catalog.data?.workflows.some((item) => item.id === selected.id)
               )
               .map((selected) => (
-                <p key={selected.id} className="text-amber-700">
+                <p key={selected.id} className="text-warning">
                   Shots can no longer find {selected.name} #{selected.id} ({selected.path}). Refresh
                   access or choose a replacement.{' '}
                   <Button
@@ -515,8 +517,8 @@ export function GitHubProduction({
         </fieldset>
         {!canManage ? <p>Owners and administrators can change this policy.</p> : null}
       </section>
-      <section className="space-y-4 rounded-lg border p-5" aria-label="Past events and preview">
-        <h2 className="text-lg font-semibold">Past events</h2>
+      <section className="space-y-4 rounded-card border p-5" aria-label="Past events and preview">
+        <h2 className="text-body font-medium text-foreground">Past events</h2>
         <p>
           See how this policy treats an event GitHub already sent. Nothing runs, nothing is saved,
           and no credits are spent. A value GitHub did not send stays unknown.
@@ -665,8 +667,8 @@ export function GitHubProduction({
           </DisclosureContent>
         </Disclosure>
       </section>
-      <section className="space-y-3 rounded-lg border p-5" aria-label="Missed events">
-        <h2 className="text-lg font-semibold">Missed events</h2>
+      <section className="space-y-3 rounded-card border p-5" aria-label="Missed events">
+        <h2 className="text-body font-medium text-foreground">Missed events</h2>
         <p>
           <strong>{recovery.data?.status.replaceAll('_', ' ') ?? 'Loading'}</strong> —{' '}
           {recovery.data?.reason}

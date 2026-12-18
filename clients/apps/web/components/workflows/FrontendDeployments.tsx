@@ -16,7 +16,7 @@ import {
 } from 'screenshot-studio-backend-sdk'
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import { deploymentExample } from '@/lib/workflows/deployment-examples'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, RowsSkeleton } from '@/components/platform-ui'
 import { RocketLaunchIcon } from '@phosphor-icons/react/dist/ssr/RocketLaunch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -440,7 +440,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
       <section aria-label="Connected frontends" className="space-y-3">
         {sources.data?.sources.length ? (
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Connected hosts</h2>
+            <h2 className="text-body font-medium text-foreground">Connected hosts</h2>
             {canManage ? (
               <Button
                 variant="outline"
@@ -459,7 +459,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
           </div>
         ) : null}
         {sources.isPending ? (
-          <p>Loading hosts…</p>
+          <RowsSkeleton label="Loading hosts…" />
         ) : !sources.data?.sources.length && !connecting ? (
           <EmptyState
             action={
@@ -482,7 +482,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
           <Button
             type="button"
             key={item.id}
-            className="flex w-full items-center justify-between rounded-lg border p-4 text-left"
+            className="flex w-full items-center justify-between rounded-card border p-4 text-left"
             onClick={() => choose(item)}
             aria-pressed={selected === item.id}
           >
@@ -496,7 +496,10 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
         ))}
       </section>
       {source ? (
-        <section aria-label="Connection health" className="rounded-lg border p-4 text-sm space-y-2">
+        <section
+          aria-label="Connection health"
+          className="rounded-card border p-4 text-sm space-y-2"
+        >
           <p>{healthLabels[source.health] ?? `Connection requires review: ${source.health}`}</p>
           <p>
             Initial baseline: {new Date(source.baselineAt).toLocaleString()}.
@@ -514,7 +517,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
       ) : null}
       {canManage && (source || connecting) ? (
         <form
-          className="space-y-5 rounded-lg border p-5"
+          className="space-y-5 rounded-card border p-5"
           onSubmit={(event) => {
             event.preventDefault()
             void perform(async () => {
@@ -527,7 +530,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
             })
           }}
         >
-          <h2 className="font-semibold">
+          <h2 className="text-body font-medium text-foreground">
             {form.revision ? 'Edit production policy' : 'Connect a host'}
           </h2>
           <div className="space-y-2 text-sm text-muted-foreground">
@@ -1027,8 +1030,8 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
         </form>
       ) : null}
       {source || connecting ? (
-        <section aria-label="Policy preview" className="space-y-3 rounded-lg border p-5">
-          <h2 className="font-semibold">Preview without sending alerts</h2>
+        <section aria-label="Policy preview" className="space-y-3 rounded-card border p-5">
+          <h2 className="text-body font-medium text-foreground">Preview without sending alerts</h2>
           <p className="text-sm text-muted-foreground">
             Try this policy on an example event. Preview sends nothing and starts no workflow.
           </p>
@@ -1097,13 +1100,13 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
       ) : null}
       {selected ? (
         <section aria-label="Deployment evidence" className="space-y-3">
-          <h2 className="font-semibold">Deployment evidence</h2>
+          <h2 className="text-body font-medium text-foreground">Deployment evidence</h2>
           <p className="text-sm text-muted-foreground">
             The latest 100 events, with when each happened, arrived and was processed. Past events
             never send alerts.
           </p>
           {history.data?.items.map((item) => (
-            <Disclosure key={item.id} className="rounded-lg border p-4">
+            <Disclosure key={item.id} className="rounded-card border p-4">
               <DisclosureTrigger>
                 {states[(item.current?.decision ?? item.decision).state]} · {item.observation.kind}{' '}
                 · {item.observation.deploymentId || item.observation.runId || 'Check evidence'}{' '}

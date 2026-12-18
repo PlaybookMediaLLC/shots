@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { AutomateIcon } from '@/components/platform-shell/icons'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, RowsSkeleton } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -234,9 +234,7 @@ export function WorkflowRuns() {
       ) : null}
 
       {!items ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          Loading runs…
-        </p>
+        <RowsSkeleton label="Loading runs…" />
       ) : noRuns ? (
         <EmptyState
           action={
@@ -266,11 +264,11 @@ export function WorkflowRuns() {
           title="No runs yet"
         />
       ) : items.length === 0 ? (
-        <p className="rounded-2xl p-10 text-center text-sm text-muted-foreground ring-1 ring-border">
+        <p className="rounded-card p-10 text-center text-sm text-muted-foreground ring-1 ring-border">
           No runs match these filters.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl ring-1 ring-border">
+        <div className="overflow-x-auto rounded-card ring-1 ring-border">
           <Table aria-label="Workflow runs" className="text-sm">
             <TableHeader>
               <TableRow>

@@ -27,6 +27,8 @@ const buttonVariants = cva(
         ghost:
           `${buttonLayout} hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:hover:bg-accent/50 active:scale-[0.98]`,
         link: `${buttonLayout} text-primary underline-offset-4 hover:underline`,
+        // The console's one hero action, in the brand blue (app/globals.css).
+        brand: `${buttonLayout} bg-brand text-brand-foreground shadow-none hover:bg-brand-hover`,
         integration:
           `${buttonLayout} bg-primary text-primary-foreground uppercase font-bold rounded-full tracking-wide shadow-md hover:shadow-lg hover:bg-primary/90 active:bg-primary/80 active:shadow-sm active:translate-y-[1px] relative overflow-hidden before:absolute before:inset-0 before:bg-gradient-to-b before:from-foreground/10 before:to-transparent before:pointer-events-none`,
       },

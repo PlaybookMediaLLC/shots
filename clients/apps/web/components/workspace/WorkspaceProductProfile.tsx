@@ -5,7 +5,7 @@ import { LockIcon as Lock } from '@phosphor-icons/react/dist/ssr/Lock'
 import { SettingsSaveBar } from '@/components/settings/SettingsSaveBar'
 import { useUnsavedSettings } from '@/components/settings/useUnsavedSettings'
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import { Group, Row, Section } from '@/components/platform-ui'
+import { Group, Row, RowsSkeleton, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -358,7 +358,7 @@ export function WorkspaceProductProfile({ canManage }: { canManage: boolean }) {
       ) : null}
       {profile === undefined ? (
         error ? null : (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <RowsSkeleton label="Loading…" />
         )
       ) : (
         <>

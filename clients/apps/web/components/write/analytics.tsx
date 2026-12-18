@@ -94,7 +94,7 @@ export function SocialAnalytics({
       data-testid="social-analytics"
     >
       <div>
-        <h1 className="text-2xl font-semibold">Social analytics</h1>
+        <h1 className="text-heading text-foreground">Social analytics</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Provider observations from {day(range.start)} to {day(range.end)} (UTC). Post metrics are
           cumulative snapshots, not engagement earned during each period. New posts are collected
@@ -121,7 +121,11 @@ export function SocialAnalytics({
           value={{ from: range.start, to: range.end }}
         />
       </Label>
-      {rangeError ? <p role="alert">{rangeError}</p> : null}
+      {rangeError ? (
+        <p className="text-sm text-danger" role="alert">
+          {rangeError}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <Label className="grid gap-1.5">
           Channel{' '}
@@ -132,7 +136,9 @@ export function SocialAnalytics({
             <SelectContent>
               <SelectItem value="all">All channels</SelectItem>
               {[...new Set(observations.map((row) => row.platform))].map((platform) => (
-                <SelectItem key={platform} value={platform}>{platform}</SelectItem>
+                <SelectItem key={platform} value={platform}>
+                  {platform}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -157,7 +163,9 @@ export function SocialAnalytics({
             </SelectTrigger>
             <SelectContent>
               {metrics.map((name) => (
-                <SelectItem key={name} value={name}>{name}</SelectItem>
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -241,7 +249,7 @@ export function SocialAnalytics({
             </figure>
           )}
           <div className="overflow-x-auto">
-            <h2 className="mb-2 font-medium">Posts by {metric}</h2>
+            <h2 className="mb-2 text-body font-medium text-foreground">Posts by {metric}</h2>
             <Table className="w-full text-left text-sm">
               <TableHeader>
                 <TableRow>
@@ -290,7 +298,7 @@ export function SocialAnalytics({
             </Table>
           </div>
           <div>
-            <h2 className="font-medium">Account metrics</h2>
+            <h2 className="text-body font-medium text-foreground">Account metrics</h2>
             <p className="text-xs text-muted-foreground">
               Last reported value in each {period}. Provider totals, follower counts and overlapping
               reporting windows are not added together. Definitions differ between channels.

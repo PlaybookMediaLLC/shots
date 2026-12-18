@@ -70,7 +70,7 @@ export function PinterestOptions({
     !boards.boards.some((board) => board.id === options.boardId)
   return (
     <div
-      className="grid w-full divide-y divide-[var(--divider,var(--border))] text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
+      className="grid w-full divide-y divide-divider text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
       data-option-rows
       data-testid="pinterest-options"
     >

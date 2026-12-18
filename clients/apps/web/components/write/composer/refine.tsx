@@ -42,7 +42,13 @@ const TEXT_BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquot
 type Request =
   | { kind: 'selection'; original: string; range: NonNullable<PlateEditor['selection']> }
   | { kind: 'posts'; numbers: number[]; originals: string[] }
-  | { kind: 'version'; base: PlateBody; numbers: number[]; originals: string[]; target: DraftChannel }
+  | {
+      kind: 'version'
+      base: PlateBody
+      numbers: number[]
+      originals: string[]
+      target: DraftChannel
+    }
 
 /** A post's words as the platform reads them. */
 function postText(children: Value, number: number, channel: DraftChannel): string {
@@ -74,7 +80,9 @@ function withPostText(body: PlateBody, number: number, text: string): PlateBody 
   const [start, end] = postRanges(body as Value)[number - 1]
   const first = body[start]?.type === 'post_break' ? start + 1 : start
   const kept = body.slice(first, end).filter((node) => !TEXT_BLOCKS.has(String(node.type)))
-  const paragraphs = text.split(/\n{2,}/).map((paragraph) => ({ children: [{ text: paragraph }], type: 'p' }))
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((paragraph) => ({ children: [{ text: paragraph }], type: 'p' }))
   return [...body.slice(0, first), ...paragraphs, ...kept, ...body.slice(end)] as PlateBody
 }
 
@@ -85,7 +93,6 @@ function platformLength(text: string, channel: DraftChannel): number {
     channel
   ).length
 }
-
 
 /** One Refine run: what to do, on what, and for which platform's text. */
 export type RefineRun = {
@@ -194,7 +201,13 @@ export function RefineProvider({
       const numbers = postRanges(base as Value).map((_, index) => index + 1)
       const originals = numbers.map((number) => postText(base as Value, number, target))
       const kept = numbers.filter((_, index) => originals[index].trim())
-      request = { base, kind: 'version', numbers: kept, originals: originals.filter((text) => text.trim()), target }
+      request = {
+        base,
+        kind: 'version',
+        numbers: kept,
+        originals: originals.filter((text) => text.trim()),
+        target,
+      }
     } else if (within === 'selection') {
       if (!current.selection || current.api.isCollapsed()) {
         toast.info('Select some text first, or refine the post.')
@@ -342,8 +355,7 @@ export function RefineProvider({
                             'block',
                             line.kind === 'removed' &&
                               'bg-destructive/15 text-destructive line-through',
-                            line.kind === 'added' &&
-                              'bg-emerald-500/15 text-emerald-700 dark:text-emerald-200'
+                            line.kind === 'added' && 'bg-success/15 text-success'
                           )}
                           key={at}
                         >

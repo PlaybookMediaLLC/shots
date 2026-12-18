@@ -213,7 +213,7 @@ function NewKeyNotice({ apiKey, onDismiss }: { apiKey: string; onDismiss: () => 
 
   return (
     <div
-      className="flex flex-col gap-3 rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-500/20"
+      className="flex flex-col gap-3 rounded-card bg-success/5 p-5 ring-1 ring-success/20"
       role="status"
     >
       <p className="text-sm font-medium text-foreground">
@@ -259,7 +259,7 @@ function SetupValue({ id, label, value }: { id: string; label: string; value: st
 function NewSourceNotice({ onDismiss, source }: { onDismiss: () => void; source: NewSource }) {
   const { secret, url } = source.webhook
   return (
-    <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-500/20">
+    <div className="mb-4 flex flex-col gap-3 rounded-card bg-success/5 p-5 ring-1 ring-success/20">
       <p className="text-sm font-medium text-foreground">
         Add this webhook to your repository.{secret ? ' The secret cannot be shown again.' : ''}
       </p>

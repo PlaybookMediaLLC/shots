@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ArrowForwardIcon as ArrowRight, BrushIcon } from '@/components/platform-shell/icons'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, InlineError, RowsSkeleton } from '@/components/platform-ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -111,19 +111,17 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
   return (
     <>
       {error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+        <InlineError
+          action={
+            <Button size="sm" type="button" variant="outline" onClick={load}>
+              Retry
+            </Button>
+          }
         >
-          <p>{error}</p>
-          <Button size="sm" type="button" variant="outline" onClick={load}>
-            Retry
-          </Button>
-        </div>
+          {error}
+        </InlineError>
       ) : !kits.length && (loading || !settled) ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading brand kits…
-        </p>
+        <RowsSkeleton label="Loading brand kits…" />
       ) : !kits.length ? (
         <EmptyState
           icon={BrushIcon}
@@ -154,7 +152,12 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {canManage ? (
-                <Button onClick={() => setEditing({})} ref={newKitButtonRef} size="sm" type="button">
+                <Button
+                  onClick={() => setEditing({})}
+                  ref={newKitButtonRef}
+                  size="sm"
+                  type="button"
+                >
                   New brand kit
                 </Button>
               ) : null}
@@ -180,7 +183,7 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
               ]
               return (
                 <li
-                  className="grid gap-4 rounded-xl border border-border bg-card p-4"
+                  className="grid gap-4 rounded-card border border-border bg-card p-4"
                   key={kit.id}
                 >
                   <div className="flex items-center justify-between gap-3">

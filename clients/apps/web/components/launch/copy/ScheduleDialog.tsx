@@ -20,6 +20,7 @@ import { TimeZonePicker } from '@/components/settings/TimeZonePicker'
 import { browserTimeZone } from '@/lib/time-zones'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { Label } from '@/components/ui/label'
+import { LoadingValue } from '@/components/platform-ui'
 import {
   Select,
   SelectTrigger,
@@ -232,7 +233,7 @@ export function ScheduleDialog({
                 Account
               </Label>
               {usable === null ? (
-                <p className="text-sm text-muted-foreground">Loading connected accounts…</p>
+                <LoadingValue label="Loading connected accounts…" />
               ) : usable.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No {channelLabel} account is connected.{' '}
@@ -299,7 +300,7 @@ export function ScheduleDialog({
             </div>
             {error ? (
               <div
-                className="flex flex-col gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
+                className="flex flex-col gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger"
                 role="alert"
               >
                 {error}

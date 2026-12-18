@@ -56,11 +56,7 @@ async function copyText(text: string, successMessage: string) {
  * - Zero-Config Social Attribution (tracked /r/ short links + clicks + embeddable signup widget)
  * - Evergreen Winner Recycling (1-click "Remix & Re-Queue")
  */
-export function GrowthBriefAndAttributionPanel({
-  canManage,
-  socialSetId,
-  socialSetName,
-}: Props) {
+export function GrowthBriefAndAttributionPanel({ canManage, socialSetId, socialSetName }: Props) {
   const router = useRouter()
   const currentSetIdRef = useRef(socialSetId)
   currentSetIdRef.current = socialSetId
@@ -276,10 +272,10 @@ export function GrowthBriefAndAttributionPanel({
     return (
       <div aria-label="Loading growth insights" className="grid gap-8" role="status">
         <div className="grid gap-8 xl:grid-cols-12">
-          <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-6" />
-          <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-6" />
+          <Skeleton className="h-80 w-full rounded-card xl:col-span-6" />
+          <Skeleton className="h-80 w-full rounded-card xl:col-span-6" />
         </div>
-        <Skeleton className="h-32 w-full rounded-[14.4px]" />
+        <Skeleton className="h-32 w-full rounded-card" />
       </div>
     )
   }
@@ -333,7 +329,7 @@ export function GrowthBriefAndAttributionPanel({
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-3 divide-x divide-[var(--divider,var(--border))]">
+                  <div className="grid grid-cols-3 divide-x divide-divider">
                     <div className="min-w-0 px-4 py-3.5">
                       <p className="platform-eyebrow">Posts analyzed</p>
                       <p className="mt-1 text-heading font-medium text-foreground">
@@ -365,7 +361,7 @@ export function GrowthBriefAndAttributionPanel({
                         </p>
                       </div>
                       {insight.suggestedRule ? (
-                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/25 px-3.5 py-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-muted/25 px-3.5 py-2.5">
                           <div className="flex min-w-0 flex-1 items-start gap-2 text-ui text-foreground/90">
                             <VoiceIcon
                               aria-hidden="true"
@@ -386,9 +382,7 @@ export function GrowthBriefAndAttributionPanel({
                               variant="outline"
                             >
                               <CheckIcon aria-hidden="true" className="size-3.5" />
-                              {applyingId === insight.id
-                                ? 'Applying…'
-                                : 'Apply to Voice Memory'}
+                              {applyingId === insight.id ? 'Applying…' : 'Apply to Voice Memory'}
                             </Button>
                           ) : null}
                         </div>
@@ -408,7 +402,7 @@ export function GrowthBriefAndAttributionPanel({
             title="Social attribution & tracked /r/ links"
           >
             <Group>
-              <div className="grid grid-cols-3 divide-x divide-[var(--divider,var(--border))]">
+              <div className="grid grid-cols-3 divide-x divide-divider">
                 <div className="min-w-0 px-4 py-3.5">
                   <p className="platform-eyebrow">Tracked links</p>
                   <p className="mt-1 text-heading font-medium text-foreground">
@@ -432,10 +426,7 @@ export function GrowthBriefAndAttributionPanel({
               {canManage ? (
                 <form className="flex flex-col gap-3.5 px-4 py-4" onSubmit={createShortLink}>
                   <div className="grid gap-1.5">
-                    <Label
-                      className="text-caption text-muted-foreground"
-                      htmlFor="short-link-url"
-                    >
+                    <Label className="text-caption text-muted-foreground" htmlFor="short-link-url">
                       Destination URL
                     </Label>
                     <Input
@@ -517,7 +508,7 @@ export function GrowthBriefAndAttributionPanel({
               ) : null}
 
               {attribution && attribution.topLinks.length > 0 ? (
-                <ul className="divide-y divide-[var(--divider,var(--border))]">
+                <ul className="divide-y divide-divider">
                   {attribution.topLinks.slice(0, 5).map((link) => (
                     <li
                       className="flex items-center justify-between gap-3 px-4 py-3 text-ui transition-colors hover:bg-muted/25"
@@ -568,7 +559,7 @@ export function GrowthBriefAndAttributionPanel({
                       </Button>
                     </div>
                     <DisclosureContent className="pt-3">
-                      <pre className="max-w-full overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                      <pre className="max-w-full overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-label leading-relaxed text-muted-foreground">
                         {widgetSnippet}
                       </pre>
                     </DisclosureContent>
@@ -595,7 +586,7 @@ export function GrowthBriefAndAttributionPanel({
               <Pill tone="gray">30+ days</Pill>
             </div>
           ) : (
-            <div className="grid gap-px bg-[var(--divider,var(--border))] md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-px bg-divider md:grid-cols-2 lg:grid-cols-3">
               {winners.map((winner) => (
                 <article
                   className="flex min-w-0 flex-col justify-between gap-4 bg-[var(--platform-group,var(--card))] p-4 transition-colors hover:bg-muted/20"
@@ -610,7 +601,7 @@ export function GrowthBriefAndAttributionPanel({
                       {winner.caption}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-[var(--divider,var(--border))] pt-3">
+                  <div className="flex items-center justify-between gap-2 border-t border-divider pt-3">
                     <span className="text-caption text-muted-foreground">
                       {new Date(winner.publishedAt).toLocaleDateString()}
                     </span>

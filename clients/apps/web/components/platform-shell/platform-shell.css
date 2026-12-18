@@ -1,20 +1,26 @@
-/* Authenticated chrome, after console.x.com: compact 13px type, 32px
-   controls with 6px corners, flat cards and hairline borders. Keep these
-   rules out of canvas and export geometry. */
+/* The signed-in console: compact 13px type, 32px controls with 6px corners,
+   flat hairline surfaces, black-and-white primary actions and one brand blue
+   for focus, links, selection and the hero action. Tokens live in
+   app/globals.css; this file maps them onto the shell and the shared
+   primitives. Keep these rules out of canvas and export geometry. */
 .platform-shell,
 .platform-overlay {
-  --platform-nav-utility: 3rem;
-  --platform-nav-expanded: calc(var(--platform-nav-utility) + 12rem);
-  --platform-nav-compact: 3.75rem;
+  --platform-nav-utility: 3rem; /* 48px */
+  --platform-nav-expanded: calc(var(--platform-nav-utility) + 12.5rem); /* 248px */
+  --platform-nav-compact: 3.5rem; /* 56px */
   --platform-header-height: 3rem;
   --platform-form-width: 44rem;
-  --platform-control-radius: 6px;
-  --platform-ease: cubic-bezier(0.2, 0, 0, 1);
-  --platform-duration: 160ms;
+  --platform-control-radius: var(--radius-control);
+  --platform-ease: var(--ease-standard);
+  --platform-duration: var(--duration-base);
+  --platform-group: var(--card);
+  --platform-control: var(--card);
+  /* Room the bottom-centred assistant bar takes, for toasts and scroll padding. */
+  --shell-bottom-inset: 4.75rem;
   --nav-cta-bg: var(--primary);
   --nav-cta-fg: var(--primary-foreground);
   --nav-cta-text-shadow: none;
-  --nav-cta-hover-shadow: 0 2px 5px rgb(0 0 0 / 12%);
+  --nav-cta-hover-shadow: none;
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.5;
@@ -29,64 +35,64 @@
   [data-platform-sidebar]
 ) {
   --text-sm: var(--text-ui);
-  --text-sm--line-height: var(--text-ui--line-height);
+  --text-sm--line-height: 1.125rem;
 }
 
 :is(.platform-shell[data-platform-variant='page'], .platform-overlay, [data-platform-sidebar]) {
   font-size: var(--text-ui);
-  line-height: var(--text-ui--line-height);
+  line-height: 1.125rem;
 }
 
-/* The console palette on pages, on body so portaled menus and dialogs
-   match. --background is bg-page, --foreground fg-primary,
-   --muted-foreground fg-secondary and --fg-tertiary fg-tertiary. The editor
-   keeps its own surfaces. */
+/* The console palette, on body so portaled menus and dialogs match.
+   Neutral greys only; the brand blue comes from globals.css. */
 body:has(.platform-shell[data-platform-variant='page']) {
   --background: #fafafa;
   --card: #ffffff;
   --popover: #ffffff;
-  /* The sidebar keeps sharing the page's surface. */
   --sidebar: var(--background);
-  --border: #eaeaea;
-  --input: #eaeaea;
-  --divider: #f2f2f2;
+  --secondary: #f4f4f5;
+  --muted: #f4f4f5;
+  --accent: #f4f4f5;
+  --border: #ebebeb;
+  --input: #dedede;
+  --divider: #f1f1f1;
   --foreground: #0a0a0a;
   --card-foreground: #0a0a0a;
   --popover-foreground: #0a0a0a;
-  --muted-foreground: #666666;
+  --secondary-foreground: #0a0a0a;
+  --accent-foreground: #0a0a0a;
+  --muted-foreground: #646464;
   --fg-tertiary: #8f8f8f;
-  --destructive: #d11a28;
-  --danger: #d11a28;
-  --success: #007e50;
+  --destructive: var(--danger);
+  --ring: var(--brand);
 }
 
 .dark body:has(.platform-shell[data-platform-variant='page']) {
   --background: #000000;
   --card: #0a0a0a;
-  --popover: #0a0a0a;
+  --popover: #111111;
+  --secondary: #161616;
+  --muted: #161616;
+  --accent: #1a1a1a;
   --border: #1f1f1f;
-  --input: #1f1f1f;
-  --divider: #1f1f1f;
+  --input: #2b2b2b;
+  --divider: #181818;
   --foreground: #ededed;
   --card-foreground: #ededed;
   --popover-foreground: #ededed;
+  --secondary-foreground: #ededed;
+  --accent-foreground: #ffffff;
   --muted-foreground: #a1a1a1;
   --fg-tertiary: #737373;
-  /* The dark theme keeps its danger and success colours. */
-  --destructive: #ff453a;
-  --danger: #ff453a;
-  --success: #6ee7b7; /* emerald-300 */
 }
 
-.platform-shell,
-.platform-overlay {
-  --platform-group: var(--card);
-  --platform-control: var(--card);
+body:has(.platform-shell[data-platform-variant='page']) ::selection {
+  background: color-mix(in srgb, var(--brand) 24%, transparent);
 }
 
 .platform-shell [data-platform-scroll] {
   isolation: isolate;
-  scroll-padding-block: 2rem;
+  scroll-padding-block: 2rem var(--shell-bottom-inset);
 }
 
 .platform-shell[data-platform-variant='editor'] {
@@ -99,7 +105,16 @@ body:has(.platform-shell[data-platform-variant='page']) {
   }
 }
 
-/* A single navigation rhythm in the expanded rail, compact rail, and drawer. */
+/* Thin, themed scrollbars inside the console (globals.css hides them
+   everywhere else). */
+:where(body:has(.platform-shell[data-platform-variant='page'])) * {
+  scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+/* ── Navigation ──────────────────────────────────────────────────────────
+   One row recipe in the expanded rail, compact rail, and drawer: muted until
+   hovered, a soft fill for the current page. No borders or shadows. */
 [data-platform-sidebar] {
   background: var(--sidebar);
   color: var(--sidebar-foreground);
@@ -107,29 +122,23 @@ body:has(.platform-shell[data-platform-variant='page']) {
 
 [data-platform-sidebar] :where([data-platform-nav], [data-platform-action]) {
   min-width: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-row);
   font-size: var(--text-ui);
   font-weight: 500;
   line-height: var(--text-ui--line-height);
   transition:
-    background-color var(--platform-duration) var(--platform-ease),
-    border-color var(--platform-duration) var(--platform-ease),
-    color var(--platform-duration) var(--platform-ease);
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
-/* Polar's navigation rows: muted until hovered, the current page raised as
-   a card above the sidebar (NavList's active item). */
 [data-platform-sidebar] [data-platform-nav] {
   border: 1px solid transparent;
-  border-radius: 0.5rem;
   color: var(--muted-foreground);
 }
 
 [data-platform-sidebar] [data-platform-nav][aria-current='page'],
 [data-platform-sidebar] [data-dual-rail='utility'] [data-platform-nav][aria-current='true'] {
-  border-color: var(--border);
-  background: var(--card);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  background: var(--surface-active);
   color: var(--foreground);
 }
 
@@ -155,7 +164,7 @@ body:has(.platform-shell[data-platform-variant='page']) {
   background: var(--card);
 }
 
-/* Group labels: 12/16.2px, medium weight, tertiary, sentence case. */
+/* Group labels: 12px, medium weight, tertiary, sentence case. */
 .platform-eyebrow {
   font-size: var(--text-caption);
   font-weight: 500;
@@ -163,22 +172,57 @@ body:has(.platform-shell[data-platform-variant='page']) {
   color: var(--fg-tertiary, var(--muted-foreground));
 }
 
-/* Variable Inter (app/layout.tsx) at 400, with normal tracking and the
-   browser's own smoothing and optical sizing. Set on body for portaled
+/* The sidebar keeps its own controls at the sizes their classes set, on the
+   shared row radius. revert-layer returns each property to the utilities. */
+[data-platform-sidebar]
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):not(
+    [data-variant='custom'],
+    [data-variant='integration'],
+    [data-variant='brand']
+  ) {
+  width: revert-layer;
+  height: revert-layer;
+  padding-inline: revert-layer;
+  border: revert-layer;
+  border-radius: var(--radius-row);
+  background: revert-layer;
+  box-shadow: revert-layer;
+  color: revert-layer;
+  font-size: revert-layer;
+  line-height: revert-layer;
+}
+
+@media (hover: hover) {
+  [data-platform-sidebar] [data-platform-nav]:not([aria-current='page']):hover {
+    background: var(--surface-hover);
+    color: var(--foreground);
+  }
+
+  .platform-workspace-trigger:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+  }
+}
+
+/* ── Typography ──────────────────────────────────────────────────────────
+   Variable Inter at 400 with normal tracking. Set on body for portaled
    overlays. Pages use tabular figures. */
 body:has([data-platform-shell]) {
   font-family: var(--font-sans);
   font-weight: 400;
   letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 html:has(.platform-shell[data-platform-variant='page']) {
   font-feature-settings: 'tnum';
 }
 
-/* Scale rem-based UI and portals together without changing canvas coordinates. */
+/* Editors keep their tuned 85% rem scale (canvas coordinates are in px).
+   Console pages render at the true size their tokens name. */
 @media (min-width: 768px) {
-  html:has([data-platform-shell]) {
+  html:has(.platform-shell[data-platform-variant='editor']) {
     font-size: 85%;
   }
 }
@@ -188,8 +232,12 @@ body:has([data-platform-shell]) :where(h1, h2, h3, h4) {
   letter-spacing: normal;
 }
 
-/* Polar's labels are sentence case: uppercase utility labels inside the app
-   render as written, without the wide tracking that went with them. */
+body:has(.platform-shell[data-platform-variant='page']) :where(h1) {
+  letter-spacing: -0.015em;
+}
+
+/* Labels are sentence case: uppercase utility labels inside the app render
+   as written, without the wide tracking that went with them. */
 body:has([data-platform-shell]) .uppercase {
   text-transform: none;
 }
@@ -198,8 +246,7 @@ body:has([data-platform-shell])
   letter-spacing: inherit;
 }
 
-/* No zoom: dialogs, menus, popovers and tooltips only fade, and a pressed
-   button keeps its size. */
+/* Overlays fade without zooming, and a pressed button keeps its size. */
 body:has([data-platform-shell]) :is([class*='zoom-in'], [class*='zoom-out']) {
   --tw-enter-scale: 1;
   --tw-exit-scale: 1;
@@ -223,25 +270,23 @@ body:has([data-platform-shell]) [data-slot='button']:active {
   padding-inline-start: max(0.75rem, env(safe-area-inset-left));
 }
 
-/* Fallback focus for plain links and custom buttons; inputs retain their state ring. */
+/* ── Focus ───────────────────────────────────────────────────────────────
+   One ring everywhere: 2px brand blue, 2px off the edge. Text fields draw
+   their own ring (below). */
 :where(.platform-shell, .platform-overlay) :focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .platform-shell [data-platform-scroll]:focus-visible {
-  outline-offset: -3px;
-}
-
-[data-platform-sidebar] :focus-visible {
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .platform-overlay:focus-visible {
   outline: none;
 }
 
-/* Page controls share states without changing editor tools or rendered artwork. */
+/* ── Fields ────────────────────────────────────────────────────────────── */
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   :where([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
     [type='radio'],
@@ -250,28 +295,22 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     [type='color']
   ) {
   border-color: var(--input);
-  border-radius: var(--platform-control-radius);
+  border-radius: var(--radius-control);
   background-color: var(--platform-control);
   box-shadow: none;
   font-size: var(--text-ui);
   line-height: var(--text-ui--line-height);
   transition:
-    border-color var(--platform-duration) var(--platform-ease),
-    box-shadow var(--platform-duration) var(--platform-ease),
-    background-color var(--platform-duration) var(--platform-ease);
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   :where([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):focus-visible {
-  border-color: var(--ring);
+  border-color: var(--brand);
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent);
-}
-
-:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-  :where([data-slot='textarea']):focus-visible {
-  border-color: color-mix(in srgb, var(--foreground) 50%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
@@ -280,7 +319,7 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     [data-slot='textarea'],
     [data-slot='select-trigger']
   )[aria-invalid='true'] {
-  border-color: var(--destructive);
+  border-color: var(--danger);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
@@ -289,7 +328,7 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     [data-slot='textarea'],
     [data-slot='select-trigger']
   )[aria-invalid='true']:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
@@ -300,7 +339,7 @@ body:has([data-platform-shell]) [data-slot='button']:active {
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   :where([data-slot='input'], [data-slot='textarea'])::placeholder {
-  color: var(--muted-foreground);
+  color: var(--fg-tertiary);
 }
 
 /* Single-line fields are 32px high. */
@@ -312,74 +351,197 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     [type='color'],
     [type='file']
   ) {
-  height: 2rem;
+  height: var(--control-md);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-  :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):not([data-variant='custom']):not(
+  :where([data-slot='switch'])[data-state='checked'] {
+  background-color: var(--brand);
+}
+
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :where([data-slot='checkbox'])[data-state='checked'] {
+  border-color: var(--brand);
+  background-color: var(--brand);
+  color: var(--brand-foreground);
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────
+   Every variant is defined here once. Radix triggers that carry a button
+   variant (data-slot is replaced by the trigger's) are matched the same way,
+   so they get the same hover. The base rule is one class step lighter
+   (0,3,0) than each variant rule after it, so the variants win. */
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):not(
+    [data-variant='custom'],
     [data-variant='integration']
   ) {
   border: 1px solid transparent;
-  border-radius: var(--platform-control-radius);
+  border-radius: var(--radius-control);
   box-shadow: none;
   font-size: var(--text-ui);
   font-weight: 500;
   line-height: var(--text-ui--line-height);
+  text-shadow: none;
   transition-property: background-color, border-color, color, box-shadow;
-  transition-duration: var(--platform-duration);
-  transition-timing-function: var(--platform-ease);
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* Primary: black on light, white on dark. One per view. */
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='default'] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* Brand: the one hero action (New), in the brand blue. */
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay, [data-platform-sidebar])
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='brand'] {
+  background: var(--brand);
+  color: var(--brand-foreground);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):is(
     [data-variant='outline'],
     [data-variant='secondary']
-  ):not([data-variant='custom']) {
-  /* The :not matches the base rule's specificity, so this border wins. */
+  ) {
   border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='ghost'] {
   background: transparent;
   color: var(--foreground);
 }
 
-/* Primary: fg-primary fill with bg-page text. One per view. */
-:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='default'] {
-  background: var(--foreground);
-  color: var(--background);
-  text-shadow: none;
-}
-
-/* Danger: text only. */
+/* Danger: text only, tinted on hover. */
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='destructive'] {
   background: transparent;
-  color: var(--destructive);
+  color: var(--danger);
+}
+
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='link'] {
+  height: auto;
+  padding-inline: 0;
+  background: transparent;
+  color: var(--brand-text);
 }
 
 /* One-line actions are 32px high with 12px sides; icon buttons are 32px
-   square. Card-sized buttons keep their own height. A button that opens a
-   dialog, sheet or popover carries the trigger's slot (Radix replaces
-   data-slot), so it is matched by its button variant instead. */
+   square. Card-sized buttons keep their own height. */
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):is(
     [data-size='default'],
-    [data-size='sm'],
     [data-size='lg']
-  ):not([class*='h-auto'], [class*='h-full'], [class*='whitespace-normal']) {
-  height: 2rem;
+  ):not([data-variant='link'], [class*='h-auto'], [class*='h-full'], [class*='whitespace-normal']) {
+  height: var(--control-md);
   padding-inline: 12px;
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-size^='icon'] {
-  width: 2rem;
-  height: 2rem;
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-size='sm']:not(
+    [data-variant='link'],
+    [class*='h-auto'],
+    [class*='h-full'],
+    [class*='whitespace-normal']
+  ) {
+  height: var(--control-sm);
+  padding-inline: 10px;
 }
 
-/* Underlined tabs: 40px, no fill, a 2px fg-primary line under the current one. */
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):is(
+    [data-size='icon'],
+    [data-size='icon-lg']
+  ) {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-size='icon-sm'] {
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+
+@media (hover: hover) {
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    :where([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
+      :disabled,
+      :focus-visible,
+      [aria-invalid='true'],
+      [type='radio'],
+      [type='checkbox'],
+      [type='range'],
+      [type='color']
+    ):hover {
+    border-color: var(--border-strong);
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):is(
+      [data-variant='outline'],
+      [data-variant='secondary']
+    ):not(:disabled, [aria-disabled='true']):hover {
+    border-color: var(--border-strong);
+    background: color-mix(in srgb, var(--foreground) 3%, var(--card));
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='ghost']:not(
+      :disabled,
+      [aria-disabled='true']
+    ):hover {
+    background: var(--surface-hover);
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='default']:not(
+      :disabled,
+      [aria-disabled='true']
+    ):hover {
+    background: color-mix(in srgb, var(--foreground) 84%, var(--background));
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay, [data-platform-sidebar])
+    :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='brand']:not(
+      :disabled,
+      [aria-disabled='true']
+    ):hover {
+    background: var(--brand-hover);
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='destructive']:not(
+      :disabled,
+      [aria-disabled='true']
+    ):hover {
+    background: var(--danger-subtle);
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    :is([data-slot='button'], [data-slot$='-trigger'][data-variant])[data-variant='link']:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+    [data-slot='tabs-trigger']:not([data-state='active'], :disabled):hover {
+    color: var(--foreground);
+  }
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────
+   Underlined: 40px, no fill, a 2px line under the current one. */
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay) [data-slot='tabs-list'] {
   height: auto;
-  gap: 0;
+  gap: 4px;
   padding: 0;
   border-radius: 0;
   border-bottom: 1px solid var(--border);
@@ -390,36 +552,37 @@ body:has([data-platform-shell]) [data-slot='button']:active {
   [data-slot='tabs-trigger'] {
   flex: none;
   height: 40px;
-  padding: 10px 12px;
+  padding: 0 10px;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--muted-foreground);
   font-size: var(--text-ui);
-  font-weight: 400;
+  font-weight: 500;
   line-height: var(--text-ui--line-height);
   box-shadow: none;
+  transition: color var(--duration-fast) var(--ease-standard);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   [data-slot='tabs-trigger'][data-state='active'] {
   background: transparent;
   color: var(--foreground);
-  font-weight: 500;
   box-shadow: inset 0 -2px 0 var(--foreground);
 }
 
-/* Cards: 14.4px corners, a hairline, no shadow or blur. */
+/* ── Surfaces ────────────────────────────────────────────────────────────
+   Cards: 12px corners, a hairline, no shadow or blur. */
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay) [data-slot='card'] {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 14.4px;
+  border-radius: var(--radius-card);
   background: var(--card);
   box-shadow: none;
   backdrop-filter: none;
 }
 
-/* Badges: 11/12px, medium weight, a soft tint instead of a solid fill. */
+/* Badges: 11px medium type on a soft tint instead of a solid fill. */
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay) [data-slot='badge'] {
   font-size: var(--text-label);
   font-weight: 500;
@@ -428,18 +591,97 @@ body:has([data-platform-shell]) [data-slot='button']:active {
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   [data-slot='badge']:is([data-variant='default'], [data-variant='secondary']) {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  background: var(--surface-active);
   color: var(--foreground);
 }
 
 :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
   [data-slot='badge'][data-variant='destructive'] {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  background: var(--danger-subtle);
   color: var(--danger);
+}
+
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay)
+  [data-slot='badge'][data-variant='outline'] {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+:where(.platform-shell[data-platform-variant='page'], .platform-overlay) [data-slot='skeleton'] {
+  background: var(--surface-active);
 }
 
 .platform-shell[data-platform-variant='page'] :where(th, td, time) {
   font-variant-numeric: tabular-nums;
+}
+
+/* Floating layers: menus, popovers, dialogs and sheets share one radius
+   family and one float shadow, arrive opaque, and fade without zooming. */
+body:has(.platform-shell[data-platform-variant='page'])
+  :where(
+    [data-slot='select-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='popover-content']
+  ) {
+  border-color: var(--border);
+  border-radius: var(--radius-menu);
+  background-color: var(--popover);
+  box-shadow: var(--shadow-float);
+}
+
+body:has(.platform-shell[data-platform-variant='page'])
+  :where(
+    [data-slot='select-item'],
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger']
+  ) {
+  border-radius: var(--radius-control);
+}
+
+body:has(.platform-shell[data-platform-variant='page'])
+  :where(
+    [data-slot='select-item'],
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger']
+  ):is(:focus, [data-highlighted]) {
+  background-color: var(--surface-hover);
+  color: var(--foreground);
+}
+
+body:has(.platform-shell[data-platform-variant='page'])
+  :where([data-slot='dialog-content'], [data-slot='alert-dialog-content']) {
+  border-color: var(--border);
+  border-radius: var(--radius-card);
+  background-color: var(--popover);
+  box-shadow: var(--shadow-float);
+}
+
+body:has(.platform-shell[data-platform-variant='page'])
+  :where([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'], [data-slot='sheet-overlay']) {
+  background: rgb(0 0 0 / 28%);
+}
+
+.dark body:has(.platform-shell[data-platform-variant='page'])
+  :where([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay'], [data-slot='sheet-overlay']) {
+  background: rgb(0 0 0 / 64%);
+}
+
+body:has([data-platform-shell])
+  :is(
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-content'],
+    [data-slot='popover-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='select-content']
+  ) {
+  --tw-enter-opacity: 1;
 }
 
 @media (forced-colors: active) {
@@ -457,55 +699,6 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     ):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
-  }
-}
-
-@media (hover: hover) {
-  [data-platform-sidebar] [data-platform-nav]:not([aria-current='page']):hover {
-    color: var(--foreground);
-  }
-
-  .platform-workspace-trigger:hover {
-    border-color: color-mix(in srgb, var(--foreground) 20%, var(--border));
-    background: var(--muted);
-  }
-
-  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-    :where([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']):not(
-      :disabled,
-      :focus-visible,
-      [aria-invalid='true'],
-      [type='radio'],
-      [type='checkbox'],
-      [type='range'],
-      [type='color']
-    ):hover {
-    border-color: color-mix(in srgb, var(--foreground) 25%, var(--input));
-  }
-
-  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-    [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']):not(
-      :disabled,
-      [aria-disabled='true']
-    ):hover {
-    border-color: color-mix(in srgb, var(--foreground) 30%, transparent);
-    background: color-mix(in srgb, var(--foreground) 4%, transparent);
-  }
-
-  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-    [data-slot='button'][data-variant='default']:not(:disabled, [aria-disabled='true']):hover {
-    background: color-mix(in srgb, var(--foreground) 85%, var(--background));
-    box-shadow: none;
-  }
-
-  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-    [data-slot='button'][data-variant='destructive']:not(:disabled, [aria-disabled='true']):hover {
-    background: color-mix(in srgb, var(--destructive) 8%, transparent);
-  }
-
-  :where(.platform-shell[data-platform-variant='page'], .platform-overlay)
-    [data-slot='tabs-trigger']:not([data-state='active'], :disabled):hover {
-    color: var(--foreground);
   }
 }
 
@@ -554,46 +747,7 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
 
-/* Polish taken from Kaneo's app styles. Hairline borders that firm up on
-   hover, 44px touch targets for small controls without changing their size,
-   fades without slides under reduced motion, autofill that keeps a field's own
-   colours, and thin scrollbars on inner scroll areas. */
-.platform-shell {
-  --hairline: color-mix(in srgb, var(--foreground) 9%, transparent);
-  --hairline-strong: color-mix(in srgb, var(--foreground) 20%, transparent);
-}
-.platform-shell [data-slot='button'][data-variant='outline'] {
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease;
-}
-.platform-shell [data-slot='button'][data-variant='outline']:hover {
-  border-color: var(--hairline-strong);
-}
-.touch-hitbox {
-  position: relative;
-}
-@media (pointer: coarse) {
-  .touch-hitbox::after {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 44px, 2.75rem);
-    height: max(100%, 44px, 2.75rem);
-    content: '';
-    transform: translate(-50%, -50%);
-  }
-}
-/* The tooltip itself ignores clicks. Its portalled positioner must do the
-   same when a focused rail toggle shows a tip over the next control. */
-body:has([data-platform-shell])
-  [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: reduce) {
   body:has([data-platform-shell])
     :is(
       [data-slot='sheet-content'],
@@ -609,26 +763,47 @@ body:has([data-platform-shell])
     --tw-exit-translate-y: 0;
   }
 }
+
+/* Small controls get 44px touch targets without changing their size. */
+.touch-hitbox {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .touch-hitbox::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px, 2.75rem);
+    height: max(100%, 44px, 2.75rem);
+    content: '';
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* The tooltip itself ignores clicks. Its portalled positioner must do the
+   same when a focused rail toggle shows a tip over the next control. */
+body:has([data-platform-shell])
+  [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+  pointer-events: none;
+}
+
+/* Autofill keeps the field's own colours. */
 body:has([data-platform-shell]) input:-webkit-autofill {
   -webkit-text-fill-color: var(--foreground);
   -webkit-box-shadow: 0 0 0 1000px transparent inset;
   transition: background-color 5000s ease-in-out 0s;
-}
-:where(.platform-shell [data-platform-scroll] *) {
-  scrollbar-color: var(--hairline-strong) transparent;
-  scrollbar-width: thin;
 }
 
 /* SidebarLink's pending bar: instant feedback while the next page loads. */
 .platform-nav-progress {
   position: fixed;
   inset: 0 0 auto;
-  z-index: 200;
+  z-index: var(--z-progress);
   height: 2px;
   pointer-events: none;
-  background: var(--primary);
+  background: var(--brand);
   transform-origin: left;
-  animation: platform-nav-progress 1.2s var(--platform-ease, ease-out) forwards;
+  animation: platform-nav-progress 1.2s var(--ease-standard) forwards;
 }
 
 @keyframes platform-nav-progress {
@@ -662,7 +837,7 @@ body:has([data-platform-shell]) input:-webkit-autofill {
 /* The draft's tools stay quiet until the text or the bar is in use. */
 [data-testid='composer-body'] [data-draft-toolbar] {
   opacity: 0.55;
-  transition: opacity 150ms ease-out;
+  transition: opacity var(--duration-base) ease-out;
 }
 [data-testid='composer-body']:has([contenteditable]:focus) [data-draft-toolbar],
 [data-testid='composer-body'] [data-draft-toolbar]:hover,
@@ -674,39 +849,6 @@ body:has([data-platform-shell]) input:-webkit-autofill {
    clear of the bar instead of underneath it. */
 .platform-shell [data-platform-scroll]:has([data-settings-save-bar]) {
   scroll-padding-bottom: 6rem;
-}
-
-/* Menus and dialogs arrive opaque and keep their short scale-in: fading in
-   from transparent left the page's text showing through them as they opened. */
-body:has([data-platform-shell])
-  :is(
-    [data-slot='dialog-content'],
-    [data-slot='alert-dialog-content'],
-    [data-slot='popover-content'],
-    [data-slot='dropdown-menu-content'],
-    [data-slot='dropdown-menu-sub-content'],
-    [data-slot='select-content']
-  ) {
-  --tw-enter-opacity: 1;
-}
-
-/* The sidebar keeps its own controls: round, at the sizes their classes set.
-   revert-layer returns each property to the Tailwind utilities. */
-[data-platform-sidebar]
-  :is([data-slot='button'], [data-slot$='-trigger'][data-variant]):not(
-    [data-variant='custom'],
-    [data-variant='integration']
-  ) {
-  width: revert-layer;
-  height: revert-layer;
-  padding-inline: revert-layer;
-  border: revert-layer;
-  border-radius: 999px;
-  background: revert-layer;
-  box-shadow: revert-layer;
-  color: revert-layer;
-  font-size: revert-layer;
-  line-height: revert-layer;
 }
 
 /* The element a product tour step explains (ProductTour.tsx). */

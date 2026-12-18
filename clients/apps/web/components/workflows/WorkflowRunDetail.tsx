@@ -199,7 +199,7 @@ export function WorkflowRunDetail({
       ) : null}
 
       <Section title="Summary">
-        <dl className="grid gap-4 rounded-2xl p-5 ring-1 ring-border sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid gap-4 rounded-card p-5 ring-1 ring-border sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Workflow">
             {definition ? (
               <Link className="underline" href={`/workflows/${definition.id}`}>
@@ -417,7 +417,7 @@ export function WorkflowRunDetail({
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div
               aria-label="Executed workflow graph"
-              className="h-[420px] overflow-hidden rounded-2xl ring-1 ring-border"
+              className="h-[420px] overflow-hidden rounded-card ring-1 ring-border"
               role="region"
             >
               <ReactFlow
@@ -444,7 +444,10 @@ export function WorkflowRunDetail({
                 />
               </ReactFlow>
             </div>
-            <aside aria-label="Node details" className="rounded-2xl p-4 text-sm ring-1 ring-border">
+            <aside
+              aria-label="Node details"
+              className="rounded-card p-4 text-sm ring-1 ring-border"
+            >
               {node ? (
                 <dl className="flex flex-col gap-3">
                   <Field label="Node">
@@ -510,14 +513,14 @@ export function WorkflowRunDetail({
         title="Timeline"
       >
         <ol aria-label="Run timeline" className="flex flex-col gap-2">
-          <li className="rounded-xl p-3 text-sm ring-1 ring-border">
+          <li className="rounded-card p-3 text-sm ring-1 ring-border">
             Event received · {new Date(event.receivedAt).toLocaleString()} · Handled by{' '}
             {event.mode === 'legacy' ? 'Release inbox' : 'workflows'}
           </li>
           {receipts.map((item) => (
             <li key={item.nodeId}>
               <Button
-                className="flex h-auto w-full flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-left whitespace-normal"
+                className="flex h-auto w-full flex-wrap items-center justify-between gap-2 rounded-card p-3 text-left whitespace-normal"
                 onClick={() => setSelected(item.nodeId)}
                 type="button"
                 variant="outline"
@@ -548,7 +551,7 @@ export function WorkflowRunDetail({
             </li>
           ))}
           {run.completedAt ? (
-            <li className="rounded-xl p-3 text-sm ring-1 ring-border">
+            <li className="rounded-card p-3 text-sm ring-1 ring-border">
               Finished {run.status.replaceAll('_', ' ')} ·{' '}
               {new Date(run.completedAt).toLocaleString()}
             </li>
@@ -560,7 +563,7 @@ export function WorkflowRunDetail({
         description="The event this run checked. Its text comes from GitHub and is not trusted as instructions; no raw payload or credential is kept."
         title="Event evidence"
       >
-        <div className="overflow-x-auto rounded-2xl ring-1 ring-border">
+        <div className="overflow-x-auto rounded-card ring-1 ring-border">
           <Table aria-label="Event fields" className="w-full text-left text-sm">
             <TableBody>
               {Object.entries(fields).map(([field, value]) => (
@@ -592,7 +595,7 @@ export function WorkflowRunDetail({
         {event.snapshot.notes ? (
           <div>
             <h3 className="mb-2 text-ui-lg font-medium">Release notes (Markdown)</h3>
-            <pre className="max-h-64 overflow-auto rounded-2xl p-4 text-xs whitespace-pre-wrap text-muted-foreground ring-1 ring-border">
+            <pre className="max-h-64 overflow-auto rounded-card p-4 text-xs whitespace-pre-wrap text-muted-foreground ring-1 ring-border">
               {event.snapshot.notes}
             </pre>
           </div>

@@ -124,7 +124,7 @@ export function ImportRepurpose({
   return (
     <div className="mx-auto grid w-full max-w-2xl gap-4 p-6">
       <form className="grid gap-3" onSubmit={(event) => void runRepurpose(event)}>
-        <h1 className="flex items-center gap-2 font-medium">
+        <h1 className="flex items-center gap-2 text-heading text-foreground">
           <LinkSimpleIcon aria-hidden="true" size={18} />
           Repurpose URL
         </h1>
@@ -159,7 +159,7 @@ export function ImportRepurpose({
           ))}
         </div>
         {error ? (
-          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          <p className="text-sm text-danger" role="alert">
             {error}
           </p>
         ) : null}

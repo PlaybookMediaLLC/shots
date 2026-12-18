@@ -329,7 +329,7 @@ export function SocialSetList({ canManage }: { canManage: boolean }) {
   }
   if (list.isError) {
     return (
-      <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+      <p className="text-sm text-danger" role="alert">
         {settingsErrorMessage(list.error)}
       </p>
     )

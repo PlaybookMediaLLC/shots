@@ -16,9 +16,21 @@ APP=http://localhost:3000
 # root-only checkout, so as root its data lives in its own home.
 if [[ $EUID -eq 0 ]]; then PGDATA=/var/lib/postgresql/shots-dev; else PGDATA="$STATE/pg"; fi
 
+# Debian keeps the server binaries off PATH; Homebrew (macOS) puts them on it.
+pg_bindir() {
+  if compgen -G '/usr/lib/postgresql/*/bin' >/dev/null; then
+    ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1
+  elif command -v postgres >/dev/null 2>&1; then
+    dirname "$(command -v postgres)"
+  else
+    # Homebrew's keg-only postgresql@N (libpq's pg_ctl on PATH has no server).
+    { compgen -G '/opt/homebrew/opt/postgresql@*/bin' || compgen -G '/usr/local/opt/postgresql@*/bin'; } | sort -V | tail -1
+  fi
+}
+
 pg() {
   local bin
-  bin="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)/$1"
+  bin="$(pg_bindir)/$1"
   shift
   if [[ $EUID -eq 0 ]]; then su postgres -c "$(printf '%q ' "$bin" "$@")"; else "$bin" "$@"; fi
 }
@@ -42,7 +54,14 @@ wait_for() {
 start() {
   local name="$1"
   shift
-  (exec setsid "$@" >"$STATE/$name.log" 2>&1) &
+  # macOS has no setsid; `set -m` gives the background job its own group there.
+  if command -v setsid >/dev/null 2>&1; then
+    (exec setsid "$@" >"$STATE/$name.log" 2>&1) &
+  else
+    set -m
+    (exec "$@" >"$STATE/$name.log" 2>&1) &
+    set +m
+  fi
   echo $! >"$STATE/$name.pid"
 }
 
@@ -84,7 +103,9 @@ up() {
     local arch
     arch="$(uname -m)"
     arch="${arch/x86_64/amd64}"
-    curl -fsSL "https://temporal.download/cli/archive/v$TEMPORAL_VERSION?platform=linux&arch=${arch/aarch64/arm64}" |
+    local platform
+    platform="$(uname -s | tr '[:upper:]' '[:lower:]')"
+    curl -fsSL "https://temporal.download/cli/archive/v$TEMPORAL_VERSION?platform=$platform&arch=${arch/aarch64/arm64}" |
       tar -xz -C "$STATE" temporal
   fi
   if ! "$STATE/temporal" operator cluster health --address 127.0.0.1:7233 >/dev/null 2>&1; then

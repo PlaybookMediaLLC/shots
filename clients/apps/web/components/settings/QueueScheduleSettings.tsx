@@ -73,7 +73,7 @@ export function QueueScheduleSettings({
   if (sets.isError) {
     return (
       <div className="grid gap-2">
-        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {settingsErrorMessage(sets.error)}
         </p>
         <div>

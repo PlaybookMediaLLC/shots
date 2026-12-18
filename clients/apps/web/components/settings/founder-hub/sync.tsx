@@ -215,7 +215,7 @@ export function SettingsSync() {
               (syncStatus.conflicted_notes > 0 ||
                 syncStatus.pending_update_records > 0 ||
                 syncStatus.too_large_records > 0) && (
-                <section className="grid gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+                <section className="grid gap-2 rounded-md border border-warning/40 bg-warning/5 p-3">
                   <h4 className="text-sm font-medium">Sync health</h4>
                   <ul className="grid gap-1 text-sm text-muted-foreground">
                     {syncStatus.conflicted_notes > 0 && (

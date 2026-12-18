@@ -3,11 +3,7 @@
 import * as React from 'react'
 import { PreviewLinkCard } from './preview-link-card'
 import { LinkPreviewCard, NO_LINK_CARDS } from './link-cards'
-import {
-  Avatar as AccountAvatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/components/ui/avatar'
+import { Avatar as AccountAvatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import {
@@ -106,7 +102,7 @@ export function PreviewPanel({
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-3 p-4" data-testid="preview-panel">
-        <p className="rounded-md border border-dashed border-input px-2 py-1 text-center text-[11px] text-muted-foreground">
+        <p className="rounded-md border border-dashed border-input px-2 py-1 text-center text-label text-muted-foreground">
           {item.account.id === 'preview' ? (
             <strong role="alert">
               Sample only · No accounts selected. Choose an account to schedule.
@@ -146,21 +142,19 @@ export function PreviewPanel({
             </div>
           </ScaledPreview>
         </DescribeMediaContext.Provider>
-        <p className="text-[11px] text-muted-foreground">
-          Cutoffs vary by app and device.
-        </p>
+        <p className="text-label text-muted-foreground">Cutoffs vary by app and device.</p>
         <PreviewLengths item={item} />
         {problems.length > 0 ? (
           <ul className="grid gap-0.5" role="alert">
             {problems.map((problem) => (
-              <li className="text-xs text-red-700 dark:text-red-300" key={problem}>
+              <li className="text-xs text-danger" key={problem}>
                 {problem}
               </li>
             ))}
           </ul>
         ) : null}
         {item.publication.serialized.degradations.map((degradation) => (
-          <p className="text-xs text-amber-700 dark:text-amber-300" key={degradation.kind}>
+          <p className="text-xs text-warning" key={degradation.kind}>
             {degradation.message}
           </p>
         ))}
@@ -264,7 +258,10 @@ function WhenSeen({ children }: { children: React.ReactNode }) {
     return () => observer.disconnect()
   }, [seen])
   return (
-    <div ref={box} className={seen ? undefined : 'h-32 rounded-2xl border border-border bg-muted/40'}>
+    <div
+      ref={box}
+      className={seen ? undefined : 'h-32 rounded-card border border-border bg-muted/40'}
+    >
       {seen ? children : null}
     </div>
   )
@@ -328,7 +325,7 @@ function PreviewLengths({ item }: { item: PreviewCard }) {
   if (posts.length === 0) return null
   return (
     <ul
-      className="grid gap-0.5 text-[11px] tabular-nums"
+      className="grid gap-0.5 text-label tabular-nums"
       data-testid="preview-lengths"
       title={countingNote(channel)}
     >
@@ -339,11 +336,7 @@ function PreviewLengths({ item }: { item: PreviewCard }) {
           <li
             className={cn(
               'flex items-center gap-1.5',
-              over
-                ? 'text-red-700 dark:text-red-300'
-                : overStandard
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-muted-foreground'
+              over ? 'text-danger' : overStandard ? 'text-warning' : 'text-muted-foreground'
             )}
             data-testid={`preview-length-${index + 1}`}
             key={index}

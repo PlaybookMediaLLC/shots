@@ -13,7 +13,7 @@ import {
   type SelectReleaseSourcesInput,
   type QualificationSource,
 } from 'screenshot-studio-backend-sdk'
-import { Section } from '@/components/platform-ui'
+import { RowsSkeleton, Section } from '@/components/platform-ui'
 import { RECENT_WORK_KEY } from '@/components/platform-hub/work'
 import { WorkspaceActivity } from '@/components/workspace/WorkspaceActivity'
 import { Button } from '@/components/ui/button'
@@ -138,7 +138,7 @@ function SourceHistory({
           Choose the exact snapshot to use. Selecting evidence does not confirm its accuracy or
           qualify the release.
         </p>
-        {query.isPending ? <p role="status">Loading source history…</p> : null}
+        {query.isPending ? <RowsSkeleton label="Loading source history…" /> : null}
         {query.isError ? (
           <div role="alert">
             <p>{settingsErrorMessage(query.error)}</p>
@@ -389,7 +389,7 @@ export function ReleaseSourceSelection({
           the selection.
         </p>
       ) : null}
-      {query.isPending ? <p role="status">Loading source evidence…</p> : null}
+      {query.isPending ? <RowsSkeleton label="Loading source evidence…" /> : null}
       {query.isError ? (
         <p role="alert">Source evidence could not load. {settingsErrorMessage(query.error)}</p>
       ) : null}
@@ -570,7 +570,7 @@ export function ReleaseSourceSelection({
                     </div>
                   </div>
                   {targets.isPending ? (
-                    <p role="status">Loading releases…</p>
+                    <RowsSkeleton label="Loading releases…" />
                   ) : targets.isError ? (
                     <div role="alert">
                       <p>{settingsErrorMessage(targets.error)}</p>
@@ -607,7 +607,7 @@ export function ReleaseSourceSelection({
                     </>
                   )}
                   {target && targetFacts.isPending ? (
-                    <p role="status">Loading the release revision…</p>
+                    <RowsSkeleton label="Loading the release revision…" />
                   ) : null}
                   {targetFacts.isError ? (
                     <div role="alert">

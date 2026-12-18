@@ -39,7 +39,13 @@ import {
   AIKit,
   CopilotKit,
 } from '@shots/platejs-editor/plugins'
-import { Editor, EditorContainer, EditorStatic, Toolbar, ToolbarButton } from '@shots/platejs-editor/ui'
+import {
+  Editor,
+  EditorContainer,
+  EditorStatic,
+  Toolbar,
+  ToolbarButton,
+} from '@shots/platejs-editor/ui'
 import { ImageIcon } from '@phosphor-icons/react/dist/ssr/Image'
 import { PlusIcon } from '@phosphor-icons/react/dist/ssr/Plus'
 import { usePreferences } from '@/components/settings/PreferencesProvider'
@@ -110,7 +116,7 @@ function HashtagChips({ hashtags }: { hashtags: string[] }) {
         <Button
           variant="custom"
           size={null}
-          className="rounded-full border border-foreground/[0.08] px-2 py-0.5 text-xs text-foreground/65 hover:border-sky-400/40 hover:text-foreground"
+          className="rounded-full border border-foreground/[0.08] px-2 py-0.5 text-xs text-foreground/65 hover:border-info/40 hover:text-foreground"
           key={tag}
           onClick={() => {
             // At the caret, or at the end of the draft when there is none.
@@ -673,9 +679,13 @@ function DraftEditorSession({
       // `dnd` is Plate's document gutter (drag handle and "+" beside every block):
       // posts move from their bar and header, and file drops keep working without it.
       // `exitBreak` would take ⌘⇧↵ (a block above) from the publish review; ⌘↵ is the post break's.
-      excludePluginKeys: ['dnd', 'mention', 'mention_input', 'autoformatShortcuts', 'exitBreak'].filter(
-        (key) => !hosted.some((plugin) => plugin.key === key)
-      ),
+      excludePluginKeys: [
+        'dnd',
+        'mention',
+        'mention_input',
+        'autoformatShortcuts',
+        'exitBreak',
+      ].filter((key) => !hosted.some((plugin) => plugin.key === key)),
       // The AI menu and inline suggestions load only where the host offers AI. They come
       // first, so Tab accepts a suggestion before anything else takes the key.
       additionalPlugins: [
@@ -936,8 +946,7 @@ function DraftEditorSession({
   }, [])
   const imageInput = React.useRef<HTMLInputElement>(null)
   const postTools = React.useMemo<PostTools>(
-    () =>
-      readOnly || waitingForConnection ? {} : (hostPostTools ?? {}),
+    () => (readOnly || waitingForConnection ? {} : (hostPostTools ?? {})),
     [hostPostTools, readOnly, waitingForConnection]
   )
   return (
@@ -956,56 +965,58 @@ function DraftEditorSession({
             {!collaboration || live ? (
               <CommentColumn>
                 <PostHover>
-                <ThreadLine />
-                <Editor
-                  autoFocus={false}
-                  onDragOverCapture={(event) => {
-                    if (!readOnly && event.dataTransfer.types.includes('Files')) {
+                  <ThreadLine />
+                  <Editor
+                    autoFocus={false}
+                    onDragOverCapture={(event) => {
+                      if (!readOnly && event.dataTransfer.types.includes('Files')) {
+                        event.preventDefault()
+                        event.dataTransfer.dropEffect = 'copy'
+                      }
+                    }}
+                    onDropCapture={(event) => {
+                      if (readOnly || !event.dataTransfer.files.length) return
+                      // Native files can land in empty space, outside a draggable block.
+                      // Handle them once here; block-to-block dragging stays with Plate.
                       event.preventDefault()
-                      event.dataTransfer.dropEffect = 'copy'
-                    }
-                  }}
-                  onDropCapture={(event) => {
-                    if (readOnly || !event.dataTransfer.files.length) return
-                    // Native files can land in empty space, outside a draggable block.
-                    // Handle them once here; block-to-block dragging stays with Plate.
-                    event.preventDefault()
-                    event.stopPropagation()
-                    const range = editor.api.findEventRange(event)
-                    if (range) editor.tf.select(range)
-                    if (useFilenameAsCaption) {
-                      const currentCaption = editor.api.string([])
-                      for (const dropped of Array.from(event.dataTransfer.files)) {
-                        const derived = filenameCaptionIfEligible({
-                          currentCaption,
-                          enabled: useFilenameAsCaption,
-                          fileName: dropped.name,
-                          mimeType: dropped.type,
-                        })
-                        if (derived) {
-                          if (!editor.selection) editor.tf.select(editor.api.start([]))
-                          editor.tf.insertText(derived)
-                          break
+                      event.stopPropagation()
+                      const range = editor.api.findEventRange(event)
+                      if (range) editor.tf.select(range)
+                      if (useFilenameAsCaption) {
+                        const currentCaption = editor.api.string([])
+                        for (const dropped of Array.from(event.dataTransfer.files)) {
+                          const derived = filenameCaptionIfEligible({
+                            currentCaption,
+                            enabled: useFilenameAsCaption,
+                            fileName: dropped.name,
+                            mimeType: dropped.type,
+                          })
+                          if (derived) {
+                            if (!editor.selection) editor.tf.select(editor.api.start([]))
+                            editor.tf.insertText(derived)
+                            break
+                          }
                         }
                       }
+                      editor.getTransforms(PlaceholderPlugin).insert.media(event.dataTransfer.files)
+                    }}
+                    aria-label="Draft body"
+                    className={cn(
+                      POST_COLUMN,
+                      'draft-prose min-h-0 pt-1 pb-0 text-body [&_[placeholder]]:before:pointer-events-none [&_[placeholder]]:before:absolute [&_[placeholder]]:before:text-muted-foreground [&_[placeholder]]:before:content-[var(--post-placeholder)]'
+                    )}
+                    dir={textDirection}
+                    placeholder={placeholder}
+                    style={
+                      {
+                        '--post-placeholder': JSON.stringify(
+                          `${placeholder}   Type / for commands`
+                        ),
+                      } as React.CSSProperties
                     }
-                    editor.getTransforms(PlaceholderPlugin).insert.media(event.dataTransfer.files)
-                  }}
-                  aria-label="Draft body"
-                  className={cn(
-                    POST_COLUMN,
-                    'draft-prose min-h-0 pt-1 pb-0 text-body [&_[placeholder]]:before:pointer-events-none [&_[placeholder]]:before:absolute [&_[placeholder]]:before:text-muted-foreground [&_[placeholder]]:before:content-[var(--post-placeholder)]'
-                  )}
-                  dir={textDirection}
-                  placeholder={placeholder}
-                  style={
-                    {
-                      '--post-placeholder': JSON.stringify(`${placeholder}   Type / for commands`),
-                    } as React.CSSProperties
-                  }
-                  variant="default"
-                />
-                <LastPostBar />
+                    variant="default"
+                  />
+                  <LastPostBar />
                 </PostHover>
                 <ReadyEditor
                   draftId={draftId}
@@ -1049,7 +1060,10 @@ function DraftEditorSession({
                 style={{
                   bottom: `calc(${Math.max(20, keyboardInset)}px + env(safe-area-inset-bottom))`,
                 }}
-                className={cn('pointer-events-none sticky z-10 mt-2 flex justify-start [contain:inline-size]', POST_COLUMN)}
+                className={cn(
+                  'pointer-events-none sticky z-10 mt-2 flex justify-start [contain:inline-size]',
+                  POST_COLUMN
+                )}
                 data-draft-toolbar
               >
                 <div className="pointer-events-auto min-w-0 max-w-full">

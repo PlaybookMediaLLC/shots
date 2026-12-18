@@ -10,6 +10,7 @@ import {
 
 import { SpinnerGapIcon as LoaderCircle } from '@phosphor-icons/react/dist/ssr/SpinnerGap'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { InlineError } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { CampaignCopilot } from './CampaignCopilot'
@@ -83,14 +84,14 @@ export function ShipInput({
 
   if (!aiEnabled) {
     return (
-      <p className="rounded-2xl bg-foreground/[0.02] px-5 py-4 text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
+      <p className="rounded-card bg-foreground/[0.02] px-5 py-4 text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
         AI is turned off for this workspace.
       </p>
     )
   }
   if (!hasProfile && products.length === 0)
     return (
-      <p className="rounded-2xl bg-foreground/[0.02] px-5 py-4 text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
+      <p className="rounded-card bg-foreground/[0.02] px-5 py-4 text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
         To draft from what you shipped,{' '}
         <Link className="underline" href="/onboarding/product">
           add your product
@@ -101,7 +102,7 @@ export function ShipInput({
   return (
     <>
       <form
-        className="flex flex-col gap-4 rounded-2xl bg-card p-5 ring-1 ring-border sm:p-6"
+        className="flex flex-col gap-4 rounded-card bg-card p-5 ring-1 ring-border sm:p-6"
         onSubmit={submit}
       >
         <Label
@@ -142,14 +143,7 @@ export function ShipInput({
             Draft a campaign
           </Button>
         </div>
-        {error ? (
-          <p
-            className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-            role="alert"
-          >
-            {error}
-          </p>
-        ) : null}
+        {error ? <InlineError>{error}</InlineError> : null}
       </form>
       <CampaignCopilot
         aiEnabled={aiEnabled}
@@ -241,7 +235,7 @@ export function AskShotsButton({
         Ask Shots
       </Button>
       {error ? (
-        <span className="text-xs text-red-700 dark:text-red-300" role="alert">
+        <span className="text-xs text-danger" role="alert">
           {error}
         </span>
       ) : null}

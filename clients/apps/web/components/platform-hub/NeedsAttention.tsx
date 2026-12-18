@@ -25,7 +25,7 @@ export function NeedsAttention({
       hidden={quiet}
     >
       <div>
-        <h2 className="text-lg font-normal tracking-[-0.01em]">Needs attention</h2>
+        <h2 className="text-body font-medium text-foreground">Needs attention</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
           Comments, reviews, and workspace updates.
         </p>

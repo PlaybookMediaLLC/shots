@@ -85,7 +85,7 @@ export function PlanJsonEditor({
     <Accordion type="single" collapsible>
       <AccordionItem
         value="details"
-        className="group rounded-2xl bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
+        className="group rounded-card bg-foreground/[0.015] ring-1 ring-foreground/[0.08]"
       >
         <AccordionTrigger className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 select-none [&::-webkit-details-marker]:hidden">
           <span className="text-ui-lg font-medium text-foreground">Edit plan as JSON</span>
@@ -105,7 +105,7 @@ export function PlanJsonEditor({
             <Textarea
               aria-describedby={`${id}-help`}
               aria-invalid={errors.length > 0 || undefined}
-              className="h-[28rem] w-full resize-y rounded-lg bg-black/20 px-3 py-2 font-mono text-xs leading-5 text-foreground ring-1 ring-foreground/[0.08] outline-none focus:ring-foreground/25 aria-invalid:ring-red-500/40"
+              className="h-[28rem] w-full resize-y rounded-lg bg-black/20 px-3 py-2 font-mono text-xs leading-5 text-foreground ring-1 ring-foreground/[0.08] outline-none focus:ring-foreground/25 aria-invalid:ring-danger/40"
               disabled={pending || disabled}
               id={id}
               onChange={(event) => setText(event.target.value)}
@@ -113,10 +113,7 @@ export function PlanJsonEditor({
               value={text}
             />
             {errors.length > 0 ? (
-              <div
-                className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-                role="alert"
-              >
+              <div className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
                 <ul className="list-disc space-y-0.5 pl-4">
                   {errors.map((error) => (
                     <li key={error}>{error}</li>

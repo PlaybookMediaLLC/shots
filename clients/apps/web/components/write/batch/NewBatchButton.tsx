@@ -120,7 +120,7 @@ export function NewBatchButton({
           {TOOLS.map((item) => (
             <Label
               className={cn(
-                'cursor-pointer flex-col items-stretch gap-0 rounded-xl border border-border bg-card p-1.5 font-normal transition-[border-color,box-shadow] duration-150',
+                'cursor-pointer flex-col items-stretch gap-0 rounded-card border border-border bg-card p-1.5 font-normal transition-[border-color,box-shadow] duration-150',
                 'hover:border-foreground/20 hover:shadow-sm',
                 tool === item.value &&
                   'border-foreground/70 shadow-sm ring-1 ring-foreground/70 hover:border-foreground/70'
@@ -159,7 +159,7 @@ export function NewBatchButton({
         </RadioGroup>
       </div>
       {tool ? (
-        <div className="grid gap-3 rounded-xl border border-border bg-[var(--platform-group,var(--card))] p-4 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+        <div className="grid gap-3 rounded-card border border-border bg-[var(--platform-group,var(--card))] p-4 animate-in fade-in-0 slide-in-from-top-1 duration-200">
           <Step number={2}>Name it and start</Step>
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_auto] md:items-end">
             <Label className="grid gap-1.5 font-normal">
@@ -197,7 +197,7 @@ function Step({ children, number }: { children: React.ReactNode; number: number 
     <p className="flex items-center gap-2 text-sm font-medium">
       <span
         aria-hidden="true"
-        className="grid size-5 place-items-center rounded-full bg-foreground text-[0.6875rem] font-semibold text-background tabular-nums"
+        className="grid size-5 place-items-center rounded-full bg-foreground text-label font-semibold text-background tabular-nums"
       >
         {number}
       </span>

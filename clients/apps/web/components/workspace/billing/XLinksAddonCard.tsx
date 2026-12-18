@@ -13,6 +13,7 @@ import {
 } from '@/lib/api/contracts/billing'
 import { usd } from '@/lib/billing/plans'
 import { getErrorMessage, requestJson } from '../settings-client'
+import { BillingCard } from './BillingCard'
 import { type BillingSummary, formatBillingDate } from './types'
 
 /**
@@ -94,23 +95,47 @@ export function XLinksAddonCard({
   const canAddMore = paid && !canTurnOff && xLinks.limit !== null
 
   return (
-    <div
-      className="flex flex-col gap-4 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] p-5 sm:flex-row sm:items-center sm:justify-between"
+    <BillingCard
+      footer={
+        canManage ? (
+          xLinks.status === 'canceling' && paid ? (
+            <Button onClick={() => setEnableOpen(true)} size="sm" type="button">
+              Keep on
+            </Button>
+          ) : canTurnOff ? (
+            <Button
+              onClick={() => setDisableOpen(true)}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Turn off
+            </Button>
+          ) : canAddMore ? (
+            <Button onClick={() => setEnableOpen(true)} size="sm" type="button">
+              {isIncluded ? 'Add +40/mo' : 'Turn on'}
+            </Button>
+          ) : null
+        ) : (
+          <p className="text-caption text-muted-foreground">
+            Only workspace owners can manage billing add-ons.
+          </p>
+        )
+      }
+      icon={LinkIcon}
       id="x-links"
+      status={<Pill tone={pill.tone}>{pill.label}</Pill>}
+      title="Links in X posts"
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <LinkIcon className="shrink-0 text-muted-foreground" size={16} />
-          <span>Links in X posts</span>
-        </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+      <div className="min-w-0">
+        <p className="text-ui leading-relaxed text-muted-foreground">
           {isIncluded
             ? xLinks.limit === null
               ? 'Your plan includes unlimited outbound links in X posts.'
               : `Your plan includes ${xLinks.limit} outbound X link posts every ${xLinks.windowDays} days. Add +40 more for ${priceLabel} anytime.`
             : 'X charges extra for posts with a link, so we remove links from X posts on the Free sandbox. Turn this on to keep them in.'}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-caption text-muted-foreground">
           <span className="tabular-nums">
             {isIncluded ? 'Included in plan' : priceLabel} &bull;{' '}
             {xLinks.limit === null
@@ -128,55 +153,16 @@ export function XLinksAddonCard({
           ) : null}
         </div>
         {xLinks.cancelsAt ? (
-          <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+          <p className="mt-1.5 text-caption text-warning">
             Active until {formatBillingDate(xLinks.cancelsAt)}, then links will revert to your plan
             allowance.
           </p>
         ) : null}
         {exhausted && xLinks.nextSlotAt ? (
-          <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+          <p className="mt-1.5 text-caption text-warning">
             All {xLinks.limit} rolling {xLinks.windowDays}-day slots are used. Next slot opens{' '}
             {formatBillingDate(xLinks.nextSlotAt)}.
           </p>
-        ) : null}
-        {!canManage ? (
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Only workspace owners can manage billing add-ons.
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex shrink-0 flex-row items-center gap-2 sm:flex-col sm:items-end">
-        <Pill tone={pill.tone}>{pill.label}</Pill>
-        {canManage ? (
-          xLinks.status === 'canceling' && paid ? (
-            <Button
-              className="rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-              onClick={() => setEnableOpen(true)}
-              size="sm"
-              type="button"
-            >
-              Keep on
-            </Button>
-          ) : canTurnOff ? (
-            <Button
-              onClick={() => setDisableOpen(true)}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
-              Turn off
-            </Button>
-          ) : canAddMore ? (
-            <Button
-              className="rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
-              onClick={() => setEnableOpen(true)}
-              size="sm"
-              type="button"
-            >
-              {isIncluded ? 'Add +40/mo' : 'Turn on'}
-            </Button>
-          ) : null
         ) : null}
       </div>
 
@@ -232,6 +218,6 @@ export function XLinksAddonCard({
         open={disableOpen}
         title="Turn off Links in X posts?"
       />
-    </div>
+    </BillingCard>
   )
 }

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { CtaLink } from '@/components/platform-landing/CtaLink'
 import { CalendarIcon, CreditCardIcon, ReceiptIcon } from '@/components/platform-shell/icons'
-import { Pill } from '@/components/platform-ui'
+import { InlineError, LoadingValue, Pill } from '@/components/platform-ui'
 import { ConfirmDialog } from '@/components/settings/ConfirmDialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,7 @@ import {
   usd,
 } from '@/lib/billing/plans'
 import { getErrorMessage, requestJson } from '../settings-client'
+import { BillingCard } from './BillingCard'
 import {
   BILLING_STATUS,
   type BillingSubscription,
@@ -223,116 +224,27 @@ export function CurrentPlanCard({
         ? formatBillingDate(cycle.renewsAt)
         : null
 
+  const priceLine =
+    cycle?.priceLabel ??
+    (summary.plan === 'enterprise'
+      ? 'Contract pricing — see your agreement'
+      : subscriptionError
+        ? 'Subscription temporarily unavailable'
+        : 'No online subscription linked')
+
   return (
-    <div className="flex flex-col gap-5 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <CreditCardIcon className="shrink-0" size={15} />
-            <span>Current Plan</span>
-          </div>
-          <h2 className="mt-1.5 text-lg font-semibold tracking-tight text-foreground">
-            {PLAN_TITLES[summary.plan] ?? summary.plan}
-          </h2>
-          {summary.paid || isPaused ? (
-            <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
-              {cycle?.priceLabel ??
-                (subscriptionLoading
-                  ? 'Loading subscription…'
-                  : summary.plan === 'enterprise'
-                    ? 'Contract pricing — see your agreement'
-                    : subscriptionError
-                      ? 'Subscription temporarily unavailable'
-                      : 'No online subscription linked')}
-            </p>
-          ) : (
-            <p className="mt-1 text-xs text-muted-foreground">
-              You are on the Starter Free Sandbox. Upgrade to Founder Hub ($14/mo), Pro, or Business
-              by card, or contact sales for Enterprise.
-            </p>
-          )}
-        </div>
-        {summary.paid || isPaused ? <Pill tone={statusMeta.tone}>{statusMeta.label}</Pill> : null}
-      </div>
-
-      {summary.status === 'past_due' ? (
-        <Alert>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span>
-              The last payment failed. Update your payment method to keep your plan
-              {summary.graceUntil
-                ? ` after ${formatBillingDate(String(summary.graceUntil))}`
-                : ''}
-              .
-            </span>
-            {canManage ? (
-              <Button
-                disabled={portalBusy}
-                onClick={() => void openPaymentMethodPortal()}
-                size="sm"
-                type="button"
-              >
-                {portalBusy ? 'Opening…' : 'Update payment method'}
-              </Button>
-            ) : null}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {(summary.paid || isPaused) && cycle ? (
-        <div className="grid grid-cols-1 gap-4 border-t border-border/70 pt-4 sm:grid-cols-2">
-          <div className="flex items-start gap-2.5">
-            <CalendarIcon className="mt-0.5 shrink-0 text-muted-foreground" size={16} />
-            <div>
-              <p className="text-xs text-muted-foreground">{dateLabel}</p>
-              <p className="mt-0.5 text-sm font-medium text-foreground tabular-nums">
-                {dateValue ?? '—'}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <ReceiptIcon className="mt-0.5 shrink-0 text-muted-foreground" size={16} />
-            <div>
-              <p className="text-xs text-muted-foreground">Amount</p>
-              <p className="mt-0.5 text-sm font-medium text-foreground tabular-nums">
-                {cycle.amountLabel ?? '—'}
-              </p>
-              {summary.addons.xLinks.enabled ? (
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Plus {usd(summary.addons.xLinks.priceMonthlyUsd)}/month for Links in X posts
-                </p>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {(summary.paid || isPaused) && !cycle && subscriptionError ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-          <p className="text-xs text-muted-foreground">{subscriptionError}</p>
-          <Button
-            disabled={subscriptionLoading}
-            onClick={onRetrySubscription}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Retry subscription details
-          </Button>
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4">
-        {!summary.paid && !isPaused ? (
+    <BillingCard
+      footer={
+        !summary.paid && !isPaused ? (
           canManage ? (
             <CtaLink href="/pricing" label="Choose a plan" location="workspace_billing_choose" />
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Only workspace owners can choose or change the plan.
             </p>
           )
         ) : !canManage ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Only workspace owners can change, pause, or cancel the subscription.
           </p>
         ) : isSelfServe ? (
@@ -362,13 +274,108 @@ export function CurrentPlanCard({
             )}
           </>
         ) : (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {summary.plan === 'enterprise'
               ? 'Enterprise plans are managed through your account agreement.'
               : 'No online subscription is linked to this workspace.'}
           </p>
+        )
+      }
+      icon={CreditCardIcon}
+      status={
+        summary.paid || isPaused ? <Pill tone={statusMeta.tone}>{statusMeta.label}</Pill> : null
+      }
+      title="Current Plan"
+    >
+      <div className="min-w-0">
+        <p className="text-body font-medium text-foreground">
+          {PLAN_TITLES[summary.plan] ?? summary.plan}
+        </p>
+        {summary.paid || isPaused ? (
+          <div className="mt-1 text-ui text-muted-foreground tabular-nums">
+            {!cycle?.priceLabel && subscriptionLoading ? (
+              <LoadingValue label="Loading subscription…" />
+            ) : (
+              <p>{priceLine}</p>
+            )}
+          </div>
+        ) : (
+          <p className="mt-1 text-ui text-muted-foreground">
+            You are on the Starter Free Sandbox. Upgrade to Founder Hub ($14/mo), Pro, or Business
+            by card, or contact sales for Enterprise.
+          </p>
         )}
       </div>
+
+      {summary.status === 'past_due' ? (
+        <Alert>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              The last payment failed. Update your payment method to keep your plan
+              {summary.graceUntil
+                ? ` after ${formatBillingDate(String(summary.graceUntil))}`
+                : ''}
+              .
+            </span>
+            {canManage ? (
+              <Button
+                disabled={portalBusy}
+                onClick={() => void openPaymentMethodPortal()}
+                size="sm"
+                type="button"
+              >
+                {portalBusy ? 'Opening…' : 'Update payment method'}
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {(summary.paid || isPaused) && cycle ? (
+        <div className="grid grid-cols-1 gap-4 border-t border-divider pt-4 sm:grid-cols-2">
+          <div className="flex items-start gap-2.5">
+            <CalendarIcon className="mt-0.5 shrink-0 text-muted-foreground" size={16} />
+            <div>
+              <p className="text-caption text-muted-foreground">{dateLabel}</p>
+              <p className="mt-0.5 text-ui font-medium text-foreground tabular-nums">
+                {dateValue ?? '—'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <ReceiptIcon className="mt-0.5 shrink-0 text-muted-foreground" size={16} />
+            <div>
+              <p className="text-caption text-muted-foreground">Amount</p>
+              <p className="mt-0.5 text-ui font-medium text-foreground tabular-nums">
+                {cycle.amountLabel ?? '—'}
+              </p>
+              {summary.addons.xLinks.enabled ? (
+                <p className="mt-0.5 text-caption text-muted-foreground">
+                  Plus {usd(summary.addons.xLinks.priceMonthlyUsd)}/month for Links in X posts
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {(summary.paid || isPaused) && !cycle && subscriptionError ? (
+        <InlineError
+          action={
+            <Button
+              disabled={subscriptionLoading}
+              onClick={onRetrySubscription}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Retry subscription details
+            </Button>
+          }
+        >
+          {subscriptionError}
+        </InlineError>
+      ) : null}
 
       {/* Change Plan dialog */}
       <Dialog onOpenChange={(next) => !changingPlan && setChangePlanOpen(next)} open={changePlanOpen}>
@@ -426,7 +433,7 @@ export function CurrentPlanCard({
               </Select>
             </div>
             {changeError ? (
-              <p className="text-sm text-destructive" role="alert">
+              <p className="text-ui text-danger" role="alert">
                 {changeError}
               </p>
             ) : null}
@@ -547,6 +554,6 @@ export function CurrentPlanCard({
         open={reactivateOpen}
         title="Keep your subscription?"
       />
-    </div>
+    </BillingCard>
   )
 }

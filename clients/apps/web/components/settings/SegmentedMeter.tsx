@@ -34,9 +34,9 @@ export function SegmentedMeter({
 
   const toneClass =
     percent <= 5
-      ? 'bg-red-500 dark:bg-red-400'
+      ? 'bg-danger'
       : percent <= 20
-        ? 'bg-amber-500 dark:bg-amber-400'
+        ? 'bg-warning'
         : 'bg-foreground/75'
 
   return (

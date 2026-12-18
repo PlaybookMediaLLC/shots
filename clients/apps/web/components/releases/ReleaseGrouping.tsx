@@ -15,7 +15,7 @@ import {
   type SplitReleaseInput,
   type ReleaseQualification,
 } from 'screenshot-studio-backend-sdk'
-import { Section } from '@/components/platform-ui'
+import { RowsSkeleton, Section } from '@/components/platform-ui'
 import { RECENT_WORK_KEY } from '@/components/platform-hub/work'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -76,7 +76,7 @@ function GroupingHistory({
             Each change keeps its original releases, source references and human reason.
           </DialogDescription>
         </DialogHeader>
-        {history.isPending ? <p role="status">Loading release history…</p> : null}
+        {history.isPending ? <RowsSkeleton label="Loading release history…" /> : null}
         {history.isError ? (
           <div role="alert">
             <p>{settingsErrorMessage(history.error)}</p>
@@ -408,7 +408,7 @@ function GroupingDialog({
                     Search
                   </Button>
                 </form>
-                {releases.isPending ? <p role="status">Loading releases…</p> : null}
+                {releases.isPending ? <RowsSkeleton label="Loading releases…" /> : null}
                 {releases.isError ? (
                   <div role="alert">
                     <p>{settingsErrorMessage(releases.error)}</p>
@@ -480,7 +480,7 @@ function GroupingDialog({
                 <h3 className="font-medium">
                   {kind === 'merge' ? 'All sources that will move' : 'Choose sources to move'}
                 </h3>
-                {sources.isPending ? <p role="status">Loading source selection…</p> : null}
+                {sources.isPending ? <RowsSkeleton label="Loading source selection…" /> : null}
                 {sources.isError ? (
                   <div role="alert">
                     <p>{settingsErrorMessage(sources.error)}</p>

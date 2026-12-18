@@ -298,7 +298,9 @@ export function StoreGroupEditor({
               </div>
               {group.brandAssignment ? (
                 <Disclosure className="border-b p-3 text-xs">
-                  <DisclosureTrigger>Brand · linked to the set’s accepted version</DisclosureTrigger>
+                  <DisclosureTrigger>
+                    Brand · linked to the set’s accepted version
+                  </DisclosureTrigger>
                   <DisclosureContent>
                     {storeBrandOverrides(group).map((field) => (
                       <div className="mt-2 flex items-center gap-2" key={field.label}>
@@ -310,7 +312,9 @@ export function StoreGroupEditor({
                             onClick={() => {
                               flush()
                               const next = structuredClone(session.snapshot().document)
-                              const index = next.storeGroups.findIndex((item) => item.id === group.id)
+                              const index = next.storeGroups.findIndex(
+                                (item) => item.id === group.id
+                              )
                               next.storeGroups[index] = resetStoreBrandField(
                                 next.storeGroups[index]!,
                                 field
@@ -331,7 +335,10 @@ export function StoreGroupEditor({
                 </Disclosure>
               ) : null}
               {group.review.source || group.review.wording ? (
-                <div role="status" className="flex items-center gap-2 bg-amber-500/10 p-3 text-xs">
+                <div
+                  role="status"
+                  className="flex items-center gap-2 bg-warning-subtle p-3 text-xs"
+                >
                   <span className="flex-1">
                     Review linked screenshots, framing and any local wording before delivery.
                   </span>

@@ -163,7 +163,7 @@ function Accounts({ canManage, set }: { canManage: boolean; set: SocialSetRecord
                     className={
                       healthy
                         ? 'text-xs text-muted-foreground'
-                        : 'text-xs text-amber-700 dark:text-amber-300'
+                        : 'text-xs text-warning'
                     }
                   >
                     {HEALTH_GUIDANCE[account.health]}
@@ -349,7 +349,7 @@ function DangerZone({ permissions, set }: { permissions: SetPermissions; set: So
   const allowed = set.visibility === 'PRIVATE' ? set.isOwner : permissions.isAdmin
   const list = SETTINGS_SECTIONS.find((section) => section.id === 'social-sets')!
   return (
-    <Group className="ring-red-500/30">
+    <Group className="ring-danger/30">
       <MoveToWorkspace allowed={allowed} set={set} />
       <Row
         description="Its accounts are disabled so nothing more publishes through them, its drafts are archived, and its published posts keep their history. A set with queued or publishing posts cannot be deleted; cancel them first."
@@ -404,7 +404,7 @@ export function GeneralPage({
       <Group>
         <Ownership canManage={permissions.canManage} set={set} />
       </Group>
-      <h3 className="text-ui-lg font-medium text-red-700 dark:text-red-300">Danger zone</h3>
+      <h3 className="text-ui-lg font-medium text-danger">Danger zone</h3>
       <DangerZone permissions={permissions} set={set} />
     </div>
   )

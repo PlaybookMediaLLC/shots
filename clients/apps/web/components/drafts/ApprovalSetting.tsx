@@ -44,7 +44,7 @@ export function ApprovalSetting({ canManage }: { canManage: boolean }) {
         label="Approvals"
       >
         {settings.isError ? (
-          <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+          <p className="text-sm text-danger" role="alert">
             {settings.error.message}
           </p>
         ) : (

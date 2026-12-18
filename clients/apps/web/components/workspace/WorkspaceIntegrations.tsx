@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Group, Pill, PlanRequired, Row, Section } from '@/components/platform-ui'
+import { Group, LoadingValue, Pill, PlanRequired, Row, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
@@ -136,7 +136,7 @@ export function WorkspaceIntegrations({ canManage }: { canManage: boolean }) {
                     Try again
                   </Button>
                 ) : !status ? (
-                  <p className="text-sm text-muted-foreground">Loading…</p>
+                  <LoadingValue label="Loading…" />
                 ) : !status.ready ? (
                   <div className="grid gap-2">
                     <Pill tone="yellow">Requires setup</Pill>

@@ -353,7 +353,7 @@ function ConceptCard({
 
   return (
     <li
-      className="grid gap-4 rounded-2xl border border-border p-4 sm:grid-cols-[160px_minmax(0,1fr)]"
+      className="grid gap-4 rounded-card border border-border p-4 sm:grid-cols-[160px_minmax(0,1fr)]"
       data-testid="template-concept"
     >
       <div className="w-40 justify-self-center sm:justify-self-start">

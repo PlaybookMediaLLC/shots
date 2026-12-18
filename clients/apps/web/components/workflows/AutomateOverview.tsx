@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
-import { Group, Row, Section } from '@/components/platform-ui'
+import { Group, Row, RowsSkeleton, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
@@ -53,8 +53,8 @@ export function AutomateOverview({ canManage }: { canManage: boolean }) {
       </Alert>
     ) : (
       <div aria-label="Loading Automate" className="grid gap-3" role="status">
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-16 w-full rounded-card" />
+        <Skeleton className="h-16 w-full rounded-card" />
       </div>
     )
   }
@@ -146,7 +146,7 @@ export function AutomateOverview({ canManage }: { canManage: boolean }) {
       ) : (
         <Section title="Active automation">
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-4">
               <div>
                 <p className="text-xs text-muted-foreground">Workflows</p>
                 <p className="mt-1 text-base font-medium text-foreground">
@@ -157,7 +157,7 @@ export function AutomateOverview({ canManage }: { canManage: boolean }) {
                 Open<span className="sr-only"> Workflows</span>
               </ButtonLink>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-4">
               <div>
                 <p className="text-xs text-muted-foreground">Repositories</p>
                 <p className="mt-1 text-base font-medium text-foreground">
@@ -168,7 +168,7 @@ export function AutomateOverview({ canManage }: { canManage: boolean }) {
                 Open<span className="sr-only"> Repositories</span>
               </ButtonLink>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card p-4">
               <div>
                 <p className="text-xs text-muted-foreground">Workflow runs</p>
                 <p className="mt-1 text-base font-medium text-foreground">
@@ -212,7 +212,7 @@ export function AutomateOverview({ canManage }: { canManage: boolean }) {
               </AlertDescription>
             </Alert>
           ) : runs.isPending ? (
-            <p role="status">Loading workflow runs…</p>
+            <RowsSkeleton label="Loading workflow runs…" />
           ) : null}
           <Group>
             {recent.map((item) => (

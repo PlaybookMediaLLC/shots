@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LockKeyIcon } from '@phosphor-icons/react/dist/ssr/LockKey'
-import { EmptyState, Pill } from '@/components/platform-ui'
+import { EmptyState, Pill, RowsSkeleton } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { getErrorMessage } from '@/components/workspace/settings-client'
@@ -41,7 +41,7 @@ export function SignedInCapture({ canManage }: { canManage: boolean }) {
       </Alert>
     )
   }
-  if (!capture.data) return <p className="text-sm text-muted-foreground">Loading…</p>
+  if (!capture.data) return <RowsSkeleton label="Loading…" />
   const { available, connections, jobs, recipes } = capture.data
   const environments = environmentsQuery.data?.environments ?? []
   const sources = automation.data?.sources ?? []
@@ -53,10 +53,10 @@ export function SignedInCapture({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-8">
-      <div className="rounded-xl border bg-muted/20 p-4">
+      <div className="rounded-card border bg-muted/20 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-foreground">
+            <h2 className="text-ui-lg font-medium text-foreground">
               End-to-End Authenticated Capture Pipeline
             </h2>
             <p className="text-xs text-muted-foreground">

@@ -49,10 +49,18 @@ export function brandThemeCss(settings?: WhitelabelSettings | null): string | nu
     declarations.push(
       `--primary:${primary.data}`,
       `--primary-foreground:${foreground}`,
-      `--ring:${primary.data}`
+      `--ring:${primary.data}`,
+      // The console's accent tokens (app/globals.css), so links, focus,
+      // switches and the New action follow the brand in both themes.
+      `--brand:${primary.data}`,
+      `--brand-hover:color-mix(in srgb,${primary.data} 88%,#000)`,
+      `--brand-foreground:${foreground}`,
+      `--brand-text:${primary.data}`
     )
-    // The shell fills primary buttons with --foreground (platform-shell.css).
-    primaryButton = `:is([data-platform-shell],.platform-overlay) [data-slot='button'][data-variant='default']{background:${primary.data};color:${foreground}}`
+    // The shell fills primary buttons with --foreground (platform-shell.css),
+    // so branded buttons and button-styled triggers are recolored, hover too.
+    const button = `:is([data-platform-shell],.platform-overlay) :is([data-slot='button'],[data-slot$='-trigger'][data-variant])[data-variant='default']`
+    primaryButton = `${button}{background:${primary.data};color:${foreground}}${button}:not(:disabled):hover{background:color-mix(in srgb,${primary.data} 88%,#000)}`
   }
   const accent = colorSchema.safeParse(settings?.accentColor)
   if (accent.success) {

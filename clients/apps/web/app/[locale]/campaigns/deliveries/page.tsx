@@ -56,12 +56,12 @@ export default async function CampaignDeliveries({
         </nav>
         {campaign ? (
           <section className="space-y-4">
-            <h2 className="text-lg font-medium">{campaign.name}</h2>
+            <h2 className="text-body font-medium text-foreground">{campaign.name}</h2>
             {campaign.status === 'ARCHIVED' ? (
               <p className="text-sm text-muted-foreground">Archived campaign · Read only</p>
             ) : null}
             {campaign.posts.length ? (
-              <ul className="divide-y rounded-xl border">
+              <ul className="divide-y rounded-card border">
                 {campaign.posts.map((post) => (
                   <li className="space-y-2 p-4" key={post.id}>
                     <SidebarLink

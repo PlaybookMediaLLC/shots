@@ -8,7 +8,7 @@ import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { useUnsavedCampaignChanges } from '@/components/campaigns/useUnsavedCampaignChanges'
 import { RunButton } from '@/components/launch/RunButton'
-import { EmptyState } from '@/components/platform-ui'
+import { EmptyState, InlineError } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { citedSourceIds } from '@/lib/launch/citations'
 import {
@@ -200,22 +200,15 @@ export function SpecEditor({
         </p>
       ) : null}
 
-      {error ? (
-        <p
-          className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-          role="alert"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError>{error}</InlineError> : null}
 
       {editable && current.status === 'APPROVED' ? (
-        <p className="text-sm text-amber-700 dark:text-amber-300">
+        <p className="text-sm text-warning">
           Editing this approved spec creates a new draft version that needs approval again.
         </p>
       ) : null}
       {!isLatest ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-foreground/[0.03] px-4 py-3 text-sm text-foreground/80 ring-1 ring-foreground/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-foreground/[0.03] px-4 py-3 text-sm text-foreground/80 ring-1 ring-foreground/[0.08]">
           <span>You are viewing v{current.version}, an earlier version. It is read-only.</span>
           <Link className="font-medium text-foreground hover:underline" href={pathname}>
             View the latest
@@ -224,18 +217,14 @@ export function SpecEditor({
       ) : null}
 
       {flagged.length > 0 ? (
-        <div className="flex gap-3 rounded-xl bg-red-500/[0.06] px-4 py-3 ring-1 ring-red-500/25">
-          <Alert02Icon
-            aria-hidden
-            className="mt-0.5 shrink-0 text-red-700 dark:text-red-300"
-            size={16}
-          />
+        <div className="flex gap-3 rounded-card bg-danger/[0.06] px-4 py-3 ring-1 ring-danger/25">
+          <Alert02Icon aria-hidden className="mt-0.5 shrink-0 text-danger" size={16} />
           <div className="text-sm">
-            <p className="font-medium text-red-700 dark:text-red-200">
+            <p className="font-medium text-danger">
               {flagged.length === 1 ? '1 source reads' : `${flagged.length} sources read`} like
               instructions to an AI: {flagged.map((source) => source.id).join(', ')}
             </p>
-            <p className="mt-0.5 text-red-700/70 dark:text-red-200/70">
+            <p className="mt-0.5 text-danger/70">
               {flagged.length === 1
                 ? 'The draft treated it as evidence only. Check the claims that cite it before you approve.'
                 : 'The draft treated them as evidence only. Check the claims that cite them before you approve.'}

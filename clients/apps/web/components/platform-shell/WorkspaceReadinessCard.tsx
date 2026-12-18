@@ -89,13 +89,13 @@ export function WorkspaceReadinessCard({
   return (
     <div
       aria-label="Finish setting up workspace"
-      className="rounded-xl border border-border bg-card p-3"
+      className="rounded-card border border-border bg-card p-3"
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-foreground">Finish setting up</p>
         <Button
           aria-label="Dismiss setup checklist"
-          className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-surface-hover hover:text-foreground"
           onClick={dismiss}
           size={null}
           type="button"
@@ -115,7 +115,7 @@ export function WorkspaceReadinessCard({
             style={{ width: `${Math.max(8, percent)}%` }}
           />
         </div>
-        <span className="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-label text-muted-foreground tabular-nums">
           {completed} of {total}
         </span>
       </div>

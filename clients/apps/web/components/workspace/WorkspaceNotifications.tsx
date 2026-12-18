@@ -326,7 +326,7 @@ function SettingsForm({
       ) : null}
       {testDelivery ? <TestDeliveryStatus identity={identity} id={testDelivery} /> : null}
       {saved ? (
-        <p role="status" className="rounded-lg border border-emerald-500/30 p-4 text-sm">
+        <p role="status" className="rounded-lg border border-success/30 p-4 text-sm">
           {saved}
         </p>
       ) : null}

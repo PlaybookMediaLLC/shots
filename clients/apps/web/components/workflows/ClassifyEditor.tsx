@@ -30,10 +30,7 @@ export function ClassifyEditor({
     <div className="space-y-3">
       <p className="text-xs leading-5 text-muted-foreground">{WORKFLOW_CLASSIFY.description}</p>
       {availability.available ? null : (
-        <p
-          role="note"
-          className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300"
-        >
+        <p role="note" className="rounded-lg bg-warning/10 p-2 text-xs text-warning">
           Not executable yet: {availability.reason}
         </p>
       )}

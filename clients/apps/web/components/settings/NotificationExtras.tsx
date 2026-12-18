@@ -102,7 +102,7 @@ export function EmailSwitch({
         </p>
       ) : null}
       {status === 'error' ? (
-        <p className="px-5 pb-4 text-sm text-red-700 dark:text-red-300" role="alert">
+        <p className="px-5 pb-4 text-sm text-danger" role="alert">
           Your email settings could not be loaded. Reload the page to try again.
         </p>
       ) : null}
@@ -145,7 +145,7 @@ export function SocialSetNotifications({
           Profiles, and notifications for each, need Pro.
         </PlanRequired>
       ) : sets.isError ? (
-        <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {settingsErrorMessage(sets.error)}
         </p>
       ) : sets.data.items.length === 0 ? (

@@ -326,8 +326,8 @@ export function InlineReview({
           {CHANNEL_META[session.channel].label} · Preview only
         </span>
       </div>
-      <div className="flex w-fit flex-wrap items-center gap-1 rounded-xl border bg-background p-1 text-xs shadow-sm">
-        <span className="rounded-md bg-blue-500/10 px-2 py-1.5 font-medium text-blue-700 dark:text-blue-300">
+      <div className="flex w-fit flex-wrap items-center gap-1 rounded-card border bg-background p-1 text-xs shadow-sm">
+        <span className="rounded-md bg-info/10 px-2 py-1.5 font-medium text-info">
           {proposal.title}
         </span>
         {choices.length > 1 && (
@@ -357,9 +357,7 @@ export function InlineReview({
       ) : title ? (
         <>
           <del>{session.options?.youtube?.title}</del>
-          <ins className="text-emerald-700 dark:text-emerald-300">
-            {choice.options?.youtube?.title}
-          </ins>
+          <ins className="text-success">{choice.options?.youtube?.title}</ins>
         </>
       ) : (
         <>
@@ -393,11 +391,11 @@ export function InlineReview({
                   {changed && !thread ? (
                     <>
                       {before.slice(0, start)}
-                      <del className="bg-red-500/10 text-red-800 dark:text-red-300">
+                      <del className="bg-danger/10 text-danger">
                         <span className="sr-only">Removed </span>
                         {before.slice(start, before.length - end)}
                       </del>
-                      <ins className="bg-emerald-500/15 text-emerald-800 no-underline dark:text-emerald-300">
+                      <ins className="bg-success/15 text-success no-underline">
                         <span className="sr-only">Added </span>
                         {post.caption.slice(start, post.caption.length - end)}
                       </ins>

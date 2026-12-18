@@ -307,7 +307,7 @@ export function WorkspaceAiModelsSettings({
                                 <span>
                                   {tier.label} · {tier.modelName}
                                 </span>
-                                <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+                                <span className="text-label text-muted-foreground tabular-nums">
                                   {locked
                                     ? 'OpenRouter key required'
                                     : tier.requiresApiKey

@@ -92,7 +92,7 @@ export function ConnectAgentHub({
           {/* Active client panel: Markdown handoff + step-by-step setup */}
           <TabsContent className="flex flex-col gap-6" value={client.id}>
             {/* "Give this guide to <Agent>" callout box */}
-            <div className="flex flex-col gap-3 rounded-xl border border-border bg-foreground/[0.02] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-card border border-border bg-foreground/[0.02] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <p className="text-sm font-medium text-foreground">
                   Give this guide to {guideLabel}
@@ -132,7 +132,7 @@ export function ConnectAgentHub({
                   <li className="flex items-start gap-2.5" key={step}>
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-label font-semibold text-success"
                     >
                       {index + 1}
                     </span>
@@ -157,7 +157,7 @@ export function ConnectAgentHub({
                       Copy
                     </Button>
                   </div>
-                  <pre className="overflow-x-auto rounded-xl border border-border bg-foreground/[0.04] p-3.5 font-mono text-xs leading-relaxed text-foreground">
+                  <pre className="overflow-x-auto rounded-card border border-border bg-foreground/[0.04] p-3.5 font-mono text-xs leading-relaxed text-foreground">
                     <code>{snippet}</code>
                   </pre>
                 </div>
@@ -204,7 +204,7 @@ export function ConnectAgentHub({
 
               {client.fallback ? (
                 <Disclosure
-                  className="rounded-xl border border-border/70 bg-foreground/[0.015] px-4 py-3"
+                  className="rounded-card border border-border/70 bg-foreground/[0.015] px-4 py-3"
                   key={client.id}
                 >
                   <DisclosureTrigger className="text-xs font-medium text-foreground/85">
@@ -251,7 +251,7 @@ export function ConnectAgentHub({
                 </p>
               <div className="flex flex-wrap items-center gap-4">
                 <Link
-                  className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                  className="inline-flex items-center gap-1 font-medium text-success hover:underline"
                   href="/docs/agents"
                 >
                   Full setup guide and available tools

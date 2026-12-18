@@ -396,7 +396,7 @@ function DrainList({
       <Pill>{drain.provider}</Pill>
       <Pill tone={drain.enabled ? 'green' : 'gray'}>{drain.enabled ? 'active' : 'disabled'}</Pill>
       <Button
-        className="text-red-700 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+        className="text-danger hover:text-danger"
         disabled={isDeleting === drain.id}
         onClick={() => void onDelete(drain)}
         size="sm"

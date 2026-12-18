@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
-import { Group, Row } from '@/components/platform-ui'
+import { InlineError, RowsSkeleton } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useTRPC } from '@/lib/trpc/react'
 import { AnnualBillingBanner } from './billing/AnnualBillingBanner'
@@ -63,14 +63,10 @@ export function WorkspaceBilling({ canManage }: { canManage: boolean }) {
   }
 
   if (summary === null) {
-    return (
-      <Group>
-        <Row>
-          <p className="text-sm text-muted-foreground">
-            {summaryQuery.error ? getErrorMessage(summaryQuery.error) : 'Loading billing…'}
-          </p>
-        </Row>
-      </Group>
+    return summaryQuery.error ? (
+      <InlineError>{getErrorMessage(summaryQuery.error)}</InlineError>
+    ) : (
+      <RowsSkeleton label="Loading billing…" rows={3} />
     )
   }
 

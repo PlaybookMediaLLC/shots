@@ -126,7 +126,7 @@ function StatusDot({ health }: { health: SocialAccountHealth }) {
     health === 'connected'
       ? ['bg-[var(--success,#047857)]', 'Active']
       : needsReconnect(health)
-        ? ['bg-amber-500', 'Needs reconnect']
+        ? ['bg-warning', 'Needs reconnect']
         : ['bg-[var(--danger,#b91c1c)]', 'Disconnected']
   return (
     <span className="flex items-center gap-1">

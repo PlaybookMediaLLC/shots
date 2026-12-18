@@ -14,6 +14,7 @@ import { CHANNEL_META, ChannelIcon } from '@/components/drafts/channel-meta'
 import { openBrandSettings } from '@/components/drafts/DraftSettingsDrawer'
 import { useHydrated } from '@/components/drafts/local-time'
 import { ProductTourButton } from '@/components/platform-shell/ProductTour'
+import { InlineError } from '@/components/platform-ui'
 import { SidebarLink as Link } from '@/components/platform-shell/SidebarLink'
 import { ConnectionLauncher } from '@/components/social-connections/ConnectionLauncher'
 import { Badge } from '@/components/ui/badge'
@@ -185,7 +186,7 @@ export function AudienceOnboardingCard({
   return (
     <section
       aria-label="Get started publishing"
-      className="mt-4 flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+      className="mt-4 flex flex-col gap-4 rounded-card border border-border bg-card p-4 sm:p-5"
       data-testid="audience-onboarding-banner"
     >
       <div className="flex items-start justify-between gap-3">
@@ -438,7 +439,7 @@ export function PostsWorkspace() {
       {/* Header: title, profile switcher, and primary actions */}
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <h1 className="text-heading font-medium text-foreground">Posts</h1>
+          <h1 className="text-heading text-foreground">Posts</h1>
           <div className="min-w-0 max-w-full" data-tour-id="write-brand">
             <SocialSetSwitcher className="w-auto max-w-[min(100%,20rem)] overflow-hidden sm:max-w-sm" />
           </div>
@@ -525,7 +526,7 @@ export function PostsWorkspace() {
                 {item.tab === 'failed' && data.failedCount > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="rounded-full bg-red-500/12 px-1.5 py-0.5 text-[0.6875rem] leading-none font-semibold text-red-700 tabular-nums dark:text-red-300"
+                    className="rounded-full bg-danger/12 px-1.5 py-0.5 text-label leading-none font-semibold text-danger tabular-nums"
                     data-testid="failed-count"
                   >
                     {data.failedCount}
@@ -534,7 +535,7 @@ export function PostsWorkspace() {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'rounded-full px-1.5 py-0.5 text-[0.6875rem] leading-none font-medium tabular-nums',
+                      'rounded-full px-1.5 py-0.5 text-label leading-none font-medium tabular-nums',
                       active
                         ? 'bg-foreground/[0.08] text-foreground'
                         : 'bg-foreground/[0.05] text-muted-foreground'
@@ -562,7 +563,7 @@ export function PostsWorkspace() {
         {tab === 'drafts' && queuedInList > 0 ? (
           <Button
             aria-pressed={hideQueued}
-            className={cn(hideQueued && 'border-sky-400/50 text-sky-700 dark:text-sky-200')}
+            className={cn(hideQueued && 'border-info/50 text-info')}
             onClick={() => setHideQueued((current) => !current)}
             size="sm"
             type="button"
@@ -667,8 +668,8 @@ export function PostsWorkspace() {
 
       {/* Contextual banners for Failed and Scheduled tabs */}
       {tab === 'failed' && canPublish && data.library.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/25 bg-red-500/[0.05] px-4 py-2.5 text-caption">
-          <span className="text-red-700 dark:text-red-300">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/25 bg-danger/5 px-4 py-2.5 text-caption">
+          <span className="text-danger">
             {failedTotal} {failedTotal === 1 ? 'post needs' : 'posts need'} attention before going
             live.
           </span>
@@ -710,13 +711,13 @@ export function PostsWorkspace() {
         role="tabpanel"
       >
         {tab === 'queue' ? (
-          <div className="rounded-xl border border-border bg-card pb-2">
+          <div className="rounded-card border border-border bg-card pb-2">
             <QueueList />
           </div>
         ) : libraryPending ? (
           <div
             aria-busy="true"
-            className="grid gap-2.5 rounded-xl border border-border bg-card p-4"
+            className="grid gap-2.5 rounded-card border border-border bg-card p-4"
             role="status"
           >
             <span className="sr-only">Loading posts</span>
@@ -725,23 +726,17 @@ export function PostsWorkspace() {
             ))}
           </div>
         ) : libraryError ? (
-          <div
-            className="flex flex-col items-center justify-center rounded-xl border border-border bg-card px-6 py-12 text-center"
-            role="alert"
+          <InlineError
+            action={
+              <Button onClick={retryLibrary} size="sm" type="button" variant="outline">
+                Try again
+              </Button>
+            }
           >
-            <p className="max-w-md text-ui text-red-700 dark:text-red-300">{libraryError}</p>
-            <Button
-              className="mt-4"
-              onClick={retryLibrary}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
-              Try again
-            </Button>
-          </div>
+            {libraryError}
+          </InlineError>
         ) : shownLibrary.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card px-6 py-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-card border border-border bg-card px-6 py-12 text-center">
             <p className="max-w-md text-ui text-muted-foreground">
               {filtered
                 ? 'Nothing matches these filters.'
@@ -803,8 +798,8 @@ export function PostsWorkspace() {
                 return (
                   <article
                     className={cn(
-                      'group/row flex flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20',
-                      isSelected && 'border-sky-400/60 bg-sky-400/[0.04]'
+                      'group/row flex flex-col rounded-card border border-border bg-card p-4 transition-colors hover:border-foreground/20',
+                      isSelected && 'border-info/60 bg-info/4'
                     )}
                     data-selecting={selected.length > 0 || undefined}
                     data-testid="draft-row"
@@ -822,7 +817,7 @@ export function PostsWorkspace() {
                         {shown.pinned ? (
                           <PushPinIcon
                             aria-label="Pinned"
-                            className="size-3.5 shrink-0 text-sky-700 dark:text-sky-300"
+                            className="size-3.5 shrink-0 text-info"
                             role="img"
                           />
                         ) : null}
@@ -881,7 +876,7 @@ export function PostsWorkspace() {
                         {tab === 'posted' && draft.publishedPosts > 0 ? (
                           <Button
                             aria-expanded={showingLinks}
-                            className="h-6 px-1.5 text-[0.6875rem] text-sky-700 underline dark:text-sky-300"
+                            className="h-6 px-1.5 text-label text-info underline"
                             onClick={() =>
                               setExpandedLinks((curr) => ({ ...curr, [draft.id]: !curr[draft.id] }))
                             }
@@ -930,7 +925,7 @@ export function PostsWorkspace() {
             </div>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-hidden rounded-card border border-border bg-card">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -970,7 +965,7 @@ export function PostsWorkspace() {
                     <TableRow
                       className={cn(
                         'group/row [&>td]:align-top',
-                        isSelected && 'bg-sky-400/[0.06] hover:bg-sky-400/[0.08]'
+                        isSelected && 'bg-info/6 hover:bg-info/8'
                       )}
                       data-selecting={selected.length > 0 || undefined}
                       data-testid="draft-row"
@@ -1002,7 +997,7 @@ export function PostsWorkspace() {
                             {shown.pinned ? (
                               <PushPinIcon
                                 aria-label="Pinned"
-                                className="mt-0.5 size-3.5 shrink-0 text-sky-700 dark:text-sky-300"
+                                className="mt-0.5 size-3.5 shrink-0 text-info"
                                 role="img"
                               />
                             ) : null}
@@ -1043,7 +1038,7 @@ export function PostsWorkspace() {
                         {tab === 'posted' && draft.publishedPosts > 0 ? (
                           <Button
                             aria-expanded={showingLinks}
-                            className="mt-1.5 h-6 px-0 text-[0.6875rem] text-sky-700 underline dark:text-sky-300"
+                            className="mt-1.5 h-6 px-0 text-label text-info underline"
                             onClick={() =>
                               setExpandedLinks((curr) => ({ ...curr, [draft.id]: !curr[draft.id] }))
                             }

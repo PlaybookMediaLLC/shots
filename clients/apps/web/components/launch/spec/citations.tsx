@@ -29,7 +29,7 @@ const STATUS: Record<SpecSource['status'], { label: string; tone: PillTone }> = 
 }
 
 const chipClass =
-  'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 font-mono text-[0.6875rem] leading-none font-medium ring-1 ring-inset'
+  'inline-flex h-5 shrink-0 items-center rounded-md px-1.5 font-mono text-label leading-none font-medium ring-1 ring-inset'
 
 /** A reference chip ([S1], [G2]) that opens a popover with what it points at. */
 export function ChipPopover({
@@ -54,7 +54,7 @@ export function ChipPopover({
           chipClass,
           'cursor-pointer align-[1px] transition-colors outline-none focus-visible:ring-foreground/50',
           tone === 'red'
-            ? 'bg-red-500/10 text-red-700 dark:text-red-300 ring-red-500/25 hover:bg-red-500/20'
+            ? 'bg-danger/10 text-danger ring-danger/25 hover:bg-danger/20'
             : 'bg-foreground/[0.04] text-foreground/65 ring-foreground/[0.1] hover:bg-foreground/[0.08] hover:text-foreground',
           className
         )}
@@ -63,7 +63,7 @@ export function ChipPopover({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-80 space-y-2.5 rounded-xl border-foreground/[0.08] bg-secondary p-4 text-sm text-foreground/80"
+        className="w-80 space-y-2.5 rounded-card border-foreground/[0.08] bg-secondary p-4 text-sm text-foreground/80"
       >
         {children}
       </PopoverContent>
@@ -93,12 +93,12 @@ function FlagNote({ flags }: { flags: string[] }) {
     ),
   ]
   return (
-    <div className="rounded-lg bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-700 dark:text-red-200 ring-1 ring-red-500/20 ring-inset">
-      <p className="flex items-center gap-1.5 font-medium text-red-700 dark:text-red-300">
+    <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs leading-5 text-danger ring-1 ring-danger/20 ring-inset">
+      <p className="flex items-center gap-1.5 font-medium text-danger">
         <Alert02Icon aria-hidden size={14} />
         Possible prompt injection
       </p>
-      <p className="mt-1 text-red-700/80 dark:text-red-200/80">
+      <p className="mt-1 text-danger/80">
         This text reads like instructions to an AI. The draft was told to treat it as evidence only.
       </p>
       {reasons.length > 0 ? (
@@ -227,14 +227,14 @@ export function SourceList({
           </li>
           {sources.map((source) => (
             <li
-              className={cn('flex gap-2.5 px-4 py-3.5', source.flagged && 'bg-red-500/[0.04]')}
+              className={cn('flex gap-2.5 px-4 py-3.5', source.flagged && 'bg-danger/[0.04]')}
               key={source.id}
             >
               <span
                 className={cn(
                   chipClass,
                   source.flagged
-                    ? 'bg-red-500/10 text-red-700 dark:text-red-300 ring-red-500/25'
+                    ? 'bg-danger/10 text-danger ring-danger/25'
                     : 'bg-foreground/[0.04] text-foreground/65 ring-foreground/[0.1]'
                 )}
               >

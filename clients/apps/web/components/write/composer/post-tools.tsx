@@ -1,7 +1,13 @@
 'use client'
 
 import * as React from 'react'
-import { CloseIcon, GroupIcon, InfoIcon, PollIcon, PublicIcon } from '@/components/platform-shell/icons'
+import {
+  CloseIcon,
+  GroupIcon,
+  InfoIcon,
+  PollIcon,
+  PublicIcon,
+} from '@/components/platform-shell/icons'
 import { useEditorRef } from '@shots/platejs-editor/platejs/react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -149,7 +155,9 @@ function AudienceTools({
   const applyToAll = () =>
     asUndoStep(editor, () => {
       for (let post = 1; post <= count; post += 1) {
-        setPostSettings(editor, post, { replySettings: replies === 'everyone' ? undefined : replies })
+        setPostSettings(editor, post, {
+          replySettings: replies === 'everyone' ? undefined : replies,
+        })
       }
     })
   const [open, setOpen] = useRequestedOpen(number, 'audience')
@@ -161,7 +169,7 @@ function AudienceTools({
           className={cn(
             'flex size-8 items-center justify-center rounded-md hover:bg-accent',
             replies !== 'everyone' || labelled
-              ? 'text-sky-700 dark:text-sky-300'
+              ? 'text-info'
               : 'text-muted-foreground hover:text-foreground'
           )}
           size={null}
@@ -301,7 +309,7 @@ function PollTool({
           aria-label={poll ? 'Edit the poll' : 'Add a poll'}
           className={cn(
             'flex size-8 items-center justify-center rounded-md hover:bg-accent',
-            poll ? 'text-sky-700 dark:text-sky-300' : 'text-muted-foreground hover:text-foreground'
+            poll ? 'text-info' : 'text-muted-foreground hover:text-foreground'
           )}
           size={null}
           title={poll ? 'Edit poll' : 'Add poll'}
@@ -516,14 +524,14 @@ export function PollEditor({
       {problems.length > 0 ? (
         <ul className="grid gap-0.5" role="alert">
           {problems.map((problem) => (
-            <li className="text-xs text-amber-700 dark:text-amber-300" key={problem}>
+            <li className="text-xs text-warning" key={problem}>
               {problem}
             </li>
           ))}
         </ul>
       ) : null}
       <Button
-        className="justify-self-start text-red-700 dark:text-red-300"
+        className="justify-self-start text-danger"
         onClick={() => onChange(null)}
         size="sm"
         type="button"

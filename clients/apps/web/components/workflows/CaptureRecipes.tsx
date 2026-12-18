@@ -445,7 +445,7 @@ function RecipeForm({
       </div>
 
       <form
-        className="space-y-4 rounded-lg border p-5"
+        className="space-y-4 rounded-card border p-5"
         onSubmit={(event) => {
           event.preventDefault()
           void submit()

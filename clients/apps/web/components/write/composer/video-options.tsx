@@ -442,7 +442,7 @@ export function VideoOptions({
     return (
       <div
         data-option-rows
-        className="grid w-full divide-y divide-[var(--divider,var(--border))] text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
+        className="grid w-full divide-y divide-divider text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
       >
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center justify-between gap-1">
@@ -505,7 +505,7 @@ export function VideoOptions({
           </Select>
         </div>
         {value.privacy === 'private' ? (
-          <p className="text-amber-700 dark:text-amber-300" data-testid="private-warning">
+          <p className="text-warning" data-testid="private-warning">
             Only you can watch a private video. Choose Public or Unlisted to share it.
           </p>
         ) : null}
@@ -524,7 +524,7 @@ export function VideoOptions({
   return (
     <div
       data-option-rows
-      className="grid w-full divide-y divide-[var(--divider,var(--border))] text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
+      className="grid w-full divide-y divide-divider text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
     >
       <p>
         {creator
@@ -618,7 +618,7 @@ function TikTokDirectPost({
         </Select>
       </div>
       {value.privacy === 'SELF_ONLY' ? (
-        <p className="text-amber-700 dark:text-amber-300" data-testid="private-warning">
+        <p className="text-warning" data-testid="private-warning">
           Only you will see this post on TikTok. Choose another audience to share it.
         </p>
       ) : null}

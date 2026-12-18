@@ -434,7 +434,7 @@ export function WorkspaceAssets({
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, index) => (
             <li
-              className="aspect-[16/12] animate-pulse rounded-xl bg-foreground/[0.03] ring-1 ring-foreground/[0.06]"
+              className="aspect-[16/12] animate-pulse rounded-card bg-foreground/[0.03] ring-1 ring-foreground/[0.06]"
               key={index}
             />
           ))}
@@ -466,7 +466,7 @@ export function WorkspaceAssets({
               asset.fileName || `${describeType(asset.mediaType)} ${asset.id.slice(0, 8)}`
             return (
               <li
-                className="group relative overflow-hidden rounded-xl bg-foreground/[0.02] ring-1 ring-foreground/[0.08] transition hover:ring-foreground/[0.16]"
+                className="group relative overflow-hidden rounded-card bg-foreground/[0.02] ring-1 ring-foreground/[0.08] transition hover:ring-foreground/[0.16]"
                 key={asset.id}
               >
                 {postable ? (
@@ -593,8 +593,8 @@ export function WorkspaceAssets({
                   </DropdownMenu>
                 </div>
                 {isConfirmingDelete ? (
-                  <div className="flex items-center justify-between gap-2 border-t border-foreground/[0.06] bg-red-500/[0.06] px-4 py-2.5 text-sm">
-                    <span className="text-red-700 dark:text-red-300">Delete this asset?</span>
+                  <div className="flex items-center justify-between gap-2 border-t border-foreground/[0.06] bg-danger-subtle px-4 py-2.5 text-sm">
+                    <span className="text-danger">Delete this asset?</span>
                     <span className="flex gap-1.5">
                       <Button
                         onClick={() => setConfirmingDeleteId(null)}

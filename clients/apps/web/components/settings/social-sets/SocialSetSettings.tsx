@@ -57,7 +57,7 @@ export function SocialSetSettings({
     const missing = query.error instanceof SettingsRequestError && query.error.status === 404
     return (
       <div className="grid gap-3" role="alert">
-        <p className="text-sm text-red-700 dark:text-red-300">
+        <p className="text-sm text-danger">
           {missing ? 'This profile does not exist, or it is private to someone else.' : settingsErrorMessage(query.error)}
         </p>
         <Link className="text-sm underline" href={settingsHref(list)}>

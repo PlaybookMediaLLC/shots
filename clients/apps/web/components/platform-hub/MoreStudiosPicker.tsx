@@ -17,7 +17,9 @@ const SECONDARY_STUDIOS: readonly {
   {
     description: 'App Store & Google Play device listing sets.',
     href: STORE_SCREENSHOTS.href,
-    label: CREATE_TOOLS.find((t) => t.create === STORE_SCREENSHOTS.href)?.label ?? STORE_SCREENSHOTS.label,
+    label:
+      CREATE_TOOLS.find((t) => t.create === STORE_SCREENSHOTS.href)?.label ??
+      STORE_SCREENSHOTS.label,
   },
   {
     description: 'Multi-artboard layouts with live collaboration.',
@@ -78,7 +80,7 @@ export function MoreStudiosPicker({ gated }: { gated: (href: string) => string }
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-foreground">More studios &amp; tools</p>
-              <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">
+              <p className="mt-0.5 text-label text-muted-foreground">
                 Screenshot Studio is your default on drop or paste. Pick a specialized studio or
                 quick utility below.
               </p>
@@ -86,7 +88,7 @@ export function MoreStudiosPicker({ gated }: { gated: (href: string) => string }
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-label font-semibold uppercase tracking-wider text-muted-foreground">
               Specialized studios
             </p>
             <div className="grid gap-1.5 sm:grid-cols-2">
@@ -104,7 +106,7 @@ export function MoreStudiosPicker({ gated }: { gated: (href: string) => string }
                       className="size-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
                     />
                   </span>
-                  <span className="text-[0.6875rem] leading-snug text-muted-foreground">
+                  <span className="text-label leading-snug text-muted-foreground">
                     {studio.description}
                   </span>
                 </SidebarLink>
@@ -113,7 +115,7 @@ export function MoreStudiosPicker({ gated }: { gated: (href: string) => string }
           </div>
 
           <div className="space-y-1.5 border-t border-border pt-3">
-            <p className="text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-label font-semibold uppercase tracking-wider text-muted-foreground">
               Quick utilities (browser-only)
             </p>
             <div className="flex flex-wrap gap-1.5">

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Group, Pill, Row, Section } from '@/components/platform-ui'
+import { Group, LoadingValue, Pill, Row, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -66,7 +66,7 @@ export function SenjaKey({ canManage }: { canManage: boolean }) {
                 Try again
               </Button>
             ) : (
-              <p className="text-sm text-muted-foreground">Loading…</p>
+              <LoadingValue label="Loading…" />
             )
           ) : (
             <div className="grid w-full gap-3">

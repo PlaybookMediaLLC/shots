@@ -126,7 +126,7 @@ export function SettingsReferrals() {
             </div>
           ) : null}
 
-          <div className="grid w-full min-w-0 divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-[14.4px] border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="grid w-full min-w-0 divide-y divide-divider overflow-hidden rounded-card border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <div className="px-5 py-4">
               <p className="text-caption text-muted-foreground">Accepted invites</p>
               <p className="mt-1 text-xl font-medium text-foreground tabular-nums">

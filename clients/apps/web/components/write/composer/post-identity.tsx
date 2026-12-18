@@ -104,11 +104,7 @@ export function PostCount({
 }) {
   const ratio = length / limit
   const tone =
-    ratio > 1
-      ? 'text-destructive'
-      : ratio >= 0.9
-        ? 'text-amber-600 dark:text-amber-400'
-        : 'text-muted-foreground'
+    ratio > 1 ? 'text-destructive' : ratio >= 0.9 ? 'text-warning' : 'text-muted-foreground'
   const overStandard = standard !== undefined && length > standard
   return (
     <span
@@ -133,7 +129,7 @@ export function PostCount({
       </span>
       {standard !== undefined ? (
         <span
-          className={cn(overStandard ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground')}
+          className={cn(overStandard ? 'text-warning' : 'text-muted-foreground')}
           data-testid={`post-standard-length-${number}`}
         >
           ({standard} for a standard account)
@@ -143,4 +139,3 @@ export function PostCount({
     </span>
   )
 }
-

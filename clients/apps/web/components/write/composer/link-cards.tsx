@@ -14,7 +14,13 @@ import { cn } from '@/lib/utils'
 import { linkPreviewSchema, type DraftChannel, type LinkPreview } from '@/lib/write/document'
 
 /** Platforms whose posts show no link card, where looking one up would mislead. */
-export const NO_LINK_CARDS: readonly DraftChannel[] = ['instagram', 'tiktok', 'youtube', 'pinterest', 'gmb']
+export const NO_LINK_CARDS: readonly DraftChannel[] = [
+  'instagram',
+  'tiktok',
+  'youtube',
+  'pinterest',
+  'gmb',
+]
 
 /** HTTPS links in the visible platform version, in document order. */
 export function previewLinks(text: string): string[] {
@@ -56,12 +62,7 @@ export function LinkPreviewCard({ card }: { card: LinkPreview }) {
 /** The automatic check's answer under a link: its errors, or why the page could not be read. */
 function LinkCheckResult({ problem, url }: { problem: string; url: string }) {
   return (
-    <p
-      role="status"
-      className={
-        problem ? 'text-xs text-amber-700 dark:text-amber-300' : 'text-xs text-muted-foreground'
-      }
-    >
+    <p role="status" className={problem ? 'text-xs text-warning' : 'text-xs text-muted-foreground'}>
       Link check: {problem || 'no problems found.'}{' '}
       <Button asChild className="h-auto p-0 text-xs" size={null} variant="link">
         <a
@@ -176,7 +177,10 @@ export function LinkCards({
   if (!links.length) return null
   if (noCards)
     return (
-      <p className={cn('my-2 text-xs text-muted-foreground', POST_COLUMN)} data-testid="no-link-cards">
+      <p
+        className={cn('my-2 text-xs text-muted-foreground', POST_COLUMN)}
+        data-testid="no-link-cards"
+      >
         {channel === 'youtube'
           ? 'YouTube shows links in the description as plain links, with no preview card.'
           : `Links in ${channel === 'tiktok' ? 'TikTok' : 'Instagram'} captions are not clickable.`}

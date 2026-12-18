@@ -62,7 +62,7 @@ const httpsUrlSchema = z.url({ protocol: /^https$/ }).refine((value) => {
 
 function SecretNotice({ onDone, secret }: { onDone: () => void; secret: string }) {
   return (
-    <div className="grid gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4" role="status">
+    <div className="grid gap-2 rounded-card border border-warning/30 bg-warning/5 p-4" role="status">
       <p className="text-ui-lg font-medium text-foreground">Copy this signing secret now. It is not shown again.</p>
       <code className="break-all rounded bg-foreground/[0.06] px-2 py-1 text-xs">{secret}</code>
       <div className="flex gap-2">
@@ -113,7 +113,7 @@ function AddWebhook({ onCreated }: { onCreated: (secret: string) => void }) {
   }
   return (
     <form
-      className="grid gap-4 rounded-xl border border-border p-4"
+      className="grid gap-4 rounded-card border border-border p-4"
       onSubmit={async (event) => {
         event.preventDefault()
         if (!valid) return
@@ -201,7 +201,7 @@ function Deliveries({ webhook }: { webhook: Webhook }) {
   const items = deliveries.data?.items ?? []
   return (
     <div className="grid gap-2">
-      {deliveries.isError ? <p className="text-sm text-red-700 dark:text-red-300">{settingsErrorMessage(deliveries.error)}</p> : null}
+      {deliveries.isError ? <p className="text-sm text-danger">{settingsErrorMessage(deliveries.error)}</p> : null}
       {items.length === 0 && !deliveries.isPending ? <p className="text-sm text-muted-foreground">No deliveries yet.</p> : null}
       {items.length > 0 ? (
         <div className="overflow-x-auto">
@@ -422,7 +422,7 @@ function QuickWebhookForm({ onCreated }: { onCreated: (secret: string) => void }
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-border bg-foreground/[0.015] p-4"
+      className="flex flex-col gap-3 rounded-card border border-border bg-foreground/[0.015] p-4"
       onSubmit={(event) => void handleSave(event)}
     >
       <div className="space-y-1">
@@ -490,7 +490,7 @@ export function WebhookSettings({
           {planRequired ? (
             <PlanRequired from={returnFrom}>Outbound webhooks need Pro.</PlanRequired>
           ) : webhooks.isError ? (
-            <p className="text-sm text-red-700 dark:text-red-300" role="alert">
+            <p className="text-sm text-danger" role="alert">
               {unavailable
                 ? 'Webhooks are unavailable. Contact your administrator to enable them.'
                 : settingsErrorMessage(webhooks.error)}
@@ -512,7 +512,7 @@ export function WebhookSettings({
             )
           ) : null}
           {unavailable || planRequired ? null : <AddWebhook onCreated={setSecret} />}
-          <Disclosure className="rounded-xl border border-border p-4 text-sm">
+          <Disclosure className="rounded-card border border-border p-4 text-sm">
             <DisclosureTrigger className="font-medium text-foreground">Verify a delivery</DisclosureTrigger>
             <DisclosureContent>
               <div className="mt-3 grid gap-2 text-muted-foreground">

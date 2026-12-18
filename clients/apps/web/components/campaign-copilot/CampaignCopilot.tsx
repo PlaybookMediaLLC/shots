@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
-import { Pill, type PillTone } from '@/components/platform-ui'
+import { InlineError, Pill, type PillTone } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -118,7 +118,7 @@ function RunTrace({
   return (
     <section
       aria-label="Agent steps"
-      className="rounded-xl bg-foreground/[0.02] px-3 py-2 ring-1 ring-foreground/[0.06]"
+      className="rounded-card bg-foreground/[0.02] px-3 py-2 ring-1 ring-foreground/[0.06]"
     >
       <div className="flex items-center justify-between gap-3 py-1">
         <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -167,7 +167,7 @@ function MessageBubble({
         <span className="text-xs text-muted-foreground">One question</span>
       ) : null}
       {isOpenUi ? (
-        <div className="w-full rounded-xl bg-foreground/[0.02] p-2.5 text-sm text-foreground ring-1 ring-foreground/[0.06]">
+        <div className="w-full rounded-card bg-foreground/[0.02] p-2.5 text-sm text-foreground ring-1 ring-foreground/[0.06]">
           <OpenUiMessage
             isStreaming={false}
             onFollowUp={onFollowUp}
@@ -180,7 +180,7 @@ function MessageBubble({
       ) : (
         <p
           className={cn(
-            'max-w-[90%] rounded-xl px-3 py-2 text-sm break-words whitespace-pre-wrap',
+            'max-w-[90%] rounded-card px-3 py-2 text-sm break-words whitespace-pre-wrap',
             user
               ? 'bg-foreground/[0.08] text-foreground'
               : 'bg-foreground/[0.02] text-foreground ring-1 ring-foreground/[0.06]'
@@ -365,14 +365,7 @@ export function CampaignCopilot({
           )}
         </div>
         <div className="flex flex-col gap-2 border-t border-foreground/[0.07] p-4">
-          {error ? (
-            <p
-              className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-              role="alert"
-            >
-              {error}
-            </p>
-          ) : null}
+          {error ? <InlineError>{error}</InlineError> : null}
           {aiEnabled ? (
             <form className="flex flex-col gap-2" onSubmit={submit}>
               <Label className="sr-only" htmlFor="campaign-copilot-message">

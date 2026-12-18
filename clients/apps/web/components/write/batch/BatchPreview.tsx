@@ -135,7 +135,8 @@ export function BatchPreviewSheet({
           }
         }}
         onOpenAutoFocus={() => {
-          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          opener.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null
         }}
       >
         <SheetHeader className="border-b border-border pe-14">
@@ -189,8 +190,11 @@ export function BatchPreviewSheet({
           </SheetDescription>
         </SheetHeader>
         {item && mode === 'feed' ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" data-testid="batch-feed">
-            <p className="rounded-md border border-dashed border-input px-2 py-1 text-center text-[0.6875rem] text-muted-foreground">
+          <div
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+            data-testid="batch-feed"
+          >
+            <p className="rounded-md border border-dashed border-input px-2 py-1 text-center text-label text-muted-foreground">
               Preview — not published
             </p>
             {feedChannel ? (
@@ -215,11 +219,11 @@ export function BatchPreviewSheet({
             ) : null}
             {feed.refused ? (
               <p className="text-label text-destructive">
-                {feed.refused} post{feed.refused === 1 ? '' : 's'} cannot be shown. Open them one
-                by one to see why.
+                {feed.refused} post{feed.refused === 1 ? '' : 's'} cannot be shown. Open them one by
+                one to see why.
               </p>
             ) : null}
-            <p className="text-[0.6875rem] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               Files still uploading show once uploaded. Cutoffs vary by app and device.
             </p>
           </div>

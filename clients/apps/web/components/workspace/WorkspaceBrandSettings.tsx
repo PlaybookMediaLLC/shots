@@ -233,13 +233,13 @@ export function WorkspaceBrandSettings({ canManage }: WorkspaceBrandSettingsProp
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_280px]">
         <section
           aria-label="Brand preview"
-          className="grid gap-3 rounded-2xl border border-border p-5 xl:sticky xl:top-6 xl:order-last"
+          className="grid gap-3 rounded-card border border-border p-5 xl:sticky xl:top-6 xl:order-last"
         >
           <p className="text-xs font-medium text-muted-foreground">
             Live sample · your copy and visual style
           </p>
           <div
-            className="rounded-xl border p-6"
+            className="rounded-card border p-6"
             style={{
               background: previewColors.background,
               color: previewColors.text,
@@ -372,7 +372,7 @@ export function WorkspaceBrandSettings({ canManage }: WorkspaceBrandSettingsProp
                         ))}
                       </div>
                       {contrast !== null && contrast < MIN_TEXT_CONTRAST ? (
-                        <p className="text-sm text-amber-700 dark:text-amber-400" role="status">
+                        <p className="text-sm text-warning" role="status">
                           Text on background contrast is {contrast.toFixed(1)}:1. Body text needs at
                           least {MIN_TEXT_CONTRAST}:1 to stay readable.
                         </p>
@@ -439,7 +439,7 @@ export function WorkspaceBrandSettings({ canManage }: WorkspaceBrandSettingsProp
                     {notice}
                   </p>
                 ) : null}
-                <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3 shadow-sm">
+                <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-card border border-border bg-background p-3 shadow-sm">
                   <p className="mr-auto text-sm" role="status">
                     {visualDirty ? 'Unsaved changes' : notice || 'Start with a name and colors'}
                   </p>
@@ -818,7 +818,7 @@ function ColorField({
         />
       </div>
       {!isValid ? (
-        <p className="text-sm text-red-700 dark:text-red-300" id={`${id}-error`} role="alert">
+        <p className="text-sm text-danger" id={`${id}-error`} role="alert">
           Enter a six-digit hex color, like #6d5dfc.
         </p>
       ) : null}

@@ -43,10 +43,10 @@ export function ImportDraft({
         }
       }}
     >
-      <h1 className="font-medium">Import draft</h1>
+      <h1 className="text-heading text-foreground">Import draft</h1>
       <p className="text-sm text-muted-foreground">
-        Review this text before saving it to your profile. A line containing --- or four
-        newlines separates posts.
+        Review this text before saving it to your profile. A line containing --- or four newlines
+        separates posts.
       </p>
       <Textarea
         aria-label="Imported draft text"
@@ -57,7 +57,11 @@ export function ImportDraft({
       <p role="status">
         {posts.length} {posts.length === 1 ? 'post' : 'posts'}
       </p>
-      {problem || error ? <p role="alert">{problem || error}</p> : null}
+      {problem || error ? (
+        <p className="text-sm text-danger" role="alert">
+          {problem || error}
+        </p>
+      ) : null}
       <Button disabled={busy || Boolean(problem) || !posts.length} type="submit">
         {busy ? 'Creating…' : 'Create draft'}
       </Button>

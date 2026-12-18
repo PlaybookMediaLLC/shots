@@ -51,7 +51,7 @@ export function RevisionHistory({
   return (
     <Section description="What reviewers asked the AI to change." title="AI revisions">
       {revisions.length === 0 ? (
-        <p className="rounded-2xl bg-foreground/[0.015] px-5 py-6 text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
+        <p className="rounded-card bg-foreground/[0.015] px-5 py-6 text-sm text-muted-foreground ring-1 ring-foreground/[0.06]">
           None yet. Use Revise with AI on a spec section, the plan, a post, or a design.
         </p>
       ) : (

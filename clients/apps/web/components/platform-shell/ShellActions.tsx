@@ -123,12 +123,15 @@ export function SearchField() {
     <Button
       variant="custom"
       size={null}
-      className="flex h-9 w-full min-w-0 items-center gap-2 rounded-full border border-border bg-background px-3.5 text-[0.8125rem] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground sm:w-64"
+      className="flex h-8 w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] border border-border bg-card px-2.5 text-ui text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground sm:w-64"
       onClick={() => window.dispatchEvent(new Event('shots:search'))}
     >
       <SearchIcon className="size-4 shrink-0" aria-hidden="true" />
       <span className="flex-1 text-start">{t('search')}</span>
-      <kbd aria-hidden="true" className="font-sans text-[0.6875rem] text-muted-foreground/80">
+      <kbd
+        aria-hidden="true"
+        className="rounded border border-border bg-background px-1.5 font-sans text-label text-tertiary"
+      >
         {keys.label({ key: 'k', mod: true })}
       </kbd>
     </Button>
@@ -176,12 +179,12 @@ export function ShellActions({
           <Button
             data-platform-action
             data-tour-id="new"
-            variant="custom"
+            variant="brand"
             size={null}
             className={cn(
-              // The landing page's primary pill.
-              'flex h-9 w-full items-center justify-start gap-2 rounded-full bg-primary px-3.5 text-ui-lg font-medium text-primary-foreground transition-colors hover:bg-primary/90',
-              collapsed && 'mx-auto size-10 justify-center px-0'
+              // The console's one brand-blue action.
+              'flex h-8 w-full items-center justify-start gap-2 rounded-[var(--radius-row)] px-3 text-ui font-medium',
+              collapsed && 'mx-auto size-9 justify-center px-0'
             )}
             aria-label={t('new')}
           >
@@ -443,7 +446,7 @@ export function ShellSearch({
       <DialogContent
         data-testid="shell-search-dialog"
         // Pinned near the top, so the box stays put as results come and go.
-        className="platform-overlay top-[12dvh] max-h-[calc(88dvh-1rem)] w-[calc(100%-2rem)] max-w-xl translate-y-0 gap-5 overflow-y-auto rounded-2xl p-5 sm:max-w-xl sm:p-6"
+        className="platform-overlay top-[12dvh] max-h-[calc(88dvh-1rem)] w-[calc(100%-2rem)] max-w-xl translate-y-0 gap-5 overflow-y-auto rounded-card p-5 sm:max-w-xl sm:p-6"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           if (suppressCloseFocusRef.current) {

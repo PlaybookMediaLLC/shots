@@ -25,14 +25,17 @@ export function XLinksPreviewNotice({ captions }: { captions: readonly string[] 
 
   if (status.enabled && status.remaining === 0) {
     return (
-      <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+      <div className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-2 text-xs text-warning">
         <p>
           Your workspace has used all {status.limit ?? 40} X link posts in the last{' '}
           {status.windowDays} days.
           {status.nextSlotAt
             ? ` Next slot opens ${new Date(status.nextSlotAt).toLocaleDateString()}.`
             : ''}{' '}
-          <Link className="font-medium underline underline-offset-4" href="/settings/billing#x-links">
+          <Link
+            className="font-medium underline underline-offset-4"
+            href="/settings/billing#x-links"
+          >
             Upgrade your plan or add Links in X posts
           </Link>{' '}
           to keep outbound URLs in X posts and replies.
@@ -42,7 +45,7 @@ export function XLinksPreviewNotice({ captions }: { captions: readonly string[] 
   }
 
   return (
-    <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+    <div className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-2 text-xs text-warning">
       <p>
         Links are removed from X posts and replies on the Free sandbox.{' '}
         <Link className="font-medium underline underline-offset-4" href="/settings/billing#x-links">
